@@ -243,12 +243,6 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
         })
     : [];
 
-  // Pools recently approved in this stage (completed historical items)
-  const approvedPools = pools.filter((p) => {
-    const hist = p.stageHistory[stage.id];
-    return hist && hist.status === 'APPROVED';
-  });
-
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'NOT_STARTED':
@@ -890,51 +884,6 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                             Re-worked {hist.rejectionCount}x
                           </span>
                         )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* History / Recent Passes */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
-            <h3 className="text-sm font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2 mb-4">
-              Pass / Approved History in {stage.name}
-            </h3>
-
-            {approvedPools.length === 0 ? (
-              <p className="text-xs text-slate-450 italic py-4 text-center text-slate-400">No pools have passed inspection at this stage yet.</p>
-            ) : approvedPools.filter(matchesPoolSearch).length === 0 ? (
-              <p className="text-xs text-slate-450 italic py-4 text-center text-slate-400">No pool matches "{poolSearchQuery}" in this history.</p>
-            ) : (
-              <div className="space-y-2">
-                {approvedPools.filter(matchesPoolSearch).map((pool) => {
-                  const hist = pool.stageHistory[stage.id] || { stageId: stage.id, status: 'NOT_STARTED', rejectionCount: 0 };
-                  const signTeam = teams.find(t => t.id === hist.teamId);
-                  const signTeamName = signTeam?.name || hist.teamName || 'Unknown';
-                  return (
-                    <div key={pool.id} className="p-3 border border-slate-50 hover:bg-slate-50 rounded-lg flex items-center justify-between text-xs transition-colors">
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <span className="font-mono text-xs font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 border border-emerald-100 rounded">
-                          {pool.poolNo}
-                        </span>
-                        <span className="text-[9px] font-bold px-1 py-0.2 bg-indigo-50 text-indigo-700 rounded uppercase shrink-0">
-                          {pool.poolType || 'Type 3'}
-                        </span>
-                        <span className="font-semibold text-slate-800 truncate mr-1.5">{pool.projectName}</span>
-                        <button
-                          onClick={() => setPrintPool(pool)}
-                          className="p-1 bg-white hover:bg-slate-100 border border-slate-200 rounded text-slate-405 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer shrink-0"
-                          title="Print Traveler Report"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      <div className="text-right text-slate-400 text-[10.5px]">
-                        <span>QA Approved by <strong>{hist.inspectorId || 'QC Lead'}</strong></span>
-                        <span className="block italic text-[9.5px]">Team: {signTeamName}</span>
                       </div>
                     </div>
                   );
