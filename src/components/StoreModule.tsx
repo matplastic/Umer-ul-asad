@@ -1170,7 +1170,7 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
   }, [requests, consumptionLogs, incoming, materials]);
 
   return (
-    <div className="w-full max-w-none mx-auto px-1 sm:px-2 py-4" data-testid="store-module">
+    <div className="erp-ui w-full max-w-none mx-auto px-1 sm:px-2 py-4" data-testid="store-module">
       {storageWarnings.length > 0 && (
         <div data-testid="storage-warning" className={`mb-4 rounded-xl border px-4 py-3 text-xs ${storageWarnings.some(w => w.pct >= 90) ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-amber-300 bg-amber-50 text-amber-800'}`}>
           <div className="font-black uppercase tracking-wide mb-1 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> Data storage is filling up</div>

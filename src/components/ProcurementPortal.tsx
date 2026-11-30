@@ -250,7 +250,7 @@ const ProcurementPortal: React.FC<Props> = ({ currentUserName, canApprove }) => 
   const title = NAV.flatMap(g => g.items).find(i => i.id === tab)?.label || '';
 
   return (
-    <div className="flex flex-col lg:flex-row gap-4 items-start" data-testid="procurement-portal">
+    <div className="erp-ui flex flex-col lg:flex-row gap-4 items-start" data-testid="procurement-portal">
       {/* ───────── sidebar ───────── */}
       <aside className="w-full lg:w-56 shrink-0 lg:sticky lg:top-2 rounded-2xl border border-slate-200 bg-white p-3 space-y-3">
         <div className="flex items-center gap-2.5 px-1">

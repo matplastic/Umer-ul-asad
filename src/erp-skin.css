@@ -1,0 +1,151 @@
+/*
+  ERP skin — Store & Procurement
+  ----------------------------------------------------
+  Gives the Store and Procurement portals a flat, dense, enterprise look
+  (square-ish corners, sentence-case headings, underline tabs, compact data
+  grids, no decorative shadows). It only changes how things look, never what
+  they do, and only inside an element carrying the .erp-ui class.
+  Colours come from the variables below so light and dark both follow.
+*/
+
+.erp-ui {
+  --erp-ink: #1c2530;
+  --erp-muted: #566272;
+  --erp-line: #d3d9e1;
+  --erp-line-soft: #e5e9ef;
+  --erp-head: #edf0f4;
+  --erp-panel: #ffffff;
+  --erp-hover: #f2f5f8;
+  --erp-select: #e3efed;
+  --erp-accent-text: var(--color-primary-700);
+  --erp-r: 4px;
+  font-size: 13px;
+  color: var(--erp-ink);
+}
+.dark .erp-ui {
+  --erp-ink: #e2e8f0;
+  --erp-muted: #94a3b8;
+  --erp-line: #2a3646;
+  --erp-line-soft: #202b38;
+  --erp-head: #17212c;
+  --erp-panel: #0f1720;
+  --erp-hover: #16212d;
+  --erp-select: #12302d;
+  --erp-accent-text: var(--color-primary-300);
+}
+
+/* ---- Shape: one small radius, no decorative shadows ---- */
+.erp-ui .rounded-2xl,
+.erp-ui .rounded-xl,
+.erp-ui .rounded-lg { border-radius: var(--erp-r); }
+.erp-ui .rounded-md { border-radius: 3px; }
+.erp-ui .fixed .rounded-2xl,
+.erp-ui .fixed .rounded-xl.shadow-2xl { border-radius: 6px; }
+.erp-ui span[class*="rounded-full"][class*="px-"] { border-radius: 3px; }
+.erp-ui .shadow,
+.erp-ui .shadow-sm,
+.erp-ui .shadow-md,
+.erp-ui .shadow-lg { box-shadow: none; }
+.erp-ui .border-slate-200,
+.erp-ui .border-slate-100 { border-color: var(--erp-line); }
+
+/* ---- Type: sentence-case labels, calmer weights, readable minimum size ---- */
+.erp-ui .uppercase { text-transform: none; }
+.erp-ui .tracking-wide,
+.erp-ui .tracking-wider,
+.erp-ui .tracking-widest { letter-spacing: 0; }
+.erp-ui .font-black,
+.erp-ui .font-extrabold { font-weight: 700; }
+.erp-ui .text-\[10px\] { font-size: 11px; }
+.erp-ui h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.005em; }
+/* document numbers and codes: same face as the rest, aligned digits */
+.erp-ui .font-mono { font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+/* ---- Data grids ---- */
+.erp-ui table { border-collapse: separate; border-spacing: 0; }
+.erp-ui thead tr:not([class*="bg-amber"]) { background: var(--erp-head); color: var(--erp-muted); }
+.erp-ui thead th {
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+  padding-top: 7px; padding-bottom: 7px;
+  border-bottom: 1px solid var(--erp-line);
+}
+.erp-ui thead tr:not([class*="bg-amber"]) th { color: var(--erp-muted); }
+.erp-ui tbody td { padding-top: 7px; padding-bottom: 7px; vertical-align: middle; }
+.erp-ui tbody tr { border-color: var(--erp-line-soft); }
+.erp-ui tbody tr:hover { background: var(--erp-hover); }
+/* stock status rows: a light tint and an edge, not a dark wash */
+html:not(.dark) .erp-ui tr.bg-rose-950\/70 { background: #fdeceb; }
+html:not(.dark) .erp-ui tr.bg-rose-950\/30 { background: #fff5e6; border-left-color: #d97706; }
+html:not(.dark) .erp-ui tr.bg-rose-950\/70:hover { background: #fbe0de; }
+html:not(.dark) .erp-ui tr.bg-rose-950\/30:hover { background: #ffedd1; }
+
+/* ---- Tabs: underline tabs in one scrollable row ---- */
+.erp-ui div:has(> [data-testid^="tab-"]) {
+  flex-wrap: nowrap; gap: 0; overflow-x: auto;
+  border-bottom: 1px solid var(--erp-line); margin-bottom: 14px;
+}
+.erp-ui [data-testid^="tab-"] {
+  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none;
+  margin-bottom: -1px; padding: 9px 14px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  color: var(--erp-muted);
+}
+.erp-ui [data-testid^="tab-"]:hover { background: var(--erp-hover); color: var(--erp-ink); }
+.erp-ui [data-testid^="tab-"].bg-primary-600 {
+  background: transparent; color: var(--erp-accent-text); border-bottom-color: var(--color-primary-600);
+}
+
+/* ---- Procurement navigation: flat list with an accent edge ---- */
+.erp-ui [data-testid^="proc-tab-"] {
+  border-radius: 0; border-left: 3px solid transparent; padding: 7px 10px;
+  font-size: 12.5px; font-weight: 600; color: var(--erp-ink);
+}
+.erp-ui [data-testid^="proc-tab-"]:hover { background: var(--erp-hover); }
+.erp-ui [data-testid^="proc-tab-"].bg-primary-600 {
+  background: var(--erp-select); color: var(--erp-ink); border-left-color: var(--color-primary-600);
+}
+.erp-ui [data-testid^="proc-tab-"].bg-primary-600 span[class*="bg-white"] { background: var(--color-primary-600); color: #fff; }
+
+/* ---- Export buttons: quiet, not red/green blocks ---- */
+.erp-ui [data-testid^="export-"],
+.erp-ui [data-testid$="-export"] {
+  background: var(--erp-panel); color: var(--erp-ink); border: 1px solid var(--erp-line);
+}
+.erp-ui [data-testid^="export-"]:hover,
+.erp-ui [data-testid$="-export"]:hover { background: var(--erp-hover); }
+
+/* Tabs: text only (icons add noise in a 12-tab row) and room for count badges */
+.erp-ui div:has(> [data-testid^="tab-"]) { padding-top: 8px; }
+.erp-ui [data-testid^="tab-"] > svg { display: none; }
+
+/* Status chips written for the dark theme read as muddy on the light page */
+html:not(.dark) .erp-ui [class*="bg-rose-900/"],
+html:not(.dark) .erp-ui [class*="bg-rose-950/"]:not(tr) { background: #fde8e6; color: #b42318; border-color: #f2b8b2; }
+html:not(.dark) .erp-ui [class*="bg-amber-900/"],
+html:not(.dark) .erp-ui [class*="bg-amber-950/"]:not(tr) { background: #fff1d6; color: #92400e; border-color: #f0cf8f; }
+html:not(.dark) .erp-ui [class*="bg-emerald-900/"],
+html:not(.dark) .erp-ui [class*="bg-emerald-950/"]:not(tr) { background: #dcf3e8; color: #166a47; border-color: #a9dcc2; }
+html:not(.dark) .erp-ui [class*="bg-sky-900/"],
+html:not(.dark) .erp-ui [class*="bg-sky-950/"]:not(tr) { background: #e0f0fb; color: #1d5f8a; border-color: #a9d3ee; }
+html:not(.dark) .erp-ui [class*="bg-violet-900/"] { background: #ece7fb; color: #5b3fa6; border-color: #cbbff0; }
+
+/* Progress / spend bars follow the brand colour */
+.erp-ui .bg-sky-500,
+.erp-ui .bg-sky-400 { background-color: var(--color-primary-500); }
+
+/* Action buttons: one brand colour for the main actions, outline for the cautious one */
+.erp-ui button.bg-emerald-600 { background-color: var(--color-primary-600); }
+.erp-ui button.bg-emerald-600:hover { background-color: var(--color-primary-700); }
+.erp-ui button.bg-amber-500 {
+  background-color: transparent; color: #92400e; border: 1px solid #dfb35f;
+}
+.erp-ui button.bg-amber-500:hover { background-color: #fff4dc; }
+.dark .erp-ui button.bg-amber-500 { color: #fcd34d; border-color: #7c5a14; }
+.dark .erp-ui button.bg-amber-500:hover { background-color: #2a2110; }
+
+/* Export buttons stay quiet (placed last so they win over the action-button rules above) */
+.erp-ui button[data-testid^="export-"],
+.erp-ui button[data-testid$="-export"] {
+  background-color: var(--erp-panel); color: var(--erp-ink); border: 1px solid var(--erp-line);
+}
+.erp-ui button[data-testid^="export-"]:hover,
+.erp-ui button[data-testid$="-export"]:hover { background-color: var(--erp-hover); }
