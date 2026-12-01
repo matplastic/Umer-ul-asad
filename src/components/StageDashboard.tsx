@@ -4,6 +4,8 @@ import { STAGES, DUAL_STAGE_IDS, getDualGroupForIndex, getMaxConcurrentClaims, U
 import { Play, CheckSquare, Users, AlertTriangle, Clock, ChevronRight, Compass, Printer, X, Cloud, Loader2, CheckCircle2, Eye, RefreshCw, PauseCircle } from 'lucide-react';
 import { uploadToGoogleDrive } from '../lib/googleDrive';
 import { QCDefectBadge, QCDefect } from './QCDefectPanel';
+import { MosaicSectionsPortal } from './MosaicSectionsPortal';
+import { MosaicSectionKey } from '../types';
 
 // 'QUICK_TEST' = skimmer-test style, 'CLAIM_START' = claim + start timers, 'FINISH' = finish + send to QA
 type BatchMode = 'QUICK_TEST' | 'CLAIM_START' | 'FINISH';
@@ -25,6 +27,8 @@ interface StageDashboardProps {
   qcDefects?: QCDefect[];
   onWorkerLogout?: () => void;
   onQuickBatchComplete?: (poolIds: string[], stageId: StageId, teamId: string, mode?: BatchMode) => void;
+  onMosaicSectionAction?: (action: 'claim' | 'done' | 'release' | 'reopen', items: { poolId: string; section: MosaicSectionKey }[], teamId: string) => void;
+  onMosaicSendToQC?: (poolIds: string[], teamId: string) => void;
 }
 
 export const StageDashboard: React.FC<StageDashboardProps> = ({
@@ -44,6 +48,8 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
   qcDefects = [],
   onWorkerLogout,
   onQuickBatchComplete,
+  onMosaicSectionAction,
+  onMosaicSendToQC,
 }) => {
   const [printPool, setPrintPool] = useState<Pool | null>(null);
   const [viewingDrawingPool, setViewingDrawingPool] = useState<Pool | null>(null);
@@ -315,7 +321,20 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
         </div>
       </div>
 
-      {/* Main Grid split */}
+      {/* Mosaic: four tick-based sections instead of the normal claim board */}
+      {stage.id === 'door_cutting' && onMosaicSectionAction && onMosaicSendToQC ? (
+        <MosaicSectionsPortal
+          pools={currentStagePools}
+          teams={stageTeams}
+          activeTeam={activeTeam}
+          searchQuery={poolSearchQuery}
+          onSearchChange={setPoolSearchQuery}
+          onSectionAction={onMosaicSectionAction}
+          onSendToQC={onMosaicSendToQC}
+          onStartStage={onStartStage}
+          onFinishStage={onFinishStage}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
         {/* Action column (Left: Claimed work & selector info) */}
@@ -895,6 +914,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
         </div>
 
       </div>
+      )}
 
       {printPool && (
         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto">

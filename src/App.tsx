@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, Fragment } from 'react';
-import { Pool, StageId, Team, ActivityLog, ViewRole, PoolOrientation, PlannedPool, ProjectSummary, MonthlyTarget, Employee, TrolleyProduction, RecycleBinItem, EmployeePunch, COMPANIES, ChecklistResult } from './types';
+import { Pool, StageId, Team, ActivityLog, ViewRole, PoolOrientation, PlannedPool, ProjectSummary, MonthlyTarget, Employee, TrolleyProduction, RecycleBinItem, EmployeePunch, COMPANIES, ChecklistResult, StageHistory, MosaicSectionKey } from './types';
+import { getMosaicSections, getMosaicSectionDef, isMosaicRework, allSectionsDone, isSectionLocked, mosaicSectionFor, MOSAIC_SECTION_KEYS } from './lib/mosaicSections';
 import StoreModule from './components/StoreModule';
 import ProcurementPortal from './components/ProcurementPortal';
 import { ScrollButtons } from './components/ScrollButtons';
@@ -3479,6 +3480,151 @@ export default function App() {
     });
   };
 
+  // 4c. MOSAIC SECTIONS — the Mosaic stage (door_cutting) is worked in four
+  // sections (Internal/Outside × Mosaic/Grout). Teams tick the sections they
+  // pick up and tick them done; the pool can only go to QC once all four are
+  // done. All ticks in one click are applied in ONE pass over poolsRef so
+  // nothing is lost to stale state.
+  const handleMosaicSectionAction = (
+    action: 'claim' | 'done' | 'release' | 'reopen',
+    items: { poolId: string; section: MosaicSectionKey }[],
+    teamId: string
+  ) => {
+    if (items.length === 0 || !teamId) return;
+    const team = teamsRef.current.find(t => t.id === teamId);
+    if (!team) return;
+    const stageId: StageId = 'door_cutting';
+    const nowStr = new Date().toISOString();
+    const updatedPools = [...poolsRef.current];
+    const newLogs: ActivityLog[] = [];
+    let changed = false;
+
+    items.forEach(({ poolId, section }) => {
+      const idx = updatedPools.findIndex(p => p.id === poolId);
+      if (idx === -1) return;
+      const base = updatedPools[idx];
+      const oldHist: StageHistory = base.stageHistory[stageId] || { stageId, status: 'NOT_STARTED', rejectionCount: 0 };
+      // Rework / QC / approved pools do not use the section flow.
+      if (isMosaicRework(oldHist)) return;
+      if (!(oldHist.status === 'NOT_STARTED' || oldHist.status === 'IN_PROGRESS' || oldHist.status === 'SKIPPED')) return;
+
+      const sections = getMosaicSections(oldHist);
+      const cur = sections[section];
+      const hist: StageHistory = { ...oldHist };
+      let ok = false;
+
+      if (action === 'claim') {
+        if (base.isOnHold || cur.status !== 'OPEN') return;
+        if (isSectionLocked(sections, section)) return; // Grout is locked until that side's Mosaic is done
+        sections[section] = { status: 'CLAIMED', teamId, teamName: team.name, claimedAt: nowStr };
+        if (hist.status !== 'IN_PROGRESS') {
+          hist.status = 'IN_PROGRESS';
+          hist.startTime = nowStr;
+          hist.endTime = null;
+          hist.teamId = teamId;
+          hist.teamName = team.name;
+          newLogs.push({
+            id: `log_${Date.now()}_${poolId}_ms`,
+            timestamp: nowStr,
+            poolId: base.id, poolNo: base.poolNo, projectName: base.projectName,
+            stageId, type: 'STAGE_STARTED', teamId, teamName: team.name, operatorName: team.name,
+            notes: `Mosaic started — first section picked: ${getMosaicSectionDef(section).label}.`,
+          });
+        }
+        ok = true;
+      } else if (action === 'done') {
+        if (cur.status !== 'CLAIMED' || cur.teamId !== teamId) return;
+        const mins = cur.claimedAt ? Math.max(1, Math.round((new Date(nowStr).getTime() - new Date(cur.claimedAt).getTime()) / 60000)) : null;
+        sections[section] = { ...cur, status: 'DONE', doneAt: nowStr, durationMinutes: mins };
+        ok = true;
+      } else if (action === 'release') {
+        if (cur.status !== 'CLAIMED' || cur.teamId !== teamId) return;
+        sections[section] = { status: 'OPEN' };
+        const anyLeft = MOSAIC_SECTION_KEYS.some(k => sections[k].status !== 'OPEN');
+        if (!anyLeft && hist.status === 'IN_PROGRESS') {
+          hist.status = 'NOT_STARTED';
+          hist.startTime = null;
+          delete (hist as any).teamId;
+          delete (hist as any).teamName;
+        }
+        ok = true;
+      } else if (action === 'reopen') {
+        if (cur.status !== 'DONE' || cur.teamId !== teamId) return;
+        const groutKey = (['internal_grout', 'outside_grout'] as MosaicSectionKey[]).find(g => mosaicSectionFor(g) === section);
+        if (groutKey && sections[groutKey].status !== 'OPEN') return; // grout already started on this side
+        sections[section] = { status: 'CLAIMED', teamId: cur.teamId, teamName: cur.teamName, claimedAt: cur.claimedAt ?? nowStr };
+        ok = true;
+      }
+
+      if (!ok) return;
+      hist.sections = sections;
+      updatedPools[idx] = { ...base, stageHistory: { ...base.stageHistory, [stageId]: hist } };
+      changed = true;
+    });
+
+    if (!changed) return;
+    const updatedLogs = newLogs.length ? [...logs, ...newLogs] : logs;
+    setPools(updatedPools);
+    poolsRef.current = updatedPools;
+    if (newLogs.length) setLogs(updatedLogs);
+    saveState(updatedPools, teamsRef.current, updatedLogs);
+  };
+
+  // 4d. MOSAIC → QC: only pools whose four sections are ALL done can be sent.
+  const handleMosaicSendToQC = (poolIds: string[], teamId: string) => {
+    if (poolIds.length === 0) return;
+    const team = teamsRef.current.find(t => t.id === teamId);
+    if (!team) return;
+    const stageId: StageId = 'door_cutting';
+    const nowStr = new Date().toISOString();
+    const updatedPools = [...poolsRef.current];
+    const newLogs: ActivityLog[] = [];
+    const sent: Pool[] = [];
+
+    poolIds.forEach(poolId => {
+      const idx = updatedPools.findIndex(p => p.id === poolId);
+      if (idx === -1) return;
+      const base = updatedPools[idx];
+      const oldHist: StageHistory | undefined = base.stageHistory[stageId];
+      if (!oldHist || oldHist.status !== 'IN_PROGRESS' || isMosaicRework(oldHist)) return;
+      if (!allSectionsDone(oldHist)) return; // gate: all four sections must be done
+      const hist: StageHistory = { ...oldHist };
+      hist.status = 'PENDING_INSPECTION';
+      hist.endTime = nowStr;
+      hist.teamId = teamId;
+      hist.teamName = team.name;
+      if (hist.startTime) {
+        const ms = new Date(nowStr).getTime() - new Date(hist.startTime).getTime();
+        hist.durationMinutes = Math.max(1, Math.round((ms - (hist.heldMs || 0)) / 60000));
+      } else {
+        hist.durationMinutes = 45;
+      }
+      const pool = { ...base, stageHistory: { ...base.stageHistory, [stageId]: hist } };
+      updatedPools[idx] = pool;
+      sent.push(pool);
+      newLogs.push({
+        id: `log_${Date.now()}_${poolId}_mq`,
+        timestamp: nowStr,
+        poolId: pool.id, poolNo: pool.poolNo, projectName: pool.projectName,
+        stageId, type: 'STAGE_FINISHED', teamId, teamName: team.name, operatorName: team.name,
+        notes: `All 4 Mosaic sections done. Sent to Quality Inspection Queue.`,
+      });
+    });
+
+    if (sent.length === 0) return;
+    const updatedLogs = [...logs, ...newLogs];
+    setPools(updatedPools);
+    poolsRef.current = updatedPools;
+    setLogs(updatedLogs);
+    saveState(updatedPools, teamsRef.current, updatedLogs);
+    sent.forEach(pool => {
+      dbSendQcInspectionEmail({
+        poolId: pool.id, poolNo: pool.poolNo, projectName: pool.projectName,
+        stageId, stageName: STAGES.find(s => s.id === stageId)?.name, teamName: team.name,
+      }).catch(console.error);
+    });
+  };
+
   // 5. Approve Stage (By Quality Inspector)
   const handleApproveStage = (poolId: string, stageId: StageId, inspectorId: string, notes: string, inspectorPicture?: string, checklistResult?: ChecklistResult) => {
     const poolIndex = poolsRef.current.findIndex(p => p.id === poolId);
@@ -4411,6 +4557,8 @@ export default function App() {
               onStartStage={handleStartStage}
               onFinishStage={handleFinishStage}
               onQuickBatchComplete={handleQuickBatchComplete}
+              onMosaicSectionAction={handleMosaicSectionAction}
+              onMosaicSendToQC={handleMosaicSendToQC}
               googleUser={googleUser}
               onGoogleSignIn={handleGoogleSignIn}
               onSkipOrCarryOnSite={handleSkipOrCarryOnSite}

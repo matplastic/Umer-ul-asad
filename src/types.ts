@@ -43,6 +43,24 @@ export type StageStatus =
   | 'SKIPPED'
   | 'CARRIED_ON_SITE';
 
+// ── Mosaic sections ────────────────────────────────────────────────────────
+// The Mosaic stage ('door_cutting') is worked in FOUR independent sections per
+// pool. Any Mosaic team can pick any section of any pool (one team may take
+// Internal Mosaic while another takes Outside Grout). The pool can only be
+// sent to QC once ALL FOUR sections are DONE.
+export type MosaicSectionKey = 'internal_mosaic' | 'internal_grout' | 'outside_mosaic' | 'outside_grout';
+
+export interface MosaicSectionState {
+  status: 'OPEN' | 'CLAIMED' | 'DONE';
+  teamId?: string;
+  teamName?: string;
+  claimedAt?: string | null;
+  doneAt?: string | null;
+  durationMinutes?: number | null;
+  // true = filled in by the one-time migration from the old whole-pool claim
+  legacy?: boolean;
+}
+
 export interface StageHistory {
   stageId: StageId;
   status: StageStatus;
@@ -72,6 +90,9 @@ export interface StageHistory {
   // when the stage duration is calculated, so a QC hold pauses the
   // production timer instead of letting it keep counting.
   heldMs?: number;
+  // Mosaic stage only (door_cutting): per-section progress. A missing key
+  // means that section is still OPEN. See lib/mosaicSections.ts.
+  sections?: Partial<Record<MosaicSectionKey, MosaicSectionState>>;
   // Set by the Mosaic + Grouting merge when this entry absorbed the old
   // Grouting work of a pool that was mid-way through it: keeps the original
   // (pre-merge) Mosaic and Grouting records for audit.

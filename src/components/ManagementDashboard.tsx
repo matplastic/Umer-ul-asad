@@ -25,6 +25,7 @@ import { StageReportsTab } from './StageReportsTab';
 import { ProjectProgressReport } from './ProjectProgressReport';
 import { PoolStartReport } from './PoolStartReport';
 import { StageTimelineReport } from './StageTimelineReport';
+import { DailyProductionReport } from './DailyProductionReport';
 import { DeliveryPlanner } from './DeliveryPlanner';
 import { DeliveryReport } from './DeliveryReport';
 import { SiteDeliveryTracker } from './SiteDeliveryTracker';
@@ -410,7 +411,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
     setMgmtAiPending(null);
   };
   const [defectHeatmapStageFilter, setDefectHeatmapStageFilter] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'analytics' | 'projects_portal' | 'pools' | 'pool_starts' | 'release_log' | 'daily_progress' | 'rejection_log' | 'teams' | 'team_performance' | 'team_search' | 'pool_editor' | 'audit_logs' | 'workspace_setup' | 'google_drive' | 'terminal_settings' | 'employee_portal' | 'online_users' | 'shop_floor' | 'stage_reports' | 'stage_timeline' | 'project_progress' | 'delivery' | 'site_deliveries' | 'warehouse' | 'scrap'>('analytics');
+  const [activeTab, setActiveTab] = useState<'analytics' | 'projects_portal' | 'pools' | 'pool_starts' | 'release_log' | 'daily_progress' | 'rejection_log' | 'teams' | 'team_performance' | 'team_search' | 'pool_editor' | 'audit_logs' | 'workspace_setup' | 'google_drive' | 'terminal_settings' | 'employee_portal' | 'online_users' | 'shop_floor' | 'stage_reports' | 'stage_timeline' | 'daily_production' | 'project_progress' | 'delivery' | 'site_deliveries' | 'warehouse' | 'scrap'>('analytics');
   useFavoriteNav('management', activeTab, setActiveTab);
   const [deliverySubTab, setDeliverySubTab] = useState<'confirm' | 'planner' | 'report'>('confirm');
 
@@ -5793,6 +5794,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
         )}
 
         {/* Tab: Stage Timeline Report — per-stage started/finished/QC/rework times, day/week/month/all-time, Excel export */}
+        {activeTab === 'daily_production' && (
+          <DailyProductionReport pools={pools} teams={teams} logs={logs} />
+        )}
+
         {activeTab === 'stage_timeline' && (
           <StageTimelineReport pools={pools} teams={teams} logs={logs} inspectors={inspectors} />
         )}

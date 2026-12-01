@@ -6,7 +6,7 @@ const sections: { label: string; tabs: [string, string][] }[] = [
     ['pools', 'Pools'], ['daily_progress', 'Daily Progress'],
     ['team_performance', 'Team Performance'], ['team_search', 'Team Search'],
     ['project_progress', 'Project Progress'], ['stage_reports', 'Stage Reports'],
-    ['stage_timeline', 'Stage Timeline'],
+    ['stage_timeline', 'Stage Timeline'], ['daily_production', 'Daily Production'],
   ] },
   { label: 'Operations', tabs: [
     ['shop_floor', 'Shop Floor'], ['warehouse', 'Warehouse'],
