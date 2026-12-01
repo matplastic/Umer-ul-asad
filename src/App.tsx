@@ -107,6 +107,21 @@ const DEFAULT_EMPLOYEES: Employee[] = [];
 const getClaimedPoolIds = (team: Team): string[] =>
   [team.activePoolId, ...(team.extraPoolIds || [])].filter((id): id is string => Boolean(id));
 
+// Finds the team that really owns a pool at a stage. Normally that is
+// stageHistory[stageId].teamId, but if the claim write was lost or overwritten
+// by a stale sync snapshot (poor connections), the pool can be IN_PROGRESS with
+// no team on it while the team record still lists the pool as its own. The
+// team's own slots (activePoolId / extraPoolIds / reworkPoolIds) are used as
+// the second source of truth so the name is never lost.
+const findOwningTeam = (teamList: Team[], poolId: string, stageId: StageId, hist?: { teamId?: string | null }): Team | undefined => {
+  const byId = hist?.teamId ? teamList.find(t => t.id === hist.teamId) : undefined;
+  if (byId) return byId;
+  return teamList.find(t =>
+    t.stageId === stageId &&
+    (getClaimedPoolIds(t).includes(poolId) || (t.reworkPoolIds || []).includes(poolId))
+  );
+};
+
 // Adds a newly-claimed pool id to a team, filling the primary activePoolId
 // slot first and overflowing into extraPoolIds beyond that.
 const addClaimedPool = (team: Team, poolId: string): { activePoolId: string; extraPoolIds: string[] } => {
@@ -3327,9 +3342,16 @@ export default function App() {
     const stageHist = { ...pool.stageHistory[stageId] };
     stageHist.status = 'IN_PROGRESS';
     stageHist.startTime = customDateTime || new Date().toISOString();
-    pool.stageHistory[stageId] = stageHist;
 
-    const team = teamsRef.current.find(t => t.id === stageHist.teamId);
+    // SELF-HEAL: if the claim's teamId/teamName was lost (stale sync overwrote
+    // it before Start was pressed), restore them from the team that holds this
+    // pool instead of starting the timer with nobody assigned.
+    const team = findOwningTeam(teamsRef.current, poolId, stageId, stageHist);
+    if (team) {
+      if (!stageHist.teamId) stageHist.teamId = team.id;
+      if (!stageHist.teamName) stageHist.teamName = team.name;
+    }
+    pool.stageHistory[stageId] = stageHist;
 
     const newLog: ActivityLog = {
       id: `log_${Date.now()}`,
@@ -3381,8 +3403,12 @@ export default function App() {
       stageHist.durationMinutes = 45; // Default safe mock duration if no timer start was toggled
     }
 
+    const team = findOwningTeam(teamsRef.current, poolId, stageId, stageHist);
+    if (team) {
+      if (!stageHist.teamId) stageHist.teamId = team.id;
+      if (!stageHist.teamName) stageHist.teamName = team.name;
+    }
     pool.stageHistory[stageId] = stageHist;
-    const team = teamsRef.current.find(t => t.id === stageHist.teamId);
 
     // If this was one of the team's auto-assigned rework pools, remove it
     // from the array now that it's back with QC — otherwise it stays

@@ -845,7 +845,14 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                 {inProgressPools.filter(matchesPoolSearch).map((pool) => {
                   const hist = pool.stageHistory[stage.id] || { stageId: stage.id, status: 'NOT_STARTED', rejectionCount: 0 };
                   const claimingTeam = teams.find(t => t.id === hist.teamId);
-                  const claimingTeamName = claimingTeam?.name || hist.teamName || 'Unknown Team';
+                  // Last-resort lookup: the team whose slots currently hold this pool,
+                  // for records whose teamId/teamName were lost in a stale sync.
+                  const holdingTeam = claimingTeam || stageTeams.find(t =>
+                    t.activePoolId === pool.id ||
+                    (t.extraPoolIds || []).includes(pool.id) ||
+                    (t.reworkPoolIds || []).includes(pool.id)
+                  );
+                  const claimingTeamName = claimingTeam?.name || hist.teamName || holdingTeam?.name || 'Unknown Team';
                   return (
                     <div key={pool.id} className="p-3.5 border border-slate-50 rounded-xl bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
                       <div className="space-y-1">
