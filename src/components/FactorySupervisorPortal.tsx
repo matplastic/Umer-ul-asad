@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import type { MosaicSectionKey } from '../types';
 import { useFavoriteNav } from '../lib/favorites';
 import { Pool, StageId, Team, ActivityLog, PlannedPool } from '../types';
 import { STAGES } from '../data/mockData';
@@ -36,6 +37,8 @@ interface FactorySupervisorPortalProps {
   onStartStage: (poolId: string, stageId: StageId) => void;
   onFinishStage: (poolId: string, stageId: StageId) => void;
   onQuickBatchComplete?: (poolIds: string[], stageId: StageId, teamId: string) => void;
+  onMosaicSectionAction?: (action: 'claim' | 'done' | 'release' | 'reopen', items: { poolId: string; section: MosaicSectionKey }[], teamId: string) => void;
+  onMosaicSendToQC?: (poolIds: string[], teamId: string) => void;
   onSkipOrCarryOnSite?: (poolId: string, stageId: StageId, option: 'SKIPPED' | 'CARRIED_ON_SITE', operatorName: string) => void;
   onRequestUndoClaim?: (poolId: string, stageId: StageId, teamName: string, reason: string) => void;
   onRefresh?: () => void;
@@ -59,6 +62,8 @@ export const FactorySupervisorPortal: React.FC<FactorySupervisorPortalProps> = (
   onStartStage,
   onFinishStage,
   onQuickBatchComplete,
+  onMosaicSectionAction,
+  onMosaicSendToQC,
   onSkipOrCarryOnSite,
   onRequestUndoClaim,
   onRefresh,
@@ -184,6 +189,8 @@ export const FactorySupervisorPortal: React.FC<FactorySupervisorPortalProps> = (
               onStartStage={onStartStage}
               onFinishStage={onFinishStage}
               onQuickBatchComplete={onQuickBatchComplete}
+              onMosaicSectionAction={onMosaicSectionAction}
+              onMosaicSendToQC={onMosaicSendToQC}
               googleUser={googleUser}
               onGoogleSignIn={onGoogleSignIn || (() => {})}
               onSkipOrCarryOnSite={onSkipOrCarryOnSite}

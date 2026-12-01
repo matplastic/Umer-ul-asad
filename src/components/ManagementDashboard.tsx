@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { MosaicSectionKey } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import * as XLSX from 'xlsx';
 import { Pool, StageId, Team, ActivityLog, ProjectSummary, MonthlyTarget, Employee, ViewRole, TrolleyProduction, PlannedPool, PoolOrientation } from '../types';
@@ -109,6 +110,8 @@ interface ManagementDashboardProps {
   onStartStage?: (poolId: string, stageId: StageId) => void;
   onFinishStage?: (poolId: string, stageId: StageId) => void;
   onQuickBatchComplete?: (poolIds: string[], stageId: StageId, teamId: string) => void;
+  onMosaicSectionAction?: (action: 'claim' | 'done' | 'release' | 'reopen', items: { poolId: string; section: MosaicSectionKey }[], teamId: string) => void;
+  onMosaicSendToQC?: (poolIds: string[], teamId: string) => void;
   onSkipOrCarryOnSite?: (poolId: string, stageId: StageId, option: 'SKIPPED' | 'CARRIED_ON_SITE', operatorName: string) => void;
   // Reused from the Quality Inspector's Hold/Release Hold handlers — both
   // are reversible (a hold can always be released), so they're safe to
@@ -174,6 +177,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
   onStartStage,
   onFinishStage,
   onQuickBatchComplete,
+  onMosaicSectionAction,
+  onMosaicSendToQC,
   onSkipOrCarryOnSite,
   onHoldPool,
   onReleaseHold,
@@ -7240,6 +7245,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 onStartStage={onStartStage || (() => {})}
                 onFinishStage={onFinishStage || (() => {})}
                 onQuickBatchComplete={onQuickBatchComplete}
+                onMosaicSectionAction={onMosaicSectionAction}
+                onMosaicSendToQC={onMosaicSendToQC}
                 googleUser={googleUser}
                 onGoogleSignIn={onGoogleSignIn || (() => {})}
                 onSkipOrCarryOnSite={onSkipOrCarryOnSite}

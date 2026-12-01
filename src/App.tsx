@@ -4690,6 +4690,8 @@ export default function App() {
             onStartStage={handleStartStage}
             onFinishStage={handleFinishStage}
             onQuickBatchComplete={handleQuickBatchComplete}
+            onMosaicSectionAction={handleMosaicSectionAction}
+            onMosaicSendToQC={handleMosaicSendToQC}
             onSkipOrCarryOnSite={handleSkipOrCarryOnSite}
             onHoldPool={handleHoldPool}
             onReleaseHold={handleReleaseHold}
@@ -4835,6 +4837,8 @@ export default function App() {
             onStartStage={handleStartStage}
             onFinishStage={handleFinishStage}
             onQuickBatchComplete={handleQuickBatchComplete}
+            onMosaicSectionAction={handleMosaicSectionAction}
+            onMosaicSendToQC={handleMosaicSendToQC}
             onSkipOrCarryOnSite={handleSkipOrCarryOnSite}
             onRequestUndoClaim={handleRequestUndoClaim}
             onRefresh={refreshFromCloud}
