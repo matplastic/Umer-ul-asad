@@ -113,7 +113,7 @@ const NAV_ITEMS: { role: ViewRole; label: string; icon: React.ElementType; testI
   { role: 'factory_entrance', label: 'Entrance TV', icon: Monitor },
   { role: 'planning_department', label: 'Planning Dept.', icon: ClipboardList },
   { role: 'production_engineer', label: 'Production Eng.', icon: Wrench },
-  { role: 'quality_inspector', label: 'Quality Control (QC)', icon: Shield },
+  { role: 'quality_inspector', label: 'Quality', icon: Shield },
   { role: 'stage_worker', label: 'Shop Floor', icon: HardHat },
   { role: 'section_dashboard', label: 'Section TVs', icon: Tv },
   { role: 'trolley_prod', label: 'Trolley Prod.', icon: Boxes },
@@ -133,7 +133,7 @@ const NAV_ITEMS: { role: ViewRole; label: string; icon: React.ElementType; testI
 const NAV_GROUPS: { title: string; roles: ViewRole[] }[] = [
   { title: 'Overview', roles: ['management', 'reports_analytics'] },
   { title: 'Production', roles: ['planning_department', 'production_engineer', 'stage_worker', 'section_supervisor', 'factory_supervisor', 'trolley_prod'] },
-  { title: 'Quality Control (QC)', roles: ['quality_inspector'] },
+  { title: 'Quality', roles: ['quality_inspector'] },
   { title: 'Store & Logistics', roles: ['procurement', 'store', 'warehouse', 'site_team'] },
   { title: 'People', roles: ['hr_portal', 'hr_admin'] },
   { title: 'Displays', roles: ['factory_entrance', 'section_dashboard'] },
