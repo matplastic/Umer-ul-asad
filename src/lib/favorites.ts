@@ -52,7 +52,7 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
     ],
   },
   quality_inspector: {
-    label: 'Quality Control',
+    label: 'Quality Control (QC)',
     tabs: [
       { id: 'queue', label: 'Inspection Queue' }, { id: 'incoming_qc', label: 'Incoming Material QC' },
       { id: 'daily_report', label: 'Daily Defect Report' }, { id: 'hold_pool', label: 'Hold / Release Pool' },

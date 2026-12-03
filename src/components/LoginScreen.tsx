@@ -18,7 +18,7 @@ const ROLE_LABELS: Record<ViewRole, string> = {
   management: 'Executive Management',
   planning_department: 'Planning Department',
   production_engineer: 'Production Engineering',
-  quality_inspector: 'Quality Control',
+  quality_inspector: 'Quality Control (QC)',
   stage_worker: 'Stage Shop Floor',
   trolley_prod: 'Trolley Production Supervisor',
   factory_supervisor: 'Factory Supervisor',
