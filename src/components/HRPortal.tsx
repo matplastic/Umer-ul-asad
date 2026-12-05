@@ -66,6 +66,7 @@ import { HRToastHost } from './hr/hrUi';
 import { EmployeeSearchSelect } from './hr/EmployeeSearchSelect';
 import { HRSandboxProvider, DemoRecords } from './hr/HRDemo';
 import { useHRCollection, HRRequest, loanDueIn, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions } from '../lib/hrStore';
+import { composeLetter, exportLetterPdf } from '../lib/hrPdf';
 import {
   listUserAccounts, createUserAccount, updateUserAccount,
   resetUserPassword, deactivateUserAccount, resetAllPasswords, getAllowedRoles, type AuthUser
@@ -2854,6 +2855,48 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
     const byType = (t: Warning['type']) => warnings.filter(w => w.type === t).length;
 
+    // Download a warning as a ready-to-sign PDF. The reference number is derived
+    // from the warning itself, so downloading it again always gives the same ref.
+    const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
+    const downloadWarningPdf = async (w: Warning) => {
+      setPdfBusyId(w.id);
+      try {
+        const emp = employees.find(e => e.id === w.employeeId);
+        const issued = new Date(w.issuedAt);
+        const isoDate = isNaN(issued.getTime()) ? new Date().toISOString().slice(0, 10) : issued.toISOString().slice(0, 10);
+        const comp = composeLetter({
+          kind: 'Warning Letter',
+          person: {
+            name: w.employeeName,
+            department: emp?.department,
+            designation: emp?.role,
+            passportNumber: emp?.passportNumber,
+            nationality: emp?.passportCountry,
+          },
+          warningType: w.type,
+          reason: w.reason,
+          incidentDate: isoDate,
+        });
+        const refNo = `MAT/HR/WRN/${isoDate.slice(0, 4)}/${w.id.replace(/[^a-zA-Z0-9]/g, '').slice(-5).toUpperCase()}`;
+        await exportLetterPdf({
+          refNo,
+          date: isoDate,
+          addressedTo: comp.addressedTo,
+          subject: comp.subject,
+          paragraphs: comp.paragraphs,
+          acknowledgment: true,
+          signatoryName: w.issuedBy || undefined,
+          signatoryTitle: 'Human Resources Department',
+          filename: `${w.type}_Warning_${(w.employeeName || 'Employee').replace(/\s+/g, '_')}_${isoDate}`,
+        });
+      } catch (err) {
+        console.error('[HRPortal] Warning PDF failed:', err);
+        window.alert('Could not create the PDF. Please try again.');
+      } finally {
+        setPdfBusyId(null);
+      }
+    };
+
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap gap-3 items-center justify-between">
@@ -2944,10 +2987,18 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                   <td className="px-4 py-3 text-slate-600">{w.issuedBy}</td>
                   <td className="px-4 py-3 text-slate-400 text-xs">{fmtDate(w.issuedAt)}</td>
                   <td className="px-4 py-3">
-                    <button
-                      onClick={() => { if (window.confirm('Delete this warning?')) saveWarnings(warnings.filter(x => x.id !== w.id)); }}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                    ><Trash2 className="h-4 w-4" /></button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => downloadWarningPdf(w)}
+                        disabled={pdfBusyId === w.id}
+                        title="Download warning letter as PDF"
+                        className="flex items-center gap-1 text-xs font-bold px-2 py-1.5 text-teal-700 hover:bg-teal-50 border border-teal-200 rounded-lg disabled:opacity-50"
+                      ><Download className="h-3.5 w-3.5" />{pdfBusyId === w.id ? '…' : 'PDF'}</button>
+                      <button
+                        onClick={() => { if (window.confirm('Delete this warning?')) saveWarnings(warnings.filter(x => x.id !== w.id)); }}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                      ><Trash2 className="h-4 w-4" /></button>
+                    </div>
                   </td>
                 </tr>
               ))}

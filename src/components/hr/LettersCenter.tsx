@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, Printer } from 'lucide-react';
+import { FileText, Printer, Download } from 'lucide-react';
 import { Employee } from '../../types';
 import {
   useHRCollection, HRLetterLog, HRProfile, PayrollLite, newId, nextRef, todayStr, fmtD, logAudit,
 } from '../../lib/hrStore';
-import { composeLetter, exportLetterPdf, LetterKind, EmploymentTerms } from '../../lib/hrPdf';
+import { composeLetter, exportLetterPdf, LetterKind, EmploymentTerms, LetterSpec } from '../../lib/hrPdf';
 import {
   Field, EmployeeSelect, inputCls, btnPrimary, SectionCard, Empty, Badge, SearchBox, runSave, hrToast,
 } from './hrUi';
@@ -23,7 +23,7 @@ const KINDS: { id: LetterKind; hint: string }[] = [
 ];
 
 export const LettersCenter: React.FC<Props> = ({ employees, user, payroll }) => {
-  const logC = useHRCollection<HRLetterLog>('hrLetters');
+  const logC = useHRCollection<HRLetterLog & { spec?: LetterSpec }>('hrLetters');
   const profC = useHRCollection<HRProfile>('hrProfiles');
   const [kind, setKind] = useState<LetterKind>('Experience Certificate');
   const [empId, setEmpId] = useState('');
@@ -105,13 +105,17 @@ export const LettersCenter: React.FC<Props> = ({ employees, user, payroll }) => 
     try {
       const refPrefix = kind === 'Offer Letter' ? 'MAT/HR/OFR' : kind === 'Appointment Letter' ? 'MAT/HR/APT' : 'MAT/HR';
       const refNo = nextRef(refPrefix, logC.items.map(l => l.refNo));
-      await exportLetterPdf({
+      const spec: LetterSpec = {
         refNo, date: f.date, addressedTo: composed.addressedTo, subject: composed.subject, paragraphs: composed.paragraphs,
         acknowledgment: composed.acknowledgment, acknowledgmentText: composed.acknowledgmentText,
         tables: composed.tables, closingParagraphs: composed.closingParagraphs, signatoryName: f.signatory.trim() || undefined, signatoryTitle: f.signatoryTitle.trim() || undefined,
         filename: `${composed.subject.replace(/\s+/g, '_')}_${person.name.replace(/\s+/g, '_')}`,
-      });
-      const ok = await runSave(() => logC.save({ id: newId('lt'), refNo, type: composed.subject, employeeId: empId || '', employeeName: person.name, issuedBy: user || 'HR', issuedAt: new Date().toISOString() }), `Letter ${refNo} generated`);
+      };
+      await exportLetterPdf(spec);
+      // Keep the letter's content with its log entry so the PDF can be downloaded again later.
+      // (JSON round-trip drops `undefined` values, which Firestore rejects.)
+      const savedSpec: LetterSpec = JSON.parse(JSON.stringify(spec));
+      const ok = await runSave(() => logC.save({ id: newId('lt'), refNo, type: composed.subject, employeeId: empId || '', employeeName: person.name, issuedBy: user || 'HR', issuedAt: new Date().toISOString(), spec: savedSpec }), `Letter ${refNo} generated`);
       if (ok) logAudit(user, 'Letters', `Issued ${composed.subject} (${refNo})`, person.name);
     } finally { setBusy(false); }
   };
@@ -218,7 +222,12 @@ export const LettersCenter: React.FC<Props> = ({ employees, user, payroll }) => 
               <div key={l.id} className="py-2">
                 <div className="flex items-center justify-between gap-2"><span className="text-xs font-mono text-slate-400">{l.refNo}</span><Badge tone="violet">{l.type}</Badge></div>
                 <div className="text-sm font-semibold text-slate-800">{l.employeeName}</div>
-                <div className="text-[11px] text-slate-400">{fmtD(l.issuedAt)} · {l.issuedBy}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-slate-400">{fmtD(l.issuedAt)} · {l.issuedBy}</div>
+                  {l.spec
+                    ? <button className="flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:bg-teal-50 border border-teal-200 rounded-md px-2 py-1" onClick={() => exportLetterPdf(l.spec as LetterSpec)}><Download className="h-3 w-3" />PDF</button>
+                    : <span className="text-[10px] text-slate-300">old letter</span>}
+                </div>
               </div>
             ))}
           </div>
