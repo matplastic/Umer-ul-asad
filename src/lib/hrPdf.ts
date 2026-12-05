@@ -78,15 +78,39 @@ export async function exportLetterPdf(spec: LetterSpec) {
   doc.line(pw / 2 - sw / 2, y + subj.length * 14 - 10, pw / 2 + sw / 2, y + subj.length * 14 - 10);
   y += subj.length * 14 + 20;
 
-  // Body
-  const lh = 16;
+  // Body — flows line by line so a long paragraph never leaves a blank page behind.
+  // Picks the largest font (11 → 9.5 pt) that lets the whole letter fit on ONE page;
+  // if it cannot, it uses 10.5 pt and continues onto a second page as needed.
+  const bodyW = pw - mx * 2;
+  const pageBottom = ph - 50;
+  const ackText = spec.acknowledgmentText || 'I confirm that I have received and read this letter.';
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+  const ackLineCount = (doc.splitTextToSize(ackText, bodyW - 24) as string[]).length;
+  const tailH = 26 + 54 + 44 + (spec.acknowledgment ? 78 + 76 + ackLineCount * 12 : 0);
+  const hasTables = !!(spec.tables && spec.tables.length);
+  const measure = (paras: string[], fs: number) => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(fs);
+    const lineH = fs * 1.45;
+    return paras.reduce((sum, p) => sum + (doc.splitTextToSize(p, bodyW) as string[]).length * lineH + 8, 0);
+  };
+  const allParas = [...spec.paragraphs, ...(spec.closingParagraphs || [])];
+  let fs = 10.5;
+  if (!hasTables) {
+    const fit = [11, 10.5, 10, 9.5].find(f => y + measure(allParas, f) + tailH <= pageBottom);
+    if (fit) fs = fit;
+  }
+  const lh = fs * 1.45;
+  const gap = 8;
   const writeParas = (paras: string[]) => {
     for (const p of paras) {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...C.text);
-      const lines = doc.splitTextToSize(p, pw - mx * 2) as string[];
-      if (y + lines.length * lh > ph - 190) { doc.addPage(); y = 70; }
-      doc.text(lines, mx, y, { align: 'left', lineHeightFactor: 1.45 });
-      y += lines.length * lh + 10;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(fs); doc.setTextColor(...C.text);
+      const lines = doc.splitTextToSize(p, bodyW) as string[];
+      for (const line of lines) {
+        if (y + lh > pageBottom) { doc.addPage(); y = 70; doc.setFont('helvetica', 'normal'); doc.setFontSize(fs); doc.setTextColor(...C.text); }
+        doc.text(line, mx, y, { align: 'left' });
+        y += lh;
+      }
+      y += gap;
     }
   };
   writeParas(spec.paragraphs);
@@ -113,8 +137,8 @@ export async function exportLetterPdf(spec: LetterSpec) {
   }
   if (spec.closingParagraphs?.length) writeParas(spec.closingParagraphs);
 
-  // Signature block
-  if (y > ph - 200) { doc.addPage(); y = 70; }
+  // Signature block (kept together — moves to the next page as a whole if it does not fit)
+  if (y + tailH > pageBottom) { doc.addPage(); y = 70; }
   y += 26;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...C.text);
   doc.text('Yours sincerely,', mx, y);
@@ -135,7 +159,6 @@ export async function exportLetterPdf(spec: LetterSpec) {
       spec.acknowledgmentText || 'I confirm that I have received and read this letter.', pw - mx * 2 - 24) as string[];
     const boxH = 76 + ackLines.length * 12;
     y += 78;
-    if (y + boxH > ph - 50) { doc.addPage(); y = 70; }
     doc.setFillColor(...C.tealSoft); doc.setDrawColor(...C.line);
     doc.roundedRect(mx, y, pw - mx * 2, boxH, 6, 6, 'FD');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...C.ink);
@@ -371,7 +394,7 @@ export function composeLetter(inp: LetterInput): ComposedLetter {
         addressedTo: inp.addressedTo || `To: ${who(p)}${p.department ? ` — ${p.department}` : ''}`,
         acknowledgment: true,
         paragraphs: [
-          `This letter is a formal ${(inp.warningType || 'written').toLowerCase()} regarding your conduct${inp.incidentDate ? ` on ${fmtD(inp.incidentDate)}` : ''}.`,
+          `This letter is a formal ${(inp.warningType || 'written').toLowerCase().replace(/\s*warning$/, '')} warning regarding your conduct${inp.incidentDate ? ` on ${fmtD(inp.incidentDate)}` : ''}.`,
           inp.reason || '[Describe the incident]',
           'You are required to correct this behaviour with immediate effect. Any repetition may lead to further disciplinary action in accordance with the company policy and the UAE Labour Law.',
           'Please sign below to acknowledge that you have received and read this letter. Your signature does not mean you agree with its contents.',
