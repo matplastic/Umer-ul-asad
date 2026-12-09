@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Save, Printer, Plus, Trash2, UserCheck, UserX, Phone, Briefcase, CalendarDays, ShieldAlert } from 'lucide-react';
+import { Save, Plus, Trash2, UserCheck, UserX, Phone, Briefcase, CalendarDays, ShieldAlert, FileSpreadsheet, FileText, Download } from 'lucide-react';
 import { Employee } from '../../types';
 import {
   useHRCollection, HRProfile, HRDocument, HRLifecycle, HRCase, HRRequest, HRTraining, HRPPE, HRReview, HRVehicle, HRVehicleFine,
   LeaveLite, WarningLite, AccidentLite, MedicalLite, PayrollLite,
   ONBOARDING_TEMPLATE, EXIT_TEMPLATE, newId, fmtD, fmtAED, daysUntil, logAudit, todayStr,
 } from '../../lib/hrStore';
-import { exportEmployeeProfilePdf } from '../../lib/hrPdf';
 import {
   Field, inputCls, btnPrimary, btnGhost, Badge, ExpiryBadge, SectionCard, SearchBox, SubTabs, Empty,
   runSave, useConfirm, hrToast,
@@ -15,6 +14,9 @@ import { ImportButton } from './ExcelImport';
 import { LeaveBalanceCard } from './LeaveBalance';
 import { AddDocumentModal, DocFilesModal, DocRowActions, buildDocRows } from './DocumentsVault';
 import { OrgFilters, matchOrg, orgLabel } from './OrgManager';
+import { FIELDS, FIELD_BY_KEY, getValue } from './employeeFields';
+import { orderFields, exportEmployeeExcel, exportEmployeeCardPdf } from './employeeExport';
+import { EmployeeExportModal } from './EmployeeExportModal';
 
 interface Props {
   employees: Employee[];
@@ -53,6 +55,7 @@ export const Employee360: React.FC<Props> = ({ employees, user, leaves, warnings
   const [tab, setTab] = useState('overview');
   const [addDoc, setAddDoc] = useState<null | { type?: string; number?: string; expiry?: string | null }>(null);
   const [filesDoc, setFilesDoc] = useState<HRDocument | null>(null);
+  const [exportOpen, setExportOpen] = useState<null | 'one' | 'list'>(null);
   const { ask, node } = useConfirm();
 
   const profMap = useMemo(() => new Map(profC.items.map(p => [p.id, p])), [profC.items]);
@@ -71,6 +74,19 @@ export const Employee360: React.FC<Props> = ({ employees, user, leaves, warnings
   const emp = employees.find(e => e.id === selId) || null;
   const prof = emp ? profMap.get(emp.id) : undefined;
 
+  const docRowsFor = (e: Employee) => buildDocRows([e], profC.items, docsC.items, e.id).map(r => ({ docType: r.docType, docNumber: r.docNumber, expiryDate: r.expiryDate || undefined }));
+  const summaryFor = (e: Employee): [string, string][] => [
+    ['Warnings on file', String(warnings.filter(w => w.employeeId === e.id).length)],
+    ['Accidents on file', String(accidents.filter(a => a.employeeId === e.id).length)],
+    ['Leave records', String(leaves.filter(l => l.employeeId === e.id).length)],
+    ['Training records', String(trainC.items.filter(t => t.employeeId === e.id).length)],
+    ['Reviews', String(revC.items.filter(r => r.employeeId === e.id).length)],
+  ];
+  const downloadPdf = (e: Employee) => exportEmployeeCardPdf({
+    row: { emp: e, prof: profMap.get(e.id) }, fields: orderFields(FIELDS.map(f => f.key), false),
+    documents: docRowsFor(e), summary: summaryFor(e),
+  });
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4">
       {node}
@@ -81,6 +97,7 @@ export const Employee360: React.FC<Props> = ({ employees, user, leaves, warnings
           <OrgFilters employees={employees} company={companyF} dept={deptF} onCompany={setCompanyF} onDept={setDeptF} className={inputCls + ' !text-xs !py-1.5'} />
         </div>
         <ImportButton employees={employees} user={user} saveEmployees={saveEmployees} types={['profile', 'passport', 'documents']} initialType="profile" label="Import profiles from Excel" />
+        <button className={btnGhost + ' w-full justify-center'} onClick={() => setExportOpen('list')} disabled={list.length === 0}><Download className="h-3.5 w-3.5" />Download list (Excel / PDF)</button>
         <div className="flex gap-1">
           {(['Active', 'Former', 'All'] as const).map(s => (
             <button key={s} onClick={() => setStatusF(s)}
@@ -121,26 +138,11 @@ export const Employee360: React.FC<Props> = ({ employees, user, leaves, warnings
                 </div>
               </div>
             </div>
-            <button className={btnGhost} onClick={() => exportEmployeeProfilePdf({
-              name: emp.name,
-              basics: [
-                ['Employee ID', emp.id], ['Department', emp.department], ['Designation', prof?.designation || emp.role || ''],
-                ['Company', emp.companyName || ''], ['Employment type', prof?.employmentType || ''], ['Joining date', fmtD(prof?.joiningDate)],
-                ['Date of birth', fmtD(prof?.dob)], ['Gender', prof?.gender || ''], ['Marital status', prof?.maritalStatus || ''],
-                ['Nationality', emp.passportCountry || ''], ['Phone', emp.phone || ''], ['Email', emp.email || ''],
-                ['Emergency contact', [prof?.emergencyName, prof?.emergencyRelation, prof?.emergencyPhone].filter(Boolean).join(' · ')],
-                ['Status', prof?.status || 'Active'],
-              ],
-              profile: prof,
-              documents: buildDocRows([emp], profC.items, docsC.items, emp.id).map(r => ({ docType: r.docType, docNumber: r.docNumber, expiryDate: r.expiryDate || undefined })),
-              summary: [
-                ['Warnings on file', String(warnings.filter(w => w.employeeId === emp.id).length)],
-                ['Accidents on file', String(accidents.filter(a => a.employeeId === emp.id).length)],
-                ['Leave records', String(leaves.filter(l => l.employeeId === emp.id).length)],
-                ['Training records', String(trainC.items.filter(t => t.employeeId === emp.id).length)],
-                ['Reviews', String(revC.items.filter(r => r.employeeId === emp.id).length)],
-              ],
-            })}><Printer className="h-3.5 w-3.5" />Print profile</button>
+            <div className="flex flex-wrap gap-1.5">
+              <button className={btnGhost} title="Full profile as PDF" onClick={() => downloadPdf(emp)}><FileText className="h-3.5 w-3.5" />Profile PDF</button>
+              <button className={btnGhost} title="Full profile as Excel" onClick={() => exportEmployeeExcel({ emp, prof }, orderFields(FIELDS.map(f => f.key), false), `Employee_${emp.name.replace(/[^A-Za-z0-9]+/g, '_')}.xlsx`)}><FileSpreadsheet className="h-3.5 w-3.5" />Excel</button>
+              <button className={btnGhost} onClick={() => setExportOpen('one')}><Download className="h-3.5 w-3.5" />Choose info…</button>
+            </div>
           </div>
 
           <SubTabs active={tab} onChange={setTab} tabs={[
@@ -149,7 +151,7 @@ export const Employee360: React.FC<Props> = ({ employees, user, leaves, warnings
           ]} />
 
           {tab === 'overview' && (
-            <OverviewForm key={emp.id} emp={emp} prof={prof} user={user} save={profC.save} leaves={leaves} />
+            <OverviewForm key={emp.id} emp={emp} prof={prof} user={user} save={profC.save} leaves={leaves} saveEmployees={saveEmployees} />
           )}
 
           {tab === 'docs' && (
@@ -189,6 +191,12 @@ export const Employee360: React.FC<Props> = ({ employees, user, leaves, warnings
           )}
         </div>
       )}
+      {exportOpen === 'one' && emp && (
+        <EmployeeExportModal single rows={[{ emp, prof }]} scopeLabel={emp.name} documents={docRowsFor(emp)} summary={summaryFor(emp)} onClose={() => setExportOpen(null)} />
+      )}
+      {exportOpen === 'list' && (
+        <EmployeeExportModal rows={list.map(e => ({ emp: e, prof: profMap.get(e.id) }))} scopeLabel={`${list.length} employee${list.length === 1 ? '' : 's'} in the current list (${statusF === 'All' ? 'all statuses' : statusF.toLowerCase()}${companyF !== 'All' || deptF !== 'All' || q ? ', filtered' : ''})`} onClose={() => setExportOpen(null)} />
+      )}
       {addDoc && emp && <AddDocumentModal employees={employees} presetEmployeeId={emp.id} presetType={addDoc.type} presetNumber={addDoc.number} presetExpiry={addDoc.expiry} user={user} onClose={() => setAddDoc(null)} save={docsC.save} />}
       {filesDoc && <DocFilesModal doc={filesDoc} user={user} docsC={docsC} onClose={() => setFilesDoc(null)} />}
     </div>
@@ -196,81 +204,149 @@ export const Employee360: React.FC<Props> = ({ employees, user, leaves, warnings
 };
 
 // ─── Overview / profile form ───
-const OverviewForm: React.FC<{ emp: Employee; prof?: HRProfile; user?: string; save: (p: HRProfile) => Promise<void>; leaves: LeaveLite[] }> = ({ emp, prof, user, save, leaves }) => {
+// Every field comes from the shared catalogue (employeeFields.ts), so Employee 360, Quick Entry,
+// Excel import and the downloads always show the same information.
+const DIR_KEYS = ['passportNumber', 'passportCountry', 'passportIssueDate', 'passportExpiryDate', 'visaExpiryDate', 'phone', 'email'] as const;
+const dirFromEmp = (e: Employee): Record<string, string> => Object.fromEntries(DIR_KEYS.map(k => [k, ((e as any)[k] ?? '') as string]));
+
+const OverviewForm: React.FC<{
+  emp: Employee; prof?: HRProfile; user?: string; save: (p: HRProfile) => Promise<void>; leaves: LeaveLite[];
+  saveEmployees?: (list: Employee[]) => void | Promise<void>;
+}> = ({ emp, prof, user, save, leaves, saveEmployees }) => {
   const [f, setF] = useState<HRProfile>(prof || { id: emp.id });
+  const [d, setD] = useState<Record<string, string>>(() => dirFromEmp(emp));
   const [busy, setBusy] = useState(false);
   const set = (k: keyof HRProfile, v: any) => setF(p => ({ ...p, [k]: v === '' ? undefined : v }));
-  const txt = (k: keyof HRProfile, label: string, type = 'text') => (
-    <Field label={label}>
-      <input type={type} className={inputCls} value={(f[k] as any) ?? ''}
-        onChange={e => set(k, type === 'number' ? (e.target.value === '' ? '' : parseFloat(e.target.value)) : e.target.value)} />
-    </Field>
+
+  /** One input for any catalogue field (Directory fields are kept in `d`, profile fields in `f`). */
+  const fld = (key: string, label?: string, placeholder?: string) => {
+    const def = FIELD_BY_KEY[key];
+    const isEmp = def.source === 'emp';
+    const val = isEmp ? (d[key] ?? '') : ((f as any)[key] ?? '');
+    const change = (raw: string) => {
+      const v = def.upper ? raw.toUpperCase() : raw;
+      if (isEmp) setD(p => ({ ...p, [key]: v }));
+      else set(key as keyof HRProfile, def.kind === 'number' ? (v === '' ? '' : parseFloat(v)) : v);
+    };
+    return (
+      <Field label={label || def.label} key={key}>
+        {def.kind === 'select' ? (
+          <select className={inputCls} value={val} onChange={e => change(e.target.value)}>
+            <option value="">—</option>{def.options?.map(o => <option key={o}>{o}</option>)}
+          </select>
+        ) : (
+          <input type={def.kind === 'date' ? 'date' : def.kind === 'number' ? 'number' : 'text'} className={inputCls} value={val} placeholder={placeholder}
+            onChange={e => change(e.target.value)} />
+        )}
+      </Field>
+    );
+  };
+  const grid = (keys: (string | [string, string])[], cols = 'sm:grid-cols-2 lg:grid-cols-3') => (
+    <div className={`grid grid-cols-1 ${cols} gap-3`}>
+      {keys.map(k => Array.isArray(k) ? fld(k[0], k[1]) : fld(k))}
+    </div>
   );
-  const sel = (k: keyof HRProfile, label: string, opts: string[]) => (
-    <Field label={label}>
-      <select className={inputCls} value={(f[k] as any) ?? ''} onChange={e => set(k, e.target.value)}>
-        <option value="">—</option>{opts.map(o => <option key={o}>{o}</option>)}
-      </select>
-    </Field>
-  );
+
+  // how complete is this record (the same "key details" Data Health counts)
+  const done = useMemo(() => {
+    const merged: Employee = { ...emp, ...Object.fromEntries(DIR_KEYS.map(k => [k, d[k] || null])) } as Employee;
+    const hs = FIELDS.filter(x => x.health);
+    return { filled: hs.filter(x => getValue(x, merged, f).trim() !== '').length, total: hs.length };
+  }, [emp, d, f]);
+
   const submit = async () => {
+    // check only what was changed, so old records can still be saved
+    const stored = (k: string) => String((prof as any)?.[k] ?? '');
+    const changed = (k: string) => String((f as any)[k] ?? '') !== stored(k);
+    const iban = String(f.iban || '').replace(/\s+/g, '').toUpperCase();
+    if (changed('iban') && iban && !/^AE\d{21}$/.test(iban)) { hrToast('IBAN must be 23 characters: AE + 21 digits', 'err'); return; }
+    if (changed('personCode') && f.personCode && !/^\d{14}$/.test(String(f.personCode).replace(/\s+/g, ''))) { hrToast('Person Code must be 14 digits', 'err'); return; }
+    if (changed('bankRoutingCode') && f.bankRoutingCode && !/^\d{9}$/.test(String(f.bankRoutingCode).replace(/\s+/g, ''))) { hrToast('Bank Routing Code must be 9 digits', 'err'); return; }
+    if (d.email && d.email !== (emp.email || '') && !/^\S+@\S+\.\S+$/.test(d.email)) { hrToast('Email address is not valid', 'err'); return; }
+    if (d.passportIssueDate && d.passportExpiryDate && d.passportExpiryDate <= d.passportIssueDate) { hrToast('Passport expiry date is not after the issue date', 'err'); return; }
+
+    const nextEmp: Employee = { ...emp };
+    let empChanged = false;
+    for (const k of DIR_KEYS) {
+      const nv = (d[k] ?? '').trim();
+      if (nv !== String((emp as any)[k] ?? '')) { (nextEmp as any)[k] = nv === '' ? null : nv; empChanged = true; }
+    }
+    if (empChanged && !saveEmployees) { hrToast('Passport / phone / email cannot be saved from here — use the Directory', 'err'); return; }
+
     setBusy(true);
-    const rec = { ...f, id: emp.id, updatedAt: new Date().toISOString(), updatedBy: user };
-    const ok = await runSave(() => save(rec), 'Profile saved');
+    const rec: HRProfile = { ...f, id: emp.id, iban: iban || undefined, updatedAt: new Date().toISOString(), updatedBy: user };
+    const ok = await runSave(async () => {
+      if (empChanged) await saveEmployees!([nextEmp]);
+      await save(rec);
+    }, 'Profile saved');
     setBusy(false);
     if (ok) logAudit(user, 'Employee 360', 'Updated profile', emp.name);
   };
+
   const probDays = daysUntil(f.probationEndDate);
   const contractDays = daysUntil(f.contractEndDate);
+  const pct = Math.round((done.filled / Math.max(1, done.total)) * 100);
   return (
     <div className="space-y-4">
       <LeaveBalanceCard employeeId={emp.id} joiningDate={prof?.joiningDate} leaves={leaves} />
+      <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex items-center gap-3">
+        <div className="text-xs font-bold text-slate-600 whitespace-nowrap">Key details {done.filled}/{done.total}</div>
+        <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className={`h-full ${pct >= 90 ? 'bg-emerald-500' : pct >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${pct}%` }} /></div>
+        <div className="text-[11px] text-slate-400 hidden sm:block">Fill the rest here, in Quick Entry, or by Excel upload</div>
+      </div>
+
       <SectionCard title="Employment">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {txt('designation', 'Designation / job title')}
-          {sel('employmentType', 'Employment type', ['Permanent', 'Contract', 'Probation', 'Daily Wage'])}
-          {txt('joiningDate', 'Joining date', 'date')}
-          {txt('probationEndDate', 'Probation ends', 'date')}
-          {txt('contractEndDate', 'Contract ends', 'date')}
-          {txt('reportingTo', 'Reports to (supervisor)')}
-          {txt('basicSalary', 'Basic salary (AED / month)', 'number')}
-          {sel('status', 'Status', ['Active', 'Resigned', 'Terminated', 'Absconded'])}
+          {fld('designation', 'Designation / job title')}
+          {fld('collar')}
+          {fld('workLocation', 'Work location (Factory / Site / Office)')}
+          {fld('employmentType', 'Employment type')}
+          {fld('joiningDate', 'Joining date')}
+          {fld('probationEndDate')}
+          {fld('contractEndDate')}
+          {fld('reportingTo', 'Reports to (supervisor)')}
+          {fld('basicSalary', 'Basic salary (AED / month)')}
+          <Field label="Status">
+            <select className={inputCls} value={f.status ?? ''} onChange={e => set('status', e.target.value)}>
+              <option value="">—</option>{['Active', 'Resigned', 'Terminated', 'Absconded'].map(o => <option key={o}>{o}</option>)}
+            </select>
+          </Field>
         </div>
         {(probDays !== null && probDays >= 0 && probDays <= 30) && <p className="text-xs text-amber-600 mt-2 font-semibold">Probation ends in {probDays} day(s) — review due.</p>}
         {(contractDays !== null && contractDays >= 0 && contractDays <= 60) && <p className="text-xs text-amber-600 mt-1 font-semibold">Contract ends in {contractDays} day(s).</p>}
       </SectionCard>
 
-      <SectionCard title="Personal">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {txt('dob', 'Date of birth', 'date')}
-          {sel('gender', 'Gender', ['Male', 'Female'])}
-          {sel('maritalStatus', 'Marital status', ['Single', 'Married'])}
-          {sel('bloodGroup', 'Blood group', ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])}
-          {txt('uaeAddress', 'UAE address / accommodation')}
-          {txt('homeAddress', 'Home country address')}
-        </div>
+      <SectionCard title="Personal & family">
+        {grid([['firstName', 'First name (blank = from Directory name)'], ['surname', 'Surname'], ['dob', 'Date of birth'], 'birthPlace', 'gender', 'maritalStatus', 'bloodGroup', 'fatherName', 'motherName', ['education', 'Qualification (e.g. Diploma, BBA)']])}
+        <div className="mt-3">{grid([['uaeAddress', 'UAE address / accommodation'], ['homeAddress', 'Home country address']], 'sm:grid-cols-2')}</div>
       </SectionCard>
 
-      <SectionCard title="Government IDs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {txt('emiratesId', 'Emirates ID number')}
-          {txt('emiratesIdExpiry', 'Emirates ID expiry', 'date')}
-          {txt('labourCardNo', 'Labour card number')}
-          {txt('labourCardExpiry', 'Labour card expiry', 'date')}
-        </div>
-        <p className="text-[11px] text-slate-400 mt-2">Visa and passport details are edited in the Directory and appear automatically in Documents.</p>
+      <SectionCard title="Passport & visa">
+        {grid([['passportNumber', 'Passport number'], 'passportCountry', 'countryCode', 'passportIssueDate', 'passportExpiryDate', 'visaExpiryDate'])}
       </SectionCard>
 
-      <SectionCard title="Emergency contact">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {txt('emergencyName', 'Name')}{txt('emergencyRelation', 'Relation')}{txt('emergencyPhone', 'Phone')}
-        </div>
+      <SectionCard title="Emirates ID & labour card">
+        {grid([['emiratesId', 'Emirates ID number'], ['emiratesIdStartDate', 'Emirates ID start date'], ['emiratesIdExpiry', 'Emirates ID expiry'], ['labourCardNo', 'Labour card number'], ['labourCardStartDate', 'Labour card start date'], ['labourCardExpiry', 'Labour card expiry']])}
+      </SectionCard>
+
+      <SectionCard title="Contact & emergency contact">
+        {grid(['phone', 'email', ['emergencyName', 'Emergency contact name'], ['emergencyRelation', 'Relation'], ['emergencyPhone', 'Emergency phone']])}
+      </SectionCard>
+
+      <SectionCard title="Salary & bank (WPS)">
+        {grid(['paymentMode', 'paymentGroup', 'wageCalcType', 'bankName', 'bankRoutingCode', 'personCode', 'iban'])}
+      </SectionCard>
+
+      <SectionCard title="Payroll codes (BARSSS sheet)">
+        {grid(['educationCode', 'sscNo', 'workerType', 'personType', 'wageCurrCode', 'groupInDate', 'firmInDate', 'locationInDate', 'rightsBegDate'])}
+        <p className="text-[11px] text-slate-400 mt-2">Company, group and location join dates and benefits start date default to the joining date in the BARSSS download when left blank. Confirm Worker Type, Person Type and SSC No with the system team.</p>
       </SectionCard>
 
       {(f.status && f.status !== 'Active') && (
         <SectionCard title="Exit details">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {txt('exitDate', 'Last working day', 'date')}{txt('exitReason', 'Reason')}
+            <Field label="Last working day"><input type="date" className={inputCls} value={f.exitDate ?? ''} onChange={e => set('exitDate', e.target.value)} /></Field>
+            <Field label="Reason"><input className={inputCls} value={f.exitReason ?? ''} onChange={e => set('exitReason', e.target.value)} /></Field>
           </div>
         </SectionCard>
       )}

@@ -108,54 +108,137 @@ const passport: ImportType = {
   },
 };
 
-// ─────────── Employee HR profile ───────────
+// ─────────── Employee details (HR profile + Directory) ───────────
+// One row per employee. Accepts this ERP's own template AND the BARSSS payroll sheet
+// (headers such as Code, Surname, Sex, SSCNo, IdentificationInfo.Father, Extensions.EasyCustBO.LABORCARD…).
+const BADGE_P = T('badge', 'Badge No', [...BADGE.aliases, '=code', 'sicilno', 'staffcode'], '1023');
+const PERSON = (list: readonly string[], raw: string, num: Record<string, string>): string | undefined => {
+  const c = canon(raw); if (!c) return undefined;
+  if (num[c]) return num[c];
+  return list.find(x => canon(x).startsWith(c) || c.startsWith(canon(x)));
+};
 const profile: ImportType = {
-  id: 'profile', label: 'Employee profile details', blurb: 'Designation, joining date, date of birth, salary, Emirates ID, labour card, emergency contact → Employee 360', needsEmployee: true, supportsOverwrite: true,
-  templateFile: 'Employee_profile_import_template.xlsx',
-  cols: [BADGE, NAME, T('designation', 'Designation', ['jobtitle', 'position', 'role'], 'Fiberglass Laminator'), T('type', 'Employment Type', ['employmenttype', 'contracttype'], 'Permanent'),
-    D('joining', 'Joining Date', ['dateofjoining', 'doj', 'joined', 'joindate'], '01/02/2022'), D('dob', 'Date of Birth', ['dob', 'birthdate', 'dateofbirth'], '12/05/1990'),
-    T('gender', 'Gender', ['sex'], 'Male'), T('marital', 'Marital Status', ['maritalstatus'], 'Married'), T('blood', 'Blood Group', ['bloodgroup', 'bloodtype'], 'O+'),
-    N('salary', 'Basic Salary', ['basic', 'basicsalary', 'salary'], '1500'),
-    T('eid', 'Emirates ID', ['emiratesid', 'eidno', 'emiratesidnumber'], '784-1990-1234567-1'), D('eidExp', 'Emirates ID Expiry', ['eidexpiry', 'emiratesidexpiry'], '10/09/2027'),
-    T('lc', 'Labour Card No', ['labourcard', 'labourcardno', 'laborcard', 'workpermitno'], '12345678'), D('lcExp', 'Labour Card Expiry', ['labourcardexpiry', 'laborcardexpiry', 'workpermitexpiry'], '10/09/2027'),
+  id: 'profile', label: 'Employee details (full)', blurb: 'Everything in Employee 360 — job, personal & family, passport, Emirates ID, labour card, bank / WPS, payroll codes. Also reads the BARSSS payroll sheet', needsEmployee: true, supportsOverwrite: true,
+  templateFile: 'Employee_details_import_template.xlsx',
+  cols: [BADGE_P, NAME,
+    T('surname', 'Surname', ['lastname', 'familyname'], 'Khan'),
+    T('designation', 'Designation', ['jobtitle', 'position', 'role'], 'Fiberglass Laminator'), T('collar', 'Blue / White Collar', ['collar', 'collartype', 'bluewhitecollar'], 'Blue Collar'), T('workLoc', 'Work Location', ['worklocation', 'site'], 'Factory'),
+    T('type', 'Employment Type', ['employmenttype', 'contracttype'], 'Permanent'),
+    D('joining', 'Joining Date', ['dateofjoining', 'doj', 'joined', 'joindate', '=indate'], '01/02/2022'), D('probEnd', 'Probation Ends', ['probationend', 'probationenddate'], ''), D('contractEnd', 'Contract Ends', ['contractend', 'contractenddate'], ''), T('reportsTo', 'Reports To', ['reportingto', 'supervisor'], ''),
+    N('salary', 'Basic Salary', ['basic', 'basicsalary', 'salary', 'wagewage'], '1500'),
+    D('dob', 'Date of Birth', ['dob', 'birthdate', 'dateofbirth', 'identificationinfobirthdate'], '12/05/1990'), T('birthPlace', 'Birth Place', ['birthplace', 'placeofbirth', 'identificationinfobirthplace'], 'Karachi'),
+    T('gender', 'Gender', ['sex'], 'Male'), T('marital', 'Marital Status', ['maritalstatus', 'identificationinfostatus'], 'Married'), T('blood', 'Blood Group', ['bloodgroup', 'bloodtype', 'identificationinfobloodgroup'], 'O+'),
+    T('father', "Father's Name", ['fathername', 'father', 'identificationinfofather'], 'Hassan Khan'), T('mother', "Mother's Name", ['mothername', 'mother', 'identificationinfomother'], 'Amina Khan'),
+    T('edu', 'Qualification', ['education', 'educationlevel', 'qualification'], 'Diploma'), T('eduCode', 'Education Code', ['educationcode'], '3'),
+    T('nation', 'Nationality', ['country', 'passportcountry', 'issuingcountry', 'identificationinfonationality'], 'Pakistan'), T('ccode', 'Country Code', ['countrycode', 'passportinfocountrydefinfocode'], 'PAK'),
+    T('ppNo', 'Passport Number', ['passportno', 'passport', 'passportnumber', 'ppno'], 'AB1234567'), D('ppIssue', 'Passport Issue Date', ['passportissue', 'passportissuedate', 'passportinfobegdate'], '14/03/2019'), D('ppExpiry', 'Passport Expiry Date', ['passportexpiry', 'passportexpirydate', 'passportinfoenddate'], '13/03/2029'),
+    D('visa', 'Visa Expiry Date', ['visaexpiry', 'visaexp', 'visa'], '30/06/2027'),
+    T('eid', 'Emirates ID', ['emiratesid', 'eidno', 'emiratesidnumber', 'extensionseasycustboidnumber'], '784-1990-1234567-1'), D('eidStart', 'Emirates ID Start Date', ['eidstart', 'emiratesidstart', 'extensionseasycustboidnumberstartdate'], '10/09/2022'), D('eidExp', 'Emirates ID Expiry', ['eidexpiry', 'emiratesidexpiry', 'extensionseasycustboidnumberoutdate'], '10/09/2027'),
+    T('lc', 'Labour Card No', ['labourcard', 'labourcardno', 'laborcard', 'workpermitno', 'extensionseasycustbolaborcard'], '12345678'), D('lcStart', 'Labour Card Start Date', ['labourcardstart', 'laborcardstartdate', 'extensionseasycustbolaborcardstartdate'], '10/09/2022'), D('lcExp', 'Labour Card Expiry', ['labourcardexpiry', 'laborcardexpiry', 'workpermitexpiry', 'extensionseasycustbolaborcardoutdate'], '10/09/2027'),
+    T('phone', 'Phone', ['mobile', 'mobileno', 'contactno', 'phoneno'], '0501234567'), T('email', 'Email', ['emailaddress', 'mail'], ''),
     T('emName', 'Emergency Contact Name', ['emergencyname', 'emergencycontact'], 'Hassan Khan'), T('emRel', 'Emergency Relation', ['emergencyrelation', 'relation'], 'Brother'), T('emPhone', 'Emergency Phone', ['emergencyphone', 'emergencynumber'], '0501234567'),
-    T('address', 'UAE Address', ['address', 'accommodation', 'uaeaddress'], 'Sajaa Labour Camp, Sharjah'),
-    T('pmode', 'Salary Paid By', ['paymentmode', 'paidby', 'salarymode'], 'WPS Bank'), T('pcode', 'Person Code', ['personcode', 'molpersoncode', 'employeeuniqueid', 'laboursid', 'molid'], '20022012882907'),
-    T('bank', 'Bank Name', ['bankname', 'bank'], 'Emirates NBD'), T('routing', 'Bank Routing Code', ['routingcode', 'bankroutingcode', 'agentroutingcode', 'routing'], '302620122'), T('iban', 'IBAN', ['ibannumber', 'accountnumber', 'accountno', 'bankaccount'], 'AE070331234567890123456')],
-  notes: ['One row per employee. Leave a cell empty to skip that detail.', 'Bank details (Person Code, Routing Code, IBAN) are used for the WPS salary file. IBAN is checked when imported.', 'Gender: Male / Female (or M / F).'],
+    T('address', 'UAE Address', ['address', 'accommodation', 'uaeaddress'], 'Sajaa Labour Camp, Sharjah'), T('homeAddress', 'Home Country Address', ['homeaddress', 'homecountryaddress'], ''),
+    T('pmode', 'Salary Paid By', ['paymentmode', 'paidby', 'salarymode', 'paymenttype'], 'WPS Bank'), T('pcode', 'Person Code', ['personcode', 'molpersoncode', 'employeeuniqueid', 'laboursid', 'molid'], '20022012882907'),
+    T('bank', 'Bank Name', ['bankname', 'bank'], 'Emirates NBD'), T('routing', 'Bank Routing Code', ['routingcode', 'bankroutingcode', 'agentroutingcode', 'routing'], '302620122'), T('iban', 'IBAN', ['ibannumber', 'accountnumber', 'accountno', 'bankaccount'], 'AE070331234567890123456'),
+    T('sscNo', 'SSC No', ['sscno', 'ssc', 'socialsecurityno'], ''), D('groupIn', 'Group Join Date', ['groupindate', 'groupjoining'], ''), D('firmIn', 'Company Join Date', ['firmindate', 'companyjoiningdate'], ''), D('locIn', 'Location Join Date', ['locationindate'], ''), D('rights', 'Benefits Start Date', ['rightsbegdate', 'benefitsstart'], ''),
+    T('workerType', 'Worker Type', ['workertype'], ''), T('personType', 'Person Type', ['persontype'], ''), T('payGroup', 'Payment Group', ['paymentgroup', 'paymentgroupcode'], 'Personnel'), T('calc', 'Wage Calc (Net/Gross)', ['wagecalctype', 'wagetype'], 'Gross'), T('curr', 'Currency Code', ['wagecurrtype', 'currency'], 'AED')],
+  notes: ['One row per employee. Leave a cell empty to skip that detail — blank cells never delete saved data.',
+    'Fill Badge No (or "Code") and/or the exact Employee Name; the badge is tried first.',
+    'You can upload this ERP\'s template OR the BARSSS payroll sheet exactly as it is (Code, Name, Surname, Sex 1/2, Marital_Status 1/2, SSCNo, IdentificationInfo.*, PassportInfo.*, Extensions.EasyCustBO.*…).',
+    'Dates: 14/03/2029, 14-Mar-2029, 2029-03-14 or normal Excel dates (day first). Gender: Male/Female or 1/2 (1 = Male). Marital: Single/Married or 1/2 (1 = Married).',
+    'Payment Group: Personnel/Union/Intern or 1/2/3. Wage Calc: Net/Gross or 1/2. Salary Paid By: WPS Bank/Cash (3 = Bank).',
+    'Passport, nationality, visa, phone and email update the Directory record; everything else updates Employee 360.',
+    'Bank details (Person Code, Routing Code, IBAN) feed the WPS salary file. IBAN is checked when imported.'],
   build(ctx, v, emp) {
     if (!emp) return bad('Employee not matched');
-    const dates: Record<string, string | null> = { joining: dateOf(v.joining), dob: dateOf(v.dob), eidExp: dateOf(v.eidExp), lcExp: dateOf(v.lcExp) };
-    const labels: Record<string, string> = { joining: 'Joining date', dob: 'Date of birth', eidExp: 'Emirates ID expiry', lcExp: 'Labour card expiry' };
-    for (const k of Object.keys(dates)) if (dates[k] === null) return bad(dateErr(labels[k], v[k]));
+    const dateKeys: [string, string][] = [['joining', 'Joining date'], ['probEnd', 'Probation end'], ['contractEnd', 'Contract end'], ['dob', 'Date of birth'], ['ppIssue', 'Passport issue date'], ['ppExpiry', 'Passport expiry date'], ['visa', 'Visa expiry'],
+      ['eidStart', 'Emirates ID start'], ['eidExp', 'Emirates ID expiry'], ['lcStart', 'Labour card start'], ['lcExp', 'Labour card expiry'], ['groupIn', 'Group join date'], ['firmIn', 'Company join date'], ['locIn', 'Location join date'], ['rights', 'Benefits start date']];
+    const dates: Record<string, string | null> = {};
+    for (const [k, label] of dateKeys) { dates[k] = dateOf(v[k]); if (dates[k] === null) return bad(dateErr(label, v[k])); }
     const sal = parseNum(v.salary);
     if (sal === null) return bad(`Basic salary “${cellText(v.salary)}” is not a number`);
-    const g = canon(cellText(v.gender)); const gender = g.startsWith('m') ? 'Male' : g.startsWith('f') ? 'Female' : undefined;
-    if (cellText(v.gender) && !gender) return bad('Gender must be Male or Female');
-    const mr = canon(cellText(v.marital)); const marital = mr.startsWith('mar') ? 'Married' : mr.startsWith('s') ? 'Single' : undefined;
+    if (dates.ppIssue && dates.ppExpiry && dates.ppExpiry <= dates.ppIssue) return bad('Passport expiry date is not after the issue date');
+
+    const g = canon(cellText(v.gender)); const gender = g === '1' || g.startsWith('m') ? 'Male' : g === '2' || g.startsWith('f') ? 'Female' : undefined;
+    if (cellText(v.gender) && !gender) return bad('Gender must be Male or Female (or 1 / 2)');
+    const mr = canon(cellText(v.marital)); const marital = mr === '1' || mr.startsWith('mar') ? 'Married' : mr === '2' || mr.startsWith('s') ? 'Single' : undefined;
+    if (cellText(v.marital) && !marital) return bad('Marital status must be Single or Married (or 1 / 2)');
     const et = canon(cellText(v.type)); const type = et.startsWith('perm') ? 'Permanent' : et.startsWith('contract') ? 'Contract' : et.startsWith('prob') ? 'Probation' : et.startsWith('daily') ? 'Daily Wage' : undefined;
-    const old = ctx.profiles.find(p => p.id === emp.id);
-    const ow = ctx.overwrite;
-    const base: HRProfile = { ...(old || { id: emp.id }), id: emp.id };
-    const set = (k: keyof HRProfile, val: any) => { const nv = keep((base as any)[k], val === '' ? undefined : val, ow); if (nv !== undefined) (base as any)[k] = nv; };
-    set('designation', cellText(v.designation) || undefined); set('employmentType', type); set('joiningDate', dates.joining || undefined); set('dob', dates.dob || undefined);
-    set('gender', gender); set('maritalStatus', marital); set('bloodGroup', cellText(v.blood).toUpperCase() || undefined); set('basicSalary', sal === '' ? undefined : sal);
-    set('emiratesId', cellText(v.eid) || undefined); set('emiratesIdExpiry', dates.eidExp || undefined); set('labourCardNo', cellText(v.lc) || undefined); set('labourCardExpiry', dates.lcExp || undefined);
-    const pm = canon(cellText(v.pmode)); const pmode = pm.startsWith('cash') ? 'Cash' : pm.startsWith('wps') || pm.startsWith('bank') ? 'WPS Bank' : undefined;
+    const co = canon(cellText(v.collar)); const collar = co.startsWith('blue') ? 'Blue Collar' : co.startsWith('white') ? 'White Collar' : undefined;
+    if (cellText(v.collar) && !collar) return bad('Collar must be Blue Collar or White Collar');
+    const payGroup = PERSON(['Personnel', 'Union', 'Intern'], cellText(v.payGroup), { '1': 'Personnel', '2': 'Union', '3': 'Intern' }) as HRProfile['paymentGroup'];
+    if (cellText(v.payGroup) && !payGroup) return bad('Payment Group must be Personnel, Union or Intern (or 1 / 2 / 3)');
+    const calc = PERSON(['Net', 'Gross'], cellText(v.calc), { '1': 'Net', '2': 'Gross' }) as HRProfile['wageCalcType'];
+    if (cellText(v.calc) && !calc) return bad('Wage calc must be Net or Gross (or 1 / 2)');
+    const pm = canon(cellText(v.pmode)); const pmode = pm.startsWith('cash') ? 'Cash' : pm === '3' || pm.startsWith('wps') || pm.startsWith('bank') ? 'WPS Bank' : undefined;
     if (cellText(v.pmode) && !pmode) return bad('Salary Paid By must be WPS Bank or Cash');
     const ibanRaw = cellText(v.iban).replace(/\s+/g, '').toUpperCase();
     if (ibanRaw && !/^AE\d{21}$/.test(ibanRaw)) return bad('IBAN must be 23 characters: AE + 21 digits');
     const pcode = cellText(v.pcode).replace(/\s+/g, ''), routing = cellText(v.routing).replace(/\s+/g, '');
     if (pcode && !/^\d{14}$/.test(pcode)) return bad('Person Code must be 14 digits');
     if (routing && !/^\d{9}$/.test(routing)) return bad('Bank Routing Code must be 9 digits');
-    set('paymentMode', pmode); set('personCode', pcode || undefined); set('bankRoutingCode', routing || undefined); set('iban', ibanRaw || undefined); set('bankName', cellText(v.bank) || undefined);
-    set('emergencyName', cellText(v.emName) || undefined); set('emergencyRelation', cellText(v.emRel) || undefined); set('emergencyPhone', cellText(v.emPhone) || undefined); set('uaeAddress', cellText(v.address) || undefined);
-    if (JSON.stringify(base) === JSON.stringify(old)) return { action: 'skip', message: 'Nothing new (already filled)', summary: 'No change', key: emp.id };
-    base.updatedAt = new Date().toISOString(); base.updatedBy = ctx.user;
-    const filled = Object.keys(base).filter(k => !['id', 'updatedAt', 'updatedBy'].includes(k) && (base as any)[k] !== (old as any)?.[k]).length;
-    return { action: old ? 'update' : 'add', summary: `${filled} field(s)${base.designation ? ` · ${base.designation}` : ''}${base.joiningDate ? ` · joined ${base.joiningDate}` : ''}`, key: emp.id, payload: base };
+    const email = cellText(v.email);
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) return bad('Email address is not valid');
+    // "Education" can be the payroll code (1–8) or the real qualification
+    const eduRaw = cellText(v.edu), eduCodeRaw = cellText(v.eduCode);
+    const eduCode = /^[1-8]$/.test(eduCodeRaw) ? eduCodeRaw : /^[1-8]$/.test(eduRaw) ? eduRaw : undefined;
+    if (eduCodeRaw && !eduCode) return bad('Education code must be a number from 1 to 8');
+    const eduText = /^[1-8]$/.test(eduRaw) ? undefined : (eduRaw || undefined);
+
+    const old = ctx.profiles.find(p => p.id === emp.id);
+    const ow = ctx.overwrite;
+    const base: HRProfile = { ...(old || { id: emp.id }), id: emp.id };
+    const set = (k: keyof HRProfile, val: any) => { const nv = keep((base as any)[k], val === '' ? undefined : val, ow); if (nv !== undefined) (base as any)[k] = nv; };
+    const txt = (k: string) => cellText(v[k]) || undefined;
+    set('designation', txt('designation')); set('collar', collar); set('workLocation', txt('workLoc')); set('employmentType', type);
+    set('joiningDate', dates.joining || undefined); set('probationEndDate', dates.probEnd || undefined); set('contractEndDate', dates.contractEnd || undefined); set('reportingTo', txt('reportsTo'));
+    set('basicSalary', sal === '' ? undefined : sal);
+    // BARSSS "Name" is the first name only — when a Surname column is filled, split the name that way
+    const surname = txt('surname');
+    if (surname) { set('surname', surname); set('firstName', cellText(v.name) || undefined); }
+    set('dob', dates.dob || undefined); set('birthPlace', txt('birthPlace')); set('gender', gender); set('maritalStatus', marital); set('bloodGroup', cellText(v.blood).toUpperCase() || undefined);
+    set('fatherName', txt('father')); set('motherName', txt('mother')); set('education', eduText); set('educationCode', eduCode);
+    set('countryCode', cellText(v.ccode).toUpperCase() || undefined);
+    set('emiratesId', txt('eid')); set('emiratesIdStartDate', dates.eidStart || undefined); set('emiratesIdExpiry', dates.eidExp || undefined);
+    set('labourCardNo', txt('lc')); set('labourCardStartDate', dates.lcStart || undefined); set('labourCardExpiry', dates.lcExp || undefined);
+    set('emergencyName', txt('emName')); set('emergencyRelation', txt('emRel')); set('emergencyPhone', txt('emPhone')); set('uaeAddress', txt('address')); set('homeAddress', txt('homeAddress'));
+    set('paymentMode', pmode); set('personCode', pcode || undefined); set('bankRoutingCode', routing || undefined); set('iban', ibanRaw || undefined); set('bankName', txt('bank'));
+    set('sscNo', txt('sscNo')); set('groupInDate', dates.groupIn || undefined); set('firmInDate', dates.firmIn || undefined); set('locationInDate', dates.locIn || undefined); set('rightsBegDate', dates.rights || undefined);
+    set('workerType', txt('workerType')); set('personType', txt('personType')); set('paymentGroup', payGroup); set('wageCalcType', calc); set('wageCurrCode', cellText(v.curr).toUpperCase() || undefined);
+
+    // Directory record: passport, nationality, visa, phone, email
+    const ppNo = cellText(v.ppNo).toUpperCase(), nation = txt('nation'), phone = txt('phone');
+    const nextEmp: Employee = { ...emp };
+    nextEmp.passportNumber = (keep(emp.passportNumber, ppNo || undefined, ow) ?? null) as any;
+    nextEmp.passportCountry = (keep(emp.passportCountry, nation, ow) ?? null) as any;
+    nextEmp.passportIssueDate = (keep(emp.passportIssueDate, dates.ppIssue || undefined, ow) ?? null) as any;
+    nextEmp.passportExpiryDate = (keep(emp.passportExpiryDate, dates.ppExpiry || undefined, ow) ?? null) as any;
+    nextEmp.visaExpiryDate = (keep(emp.visaExpiryDate, dates.visa || undefined, ow) ?? null) as any;
+    nextEmp.phone = (keep(emp.phone, phone, ow) ?? null) as any;
+    nextEmp.email = (keep(emp.email, email || undefined, ow) ?? null) as any;
+    const empKeys = ['passportNumber', 'passportCountry', 'passportIssueDate', 'passportExpiryDate', 'visaExpiryDate', 'phone', 'email'] as const;
+    const empChanged = empKeys.some(k => ((nextEmp as any)[k] ?? null) !== ((emp as any)[k] ?? null));
+    if (nextEmp.passportIssueDate && nextEmp.passportExpiryDate && nextEmp.passportExpiryDate <= nextEmp.passportIssueDate) return bad('Passport expiry date is not after the issue date');
+
+    const profChanged = JSON.stringify(base) !== JSON.stringify(old);
+    if (!profChanged && !empChanged) return { action: 'skip', message: 'Nothing new (already filled)', summary: 'No change', key: emp.id };
+    if (profChanged) { base.updatedAt = new Date().toISOString(); base.updatedBy = ctx.user; }
+    const filled = Object.keys(base).filter(k => !['id', 'updatedAt', 'updatedBy'].includes(k) && (base as any)[k] !== (old as any)?.[k]).length
+      + empKeys.filter(k => ((nextEmp as any)[k] ?? null) !== ((emp as any)[k] ?? null)).length;
+    return {
+      action: old || emp.passportNumber ? 'update' : 'add', key: emp.id,
+      summary: `${filled} field(s)${base.designation ? ` · ${base.designation}` : ''}${base.joiningDate ? ` · joined ${base.joiningDate}` : ''}`,
+      payload: { prof: profChanged ? base : null, emp: empChanged ? nextEmp : null, existed: !!old },
+    };
   },
-  async commit(ctx, items) { await bulkUpsertHR('hrProfiles', items as HRProfile[]); return { added: 0, updated: items.length }; },
+  async commit(ctx, items) {
+    const profs = items.map(i => i.prof).filter(Boolean) as HRProfile[];
+    const emps = items.map(i => i.emp).filter(Boolean) as Employee[];
+    // Directory first: if it fails nothing half-saves into Employee 360
+    if (emps.length) await ctx.saveEmployees(emps);
+    if (profs.length) await bulkUpsertHR('hrProfiles', profs);
+    return { added: items.filter(i => !i.existed).length, updated: items.filter(i => i.existed).length };
+  },
 };
 
 // ─────────── Documents (Emirates ID, labour card, insurance, …) ───────────

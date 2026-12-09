@@ -1,8 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Save, Undo2 } from 'lucide-react';
+import { Save, Undo2, Download } from 'lucide-react';
 import { Employee } from '../../types';
 import { useHRCollection, HRProfile, bulkUpsertHR, logAudit, mergeOptions } from '../../lib/hrStore';
-import { parseDate, parseNum } from '../../lib/excelImport';
+import { parseDate, parseNum, downloadSheet } from '../../lib/excelImport';
 import { FIELDS, GROUPS, FieldDef, FieldGroup, getValue, isActive, isoToDisplay } from './employeeFields';
 import { SearchBox, SubTabs, Empty, inputCls, btnPrimary, btnGhost, hrToast, runSave } from './hrUi';
 import { OrgFilters, matchOrg } from './OrgManager';
@@ -89,6 +89,45 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
 
   const discard = () => setEdits({});
 
+  /** Paste a block copied from Excel: it fills down and across from the cell you pasted into. Blank cells never erase anything. */
+  const onPaste = (ev: React.ClipboardEvent, ri: number, key: string) => {
+    const text = ev.clipboardData.getData('text/plain');
+    if (!text || !/[\t\n]/.test(text.replace(/\r?\n$/, ''))) return;        // a single value pastes normally
+    ev.preventDefault();
+    const c0 = cols.findIndex(c => c.key === key);
+    if (c0 < 0) return;
+    const block = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+    const entries: [string, string, string][] = [];
+    let lostRows = 0;
+    block.forEach((cells, dr) => {
+      const row = rows[ri + dr];
+      if (!row) { lostRows++; return; }
+      cells.forEach((raw, dc) => {
+        const c = cols[c0 + dc];
+        if (!c) return;
+        let v = raw.trim().replace(/^"([\s\S]*)"$/, '$1').trim();
+        if (v === '') return;
+        if (c.upper) v = v.toUpperCase();
+        if (c.kind === 'select') { const n = normalise(c, v); if (n.ok) v = n.value; }
+        entries.push([row.id, c.key, v]);
+      });
+    });
+    if (!entries.length) { hrToast('Nothing to paste', 'err'); return; }
+    setEdits(prev => {
+      const next: Edits = { ...prev };
+      for (const [id, k, v] of entries) next[id] = { ...(next[id] || {}), [k]: v };
+      return next;
+    });
+    hrToast(`Pasted ${entries.length} cell(s) — check the yellow cells, then press Save changes${lostRows ? ` (${lostRows} row(s) fell below the last employee and were ignored)` : ''}`);
+  };
+
+  /** The rows and columns on screen as an Excel sheet — fill it in Excel, then paste it back here (same order). */
+  const downloadView = () => {
+    const headers = ['Badge No', 'Employee Name', ...cols.map(c => c.label)];
+    const data = rows.map(e => [e.id, e.name, ...cols.map(c => { const v = getValue(c, e, pmap.get(e.id)); return c.kind === 'date' ? isoToDisplay(v) : v; })]);
+    downloadSheet(`Quick_entry_${group}.xlsx`, headers, data, 'Quick entry');
+  };
+
   const save = async () => {
     if (summary.bad > 0) { hrToast(`${summary.bad} cell(s) are not valid (shown in red) — fix or clear them first`, 'err'); return; }
     // build the updated records
@@ -130,7 +169,8 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
         <SearchBox value={q} onChange={setQ} placeholder="Employee or badge…" />
         <OrgFilters employees={employees} company={company} dept={dept} onCompany={setCompany} onDept={setDept} />
         <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600"><input type="checkbox" className="accent-violet-600" checked={onlyBlank} onChange={e => setOnlyBlank(e.target.checked)} />Only people with blanks here</label>
-        <span className="text-xs text-slate-400 ml-auto">Type in a cell · <b>Enter</b> or <b>↓</b> goes to the next person · dates as dd/mm/yyyy</span>
+        <button className={btnGhost} onClick={downloadView} disabled={rows.length === 0} title="Download these employees and columns as an Excel sheet"><Download className="h-3.5 w-3.5" />Excel sheet of this view</button>
+        <span className="text-xs text-slate-400 ml-auto">Type in a cell · <b>Enter</b> or <b>↓</b> goes to the next person · dates as dd/mm/yyyy · <b>paste a block copied from Excel</b> into any cell</span>
       </div>
 
       {rows.length === 0 ? <Empty text="No employees match." /> : (
@@ -170,7 +210,7 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
                             data-cell={`${ri}:${c.key}`} className={cls} value={val} placeholder={c.kind === 'date' ? 'dd/mm/yyyy' : ''}
                             inputMode={c.kind === 'number' ? 'decimal' : undefined}
                             onChange={ev => setCell(e.id, c.key, c.upper ? ev.target.value.toUpperCase() : ev.target.value)} onKeyDown={key}
-                            onFocus={ev => ev.target.select()}
+                            onFocus={ev => ev.target.select()} onPaste={ev => onPaste(ev, ri, c.key)}
                           />
                         )}
                       </td>
