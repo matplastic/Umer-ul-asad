@@ -126,6 +126,7 @@ const profile: ImportType = {
     T('type', 'Employment Type', ['employmenttype', 'contracttype'], 'Permanent'),
     D('joining', 'Joining Date', ['dateofjoining', 'doj', 'joined', 'joindate', '=indate'], '01/02/2022'), D('probEnd', 'Probation Ends', ['probationend', 'probationenddate'], ''), D('contractEnd', 'Contract Ends', ['contractend', 'contractenddate'], ''), T('reportsTo', 'Reports To', ['reportingto', 'supervisor'], ''),
     N('salary', 'Basic Salary', ['basic', 'basicsalary', 'salary', 'wagewage'], '1500'),
+    N('allow', 'Allowances', ['allowance', 'allowances', 'totalallowances'], '500'), N('totalSal', 'Total Salary', ['totalsalary', 'grosssalary', 'totalwage', 'gross'], '2000'),
     D('dob', 'Date of Birth', ['dob', 'birthdate', 'dateofbirth', 'identificationinfobirthdate'], '12/05/1990'), T('birthPlace', 'Birth Place', ['birthplace', 'placeofbirth', 'identificationinfobirthplace'], 'Karachi'),
     T('gender', 'Gender', ['sex'], 'Male'), T('marital', 'Marital Status', ['maritalstatus', 'identificationinfostatus'], 'Married'), T('blood', 'Blood Group', ['bloodgroup', 'bloodtype', 'identificationinfobloodgroup'], 'O+'),
     T('father', "Father's Name", ['fathername', 'father', 'identificationinfofather'], 'Hassan Khan'), T('mother', "Mother's Name", ['mothername', 'mother', 'identificationinfomother'], 'Amina Khan'),
@@ -195,6 +196,15 @@ const profile: ImportType = {
     set('designation', txt('designation')); set('collar', collar); set('workLocation', txt('workLoc')); set('employmentType', type);
     set('joiningDate', dates.joining || undefined); set('probationEndDate', dates.probEnd || undefined); set('contractEndDate', dates.contractEnd || undefined); set('reportingTo', txt('reportsTo'));
     set('basicSalary', sal === '' ? undefined : sal);
+    const alw = parseNum(v.allow), tot = parseNum(v.totalSal);
+    if (alw === null) return bad(`Allowances “${cellText(v.allow)}” is not a number`);
+    if (tot === null) return bad(`Total salary “${cellText(v.totalSal)}” is not a number`);
+    if (alw !== '') set('allowances', alw);
+    else if (tot !== '') {                       // only the total given → allowances = total − basic
+      const b = sal !== '' ? sal : (base.basicSalary ?? 0);
+      if (tot < b) return bad('Total salary is less than the basic salary');
+      set('allowances', Math.round((tot - b) * 100) / 100);
+    }
     // BARSSS "Name" is the first name only — when a Surname column is filled, split the name that way
     const surname = txt('surname');
     if (surname) { set('surname', surname); set('firstName', cellText(v.name) || undefined); }

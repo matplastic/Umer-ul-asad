@@ -3,7 +3,7 @@ import { Save, Undo2, Download, FileUp } from 'lucide-react';
 import { Employee } from '../../types';
 import { useHRCollection, HRProfile, bulkUpsertHR, logAudit, mergeOptions } from '../../lib/hrStore';
 import { parseDate, parseNum, downloadSheet } from '../../lib/excelImport';
-import { FIELDS, GROUPS, FieldDef, FieldGroup, getValue, isActive, isoToDisplay } from './employeeFields';
+import { FIELDS, FIELD_BY_KEY, GROUPS, FieldDef, FieldGroup, getValue, isActive, isoToDisplay } from './employeeFields';
 import { SearchBox, SubTabs, Empty, inputCls, btnPrimary, btnGhost, hrToast, runSave } from './hrUi';
 import { OrgFilters, matchOrg } from './OrgManager';
 import { FormImportModal } from './EmployeeInfoForm';
@@ -142,7 +142,7 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
       const ed = edits[e.id]; if (!ed) continue;
       let nextE: Employee | null = null; let nextP: HRProfile | null = null;
       for (const f of fields) {
-        if (ed[f.key] === undefined) continue;
+        if (ed[f.key] === undefined || f.derived) continue;
         const stored = getValue(f, e, pmap.get(e.id)); const n = normalise(f, ed[f.key]);
         if (!n.ok || n.value === stored) continue;
         if (f.key === 'name' && n.value === '') continue;      // a name can never be blank
@@ -150,6 +150,16 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
         else {
           nextP = nextP || { ...(pmap.get(e.id) || { id: e.id }), id: e.id };
           (nextP as any)[f.key] = n.value === '' ? undefined : (f.kind === 'number' ? Number(n.value) : n.value);
+        }
+      }
+      // Total Salary typed → allowances = total − basic (unless Allowances was typed too)
+      if (ed.totalSalary !== undefined && ed.allowances === undefined) {
+        const t = normalise(FIELD_BY_KEY.totalSalary, ed.totalSalary);
+        if (t.ok && t.value !== '' && t.value !== getValue(FIELD_BY_KEY.totalSalary, e, pmap.get(e.id))) {
+          const basic = ((nextP || pmap.get(e.id))?.basicSalary) || 0;
+          const allow = Math.round((Number(t.value) - basic) * 100) / 100;
+          if (allow < 0) problems.push(`${e.name}: total salary ${t.value} is less than the basic salary ${basic}`);
+          else { nextP = nextP || { ...(pmap.get(e.id) || { id: e.id }), id: e.id }; nextP.allowances = allow; }
         }
       }
       const issue = (nextE || e).passportIssueDate, expiry = (nextE || e).passportExpiryDate;
@@ -201,7 +211,10 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
                     const typed = edits[e.id]?.[c.key];
                     const stored = getValue(c, e, pmap.get(e.id));
                     const st = cellState(e, c);
-                    const val = typed !== undefined ? typed : shownValue(c, stored);
+                    // Total Salary follows whatever Basic / Allowances currently show in this row
+                    const live = (k: string) => { const t = edits[e.id]?.[k]; const n = t !== undefined ? parseNum(t) : null; return typeof n === 'number' ? n : (t !== undefined ? 0 : Number((pmap.get(e.id) as any)?.[k]) || 0); };
+                    const val = typed !== undefined ? typed : c.derived && (edits[e.id]?.basicSalary !== undefined || edits[e.id]?.allowances !== undefined)
+                      ? String(Math.round((live('basicSalary') + live('allowances')) * 100) / 100) : shownValue(c, stored);
                     const cls = `w-full px-2 py-1.5 text-sm bg-transparent outline-none focus:ring-2 focus:ring-violet-400 rounded ${st.invalid ? 'bg-rose-100 text-rose-800' : st.dirty ? 'bg-amber-100' : stored === '' ? 'bg-slate-50/70' : ''}`;
                     const key = (ev: React.KeyboardEvent) => {
                       if (ev.key === 'Enter' || ev.key === 'ArrowDown') { ev.preventDefault(); move(ri, c.key, 1); }

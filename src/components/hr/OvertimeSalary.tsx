@@ -117,7 +117,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
       const loanDue = m.empId ? reqC.items.filter(r => r.employeeId === m.empId).reduce((s, r) => s + loanDueIn(r, month), 0) : 0;
       const ed = edits[m.empId || m.keys[0]] || {};
       const basic = ed.basic !== undefined ? num(ed.basic) : (prof?.basicSalary ?? pay.basic);
-      const allowances = ed.allowances !== undefined ? num(ed.allowances) : pay.allowances;
+      const allowances = ed.allowances !== undefined ? num(ed.allowances) : (prof?.allowances ?? pay.allowances);
       const deductions = ed.deductions !== undefined ? num(ed.deductions) : Math.round(loanDue * 100) / 100;
       const white = !!emp?.nonPunching || collarOf(prof) === 'White Collar';
       const hasPunches = m.days.length > 0;

@@ -48,8 +48,8 @@ export const LettersCenter: React.FC<Props> = ({ employees, user, payroll }) => 
   useEffect(() => {
     if (!empId) return;
     const last = payroll.filter(p => p.employeeId === empId).sort((a, b) => b.month.localeCompare(a.month))[0];
-    setF(p => ({ ...p, basic: String(prof?.basicSalary ?? last?.baseSalary ?? ''), allowances: String(last?.allowances ?? '') }));
-  }, [empId, prof?.basicSalary, payroll]);
+    setF(p => ({ ...p, basic: String(prof?.basicSalary ?? last?.baseSalary ?? ''), allowances: String(prof?.allowances ?? last?.allowances ?? '') }));
+  }, [empId, prof?.basicSalary, prof?.allowances, payroll]);
 
   // Pre-fill the offer / appointment terms from the employee's HR profile.
   useEffect(() => {

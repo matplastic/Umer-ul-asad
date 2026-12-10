@@ -37,6 +37,8 @@ declare module './hrStore' {
     paymentGroup?: 'Personnel' | 'Union' | 'Intern';
     wageCalcType?: 'Net' | 'Gross';
     wageCurrCode?: string;           // blank = AED
+    // monthly allowances (housing, transport, other) — total salary = basic + allowances
+    allowances?: number;
     // Employee Personal Information Form (Global Workforce)
     homeCountryId?: string;          // national ID of the home country
     homeCountryPhone?: string;       // mobile number in the home country

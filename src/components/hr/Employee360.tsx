@@ -226,6 +226,10 @@ const OverviewForm: React.FC<{
   /** One input for any catalogue field (Directory fields are kept in `d`, profile fields in `f`). */
   const fld = (key: string, label?: string, placeholder?: string) => {
     const def = FIELD_BY_KEY[key];
+    if (def.derived) {   // Total salary = basic + allowances (worked out, not typed)
+      const tot = Math.round((((f.basicSalary as number) || 0) + ((f as any).allowances || 0)) * 100) / 100;
+      return <Field label={label || def.label} key={key}><div className={inputCls + ' bg-slate-50 font-bold text-slate-800'}>{tot ? tot.toLocaleString('en-US') : '—'}</div></Field>;
+    }
     const isEmp = def.source === 'emp';
     const val = isEmp ? (d[key] ?? '') : ((f as any)[key] ?? '');
     const change = (raw: string) => {
@@ -311,6 +315,8 @@ const OverviewForm: React.FC<{
           {fld('contractEndDate')}
           {fld('reportingTo', 'Reports to (supervisor)')}
           {fld('basicSalary', 'Basic salary (AED / month)')}
+          {fld('allowances', 'Allowances (AED / month)')}
+          {fld('totalSalary', 'Total salary (basic + allowances)')}
           <Field label="Status">
             <select className={inputCls} value={f.status ?? ''} onChange={e => set('status', e.target.value)}>
               <option value="">—</option>{['Active', 'Resigned', 'Terminated', 'Absconded'].map(o => <option key={o}>{o}</option>)}

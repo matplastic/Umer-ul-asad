@@ -23,6 +23,8 @@ export interface FieldDef {
   upper?: boolean;
   /** shown in downloads only (not an editable column in Quick Entry) */
   exportOnly?: boolean;
+  /** worked out from other fields, never stored (Total Salary = Basic + Allowances) */
+  derived?: boolean;
   /** position and wording on the Employee Personal Information Form (Quick Entry "Info Form" tab) */
   formOrder?: number;
   formLabel?: string;
@@ -69,6 +71,8 @@ export const FIELDS: FieldDef[] = [
   { key: 'contractEndDate', label: 'Contract Ends', source: 'prof', kind: 'date', group: 'profile', width: 120 },
   { key: 'reportingTo', label: 'Reports To', source: 'prof', kind: 'text', group: 'profile', width: 140 },
   { key: 'basicSalary', label: 'Basic Salary', source: 'prof', kind: 'number', group: 'profile', health: true, importType: 'profile', width: 110 },
+  { key: 'allowances', label: 'Allowances', source: 'prof', kind: 'number', group: 'profile', importType: 'profile', width: 110 },
+  { key: 'totalSalary', label: 'Total Salary', source: 'prof', kind: 'number', group: 'profile', derived: true, importType: 'profile', width: 110 },
 
   // ── Personal & family ──
   { key: 'firstName', formOrder: 1, formLabel: 'Given name(s)', label: 'First Name', source: 'prof', kind: 'text', group: 'personal', importType: 'profile', width: 140 },
@@ -135,6 +139,10 @@ export const FIELD_BY_KEY: Record<string, FieldDef> = Object.fromEntries(FIELDS.
 
 /** Current stored value as a plain string (dates stay ISO yyyy-mm-dd). */
 export function getValue(f: FieldDef, emp: Employee, prof?: HRProfile): string {
+  if (f.key === 'totalSalary') {
+    const b = prof?.basicSalary, a = prof?.allowances;
+    return b === undefined && a === undefined ? '' : String(Math.round(((b || 0) + (a || 0)) * 100) / 100);
+  }
   const v = f.source === 'emp' ? (emp as any)[f.key] : (prof as any)?.[f.key];
   return v === undefined || v === null ? '' : String(v);
 }
@@ -181,5 +189,5 @@ export const EXPORT_PRESETS: { id: string; label: string; keys: string[] | null 
   { id: 'all', label: 'Everything', keys: null },
   { id: 'contact', label: 'Contact list', keys: ['id', 'name', 'companyName', 'department', 'designation', 'phone', 'email', 'emergencyName', 'emergencyRelation', 'emergencyPhone', 'uaeAddress'] },
   { id: 'docs', label: 'Passport, visa & IDs', keys: ['id', 'name', 'passportNumber', 'passportIssueDate', 'passportExpiryDate', 'visaExpiryDate', 'emiratesId', 'emiratesIdStartDate', 'emiratesIdExpiry', 'labourCardNo', 'labourCardStartDate', 'labourCardExpiry'] },
-  { id: 'bank', label: 'Salary & bank', keys: ['id', 'name', 'basicSalary', 'paymentMode', 'bankName', 'bankRoutingCode', 'personCode', 'iban'] },
+  { id: 'bank', label: 'Salary & bank', keys: ['id', 'name', 'basicSalary', 'allowances', 'totalSalary', 'paymentMode', 'bankName', 'bankRoutingCode', 'personCode', 'iban'] },
 ];
