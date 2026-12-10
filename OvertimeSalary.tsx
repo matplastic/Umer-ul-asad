@@ -25,6 +25,7 @@ type Basis = 'sheet' | 'white' | 'missing';   // sheet = punches used · white =
 const collarOf = (p?: HRProfile) => (p as { collar?: string } | undefined)?.collar || '';
 const NOT_MATCHED = '(Not matched)';
 const r2 = (n: number) => Math.round(n * 100) / 100;
+const clockToMin = (v: string): number | null => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const sheetName = (s: string, used: Set<string>) => { let b = (s.replace(/[\\/?*[\]:]/g, ' ').trim() || 'Sheet').slice(0, 28), n = b, i = 2; while (used.has(n.toLowerCase())) n = `${b.slice(0, 26)} ${i++}`; used.add(n.toLowerCase()); return n; };
 
 export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, user }) => {
@@ -46,6 +47,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [edits, setEdits] = useState<Record<string, Edit>>({});
+  const [fixes, setFixes] = useState<Record<string, { inMin?: number | null; outMin?: number | null }>>({});   // punches typed in by hand, key = employee|date
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [drag, setDrag] = useState(false);
@@ -62,7 +64,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
 
   const load = async (file: File | undefined | null, forMonth = month) => {
     if (!file) return;
-    setError(null); setPicked({}); setEdits({});
+    setError(null); setPicked({}); setEdits({}); setFixes({});
     if (!/\.(xlsx|xls|csv)$/i.test(file.name)) { setError('Please choose an Excel (.xlsx / .xls) or .csv file.'); return; }
     try {
       const { rows } = await readWorkbook(file);
@@ -123,8 +125,10 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
       const basis: Basis = !leaveOnly ? 'sheet' : white ? 'white' : 'missing';
       const joined = prof?.joiningDate && /^\d{4}-\d{2}-\d{2}$/.test(prof.joiningDate) ? prof.joiningDate : undefined;
       const left = prof?.status && prof.status !== 'Active' && prof.exitDate && /^\d{4}-\d{2}-\d{2}$/.test(prof.exitDate) ? prof.exitDate : undefined;
+      const fixKey = m.empId || m.keys[0];
+      const fixedDays = m.days.map(d => { const f = fixes[`${fixKey}|${d.date}`]; return f ? { ...d, inMin: f.inMin !== undefined ? f.inMin : d.inMin, outMin: f.outMin !== undefined ? f.outMin : d.outMin, hours: null } : d; });
       const calc: EmployeeMonth | null = m.empId ? calcEmployeeMonth({
-        employeeId: m.empId, month, days: m.days, basic, allowances, deductions, rules, holidays: holC.items, leaves,
+        employeeId: m.empId, month, days: fixedDays, basic, allowances, deductions, rules, holidays: holC.items, leaves,
         coverUntil: leaveOnly ? win.to : sheetCover, absenceMode: leaveOnly ? 'leaveOnly' : 'punch', employedFrom: joined, employedUntil: left,
         otFrom: win.from, otTo: win.to, manualNormalOt: leaveOnly ? num(ed.nOt || '') : 0, manualOffOt: leaveOnly ? num(ed.oOt || '') : 0,
       }) : null;
@@ -134,7 +138,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
       const ra = a.org === NOT_MATCHED ? 2 : a.org === UNASSIGNED ? 1 : 0, rb = b.org === NOT_MATCHED ? 2 : b.org === UNASSIGNED ? 1 : 0;
       return ra - rb || a.org.localeCompare(b.org) || (a.se.name || a.se.badge).localeCompare(b.se.name || b.se.badge);
     });
-  }, [sheetEmps, picked, edits, emap, pmap, payroll, reqC.items, rules, holC.items, leaves, month, parsed, employees, win.from, win.to]);
+  }, [sheetEmps, picked, edits, fixes, emap, pmap, payroll, reqC.items, rules, holC.items, leaves, month, parsed, employees, win.from, win.to]);
 
   const needsCheck = (r: typeof rows[number]) => !r.calc || !(r.basic > 0) || r.basis === 'missing' || r.calc.missingPunchDays > 0 || r.calc.days.some(d => d.note.startsWith('CHECK'));
   const visible = useMemo(() => {
@@ -161,7 +165,8 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
   const open = rows.find(r => r.edKey === openKey);
   const setEdit = (key: string, patch: Edit) => setEdits(p => ({ ...p, [key]: { ...(p[key] || {}), ...patch } }));
 
-  const remarksOf = (r: typeof rows[number]) => [r.calc && r.calc.missingPunchDays ? `${r.calc.missingPunchDays} missing punch day(s)` : '', !(r.basic > 0) ? 'BASIC SALARY MISSING' : '', r.basis === 'missing' ? 'Not in attendance sheet' : '', (edits[r.edKey]?.nOt || edits[r.edKey]?.oOt) ? `Overtime typed by hand (${num(edits[r.edKey]?.nOt || '')} h normal, ${num(edits[r.edKey]?.oOt || '')} h ${DAYS[rules.weeklyOffDay]})` : ''].filter(Boolean).join('; ');
+  const fixCount = (k: string) => Object.keys(fixes).filter(x => x.startsWith(k + '|')).length;
+  const remarksOf = (r: typeof rows[number]) => [fixCount(r.edKey) ? `${fixCount(r.edKey)} punch(es) adjusted manually` : '', r.calc && r.calc.missingPunchDays ? `${r.calc.missingPunchDays} missing punch day(s)` : '', !(r.basic > 0) ? 'BASIC SALARY MISSING' : '', r.basis === 'missing' ? 'Not in attendance sheet' : '', (edits[r.edKey]?.nOt || edits[r.edKey]?.oOt) ? `Overtime typed by hand (${num(edits[r.edKey]?.nOt || '')} h normal, ${num(edits[r.edKey]?.oOt || '')} h ${DAYS[rules.weeklyOffDay]})` : ''].filter(Boolean).join('; ');
   const toLine = (r: typeof rows[number]): SalaryLine => { const c = r.calc!; return {
     empId: r.emp!.id, name: r.emp!.name, department: r.emp!.department || '', company: r.org, staff: r.white ? 'White collar' : 'Blue collar',
     attendance: r.basis === 'sheet' ? 'Punch sheet' : r.basis === 'white' ? 'No punching (leave records only)' : 'Not in sheet (leave records only)',
@@ -203,7 +208,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
     const perCompany = company === 'All' && byCo.size > 1 ? Array.from(byCo.entries()).map(([co, list]) => ({ name: sheetName(co, used), headers: HEAD, rows: withTotal(list), widths: WID })) : [];
     const coTotals = Array.from(byCo.entries()).map(([co, list]) => [co, list.length, list.filter(r => r.calc!.otTotal > 0).length, r2(list.reduce((s, r) => s + r.calc!.otTotal, 0)), r2(list.reduce((s, r) => s + r.calc!.absenceDeduction, 0)), r2(list.reduce((s, r) => s + r.deductions, 0)), r2(list.reduce((s, r) => s + r.calc!.net, 0))]);
     coTotals.push(['TOTAL', ...[1, 2, 3, 4, 5, 6].map(i => r2(coTotals.reduce((s, r) => s + Number(r[i]), 0)))]);
-    const detail = ok.filter(r => r.calc!.days.length).flatMap(r => r.calc!.days.map(d => [r.emp?.id || '', r.emp?.name || r.se.name, d.date, DAYS[d.dow], d.offDay ? (d.holiday ? 'Holiday' : 'Weekly off') : 'Working', minToClock(d.inMin), minToClock(d.outMin), d.gross, d.breakH, d.presence, d.normalOt, d.offHours, d.status === 'WORKED' ? '' : d.status === 'MISSING_PUNCH' ? 'Missing punch' : 'No punch', d.note]));
+    const detail = ok.filter(r => r.calc!.days.length).flatMap(r => r.calc!.days.map(d => [r.emp?.id || '', r.emp?.name || r.se.name, d.date, DAYS[d.dow], d.offDay ? (d.holiday ? 'Holiday' : 'Weekly off') : 'Working', minToClock(d.inMin), minToClock(d.outMin), d.gross, d.breakH, d.presence, d.normalOt, d.offHours, d.status === 'WORKED' ? '' : d.status === 'MISSING_PUNCH' ? 'Missing punch' : 'No punch', fixes[`${r.edKey}|${d.date}`] ? `${d.note ? d.note + ' · ' : ''}Punch adjusted manually` : d.note]));
     const exceptions: unknown[][] = [
       ...unmatched.map(r => ['Not matched to an employee', r.se.badge, r.se.name, `${r.days.length} day(s) in the sheet`]),
       ...notInSheet.map(r => ['Not in attendance sheet', r.emp?.id || '', r.emp?.name || '', 'Full basic shown; only approved unpaid leave deducted']),
@@ -263,7 +268,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
           <span className="text-xs text-slate-500">Salary period (salary, absence &amp; overtime): <b>{fmtD(win.from)} – {fmtD(win.to)}</b></span></div>
         <div className="flex gap-2">
           <button className={btnGhost} onClick={sample}><Download className="h-3.5 w-3.5" />Sample sheet</button>
-          {parsed && <button className={btnGhost} onClick={() => { setParsed(null); setRawRows(null); setFileName(''); setPicked({}); setEdits({}); setRematch(new Set()); }}>Choose another file</button>}
+          {parsed && <button className={btnGhost} onClick={() => { setParsed(null); setRawRows(null); setFileName(''); setPicked({}); setEdits({}); setFixes({}); setRematch(new Set()); }}>Choose another file</button>}
           <button className={btnPrimary} disabled={!ok.length} onClick={exportXlsx}><FileSpreadsheet className="h-4 w-4" />Download salary Excel</button>
           <button className={btnPrimary + ' !bg-emerald-600 hover:!bg-emerald-700'} disabled={!savePlan || !savePlan.lines.length} onClick={() => setSaveOpen(true)}><CheckCircle2 className="h-4 w-4" />Save to {monthName(month)}</button>
         </div>
@@ -383,6 +388,9 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
             <span>{DAYS[rules.weeklyOffDay]}: {open.calc.offHours} h × {open.calc.hourly.toFixed(2)} × {rules.sundayMultiplier} = <b>{fmtAED(open.calc.offAmount)}</b></span>
             <span>Absent: {open.calc.absentDays} day(s){open.calc.paidLeaveDays ? ` · paid leave ${open.calc.paidLeaveDays}` : ''}{open.calc.unpaidLeaveDays ? ` · unpaid leave ${open.calc.unpaidLeaveDays}` : ''}{rules.deductAbsence ? ` · deduction ${fmtAED(open.calc.absenceDeduction)}` : ' (not deducted)'}</span>
           </div>
+          {open.calc.missingPunchDays > 0
+            ? <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2">{open.calc.missingPunchDays} day(s) have only one punch (shown in orange). Type the missing time in the empty box — the overtime and salary update immediately. These changes are not saved to the sheet; they are kept until you choose another file.</div>
+            : <div className="text-xs text-slate-500">You can correct any punch time by typing in the In / Out boxes; “reset” brings back the time from the sheet.</div>}
           <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-[46vh]">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-white"><tr className="text-left text-[11px] uppercase text-slate-400 border-b border-slate-100"><th className="px-3 py-2">Date</th><th className="px-3 py-2">In</th><th className="px-3 py-2">Out</th><th className="px-3 py-2 text-right">Hours</th><th className="px-3 py-2 text-right">Break</th><th className="px-3 py-2 text-right">Normal OT</th><th className="px-3 py-2 text-right">{DAYS[rules.weeklyOffDay]}</th><th className="px-3 py-2">Note</th></tr></thead>
@@ -390,10 +398,17 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
                 {open.calc.days.map(d => (
                   <tr key={d.date} className={d.offDay ? 'bg-sky-50/40' : d.status !== 'WORKED' || d.note.startsWith('CHECK') ? 'bg-amber-50/50' : ''}>
                     <td className="px-3 py-1.5 whitespace-nowrap">{fmtD(d.date)} <span className="text-slate-400 text-xs">{DAYS[d.dow]}{d.holiday ? ' · holiday' : ''}</span></td>
-                    <td className="px-3 py-1.5">{minToClock(d.inMin) || '—'}</td><td className="px-3 py-1.5">{minToClock(d.outMin) || '—'}</td>
+                    {(() => {
+                      const fk = `${open.edKey}|${d.date}`, fx = fixes[fk];
+                      const editable = d.inMin !== null || d.outMin !== null || !!fx;
+                      const cell = (field: 'inMin' | 'outMin', val: number | null) => editable
+                        ? <input type="time" className={`border rounded px-1.5 py-0.5 text-sm w-[6.5rem] ${val === null ? 'border-amber-400 bg-amber-50' : fx && fx[field] !== undefined ? 'border-violet-300 bg-violet-50' : 'border-slate-200'}`} value={minToClock(val)} onChange={e => setFixes(p => ({ ...p, [fk]: { ...p[fk], [field]: clockToMin(e.target.value) } }))} />
+                        : (minToClock(val) || '—');
+                      return <><td className="px-3 py-1.5">{cell('inMin', d.inMin)}</td><td className="px-3 py-1.5">{cell('outMin', d.outMin)}{fx && <button className="ml-1 text-[11px] text-violet-600 underline" title="Back to the punch from the sheet" onClick={() => setFixes(p => { const n = { ...p }; delete n[fk]; return n; })}>reset</button>}</td></>;
+                    })()}
                     <td className="px-3 py-1.5 text-right">{d.status === 'WORKED' ? d.gross : '—'}</td><td className="px-3 py-1.5 text-right text-slate-400">{d.breakH || '—'}</td>
                     <td className="px-3 py-1.5 text-right font-semibold">{d.normalOt || '—'}</td><td className="px-3 py-1.5 text-right font-semibold">{d.offHours || '—'}</td>
-                    <td className="px-3 py-1.5 text-xs text-amber-700">{d.note}</td>
+                    <td className="px-3 py-1.5 text-xs text-amber-700">{d.note}{fixes[`${open.edKey}|${d.date}`] && <span className="text-violet-700 font-semibold"> {d.note ? '· ' : ''}adjusted manually</span>}</td>
                   </tr>
                 ))}
               </tbody>
