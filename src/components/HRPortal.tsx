@@ -995,13 +995,26 @@ const SiteDeploymentPanel = ({
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
+// HR Administration sees only name + badge number (and attendance). Every other Directory detail is blanked.
+const maskEmployee = (e: Employee): Employee => ({ id: e.id, name: e.name, department: '', createdAt: e.createdAt, nonPunching: e.nonPunching ?? null });
+/** Saves made from the masked view are laid over the REAL record: blank fields never wipe stored details. */
+const overlayEmployee = (real: Employee | undefined, incoming: Employee): Employee => {
+  if (!real) return incoming;
+  const out: any = { ...real, name: incoming.name };
+  for (const [k, v] of Object.entries(incoming)) {
+    if (k === 'id' || k === 'name' || k === 'createdAt') continue;
+    if (v !== null && v !== undefined && v !== '') out[k] = v;
+  }
+  return out as Employee;
+};
+
 export const HRPortal: React.FC<HRPortalProps> = ({
-  employees,
+  employees: employeesReal,
   employeePunches,
-  onSaveEmployee,
+  onSaveEmployee: onSaveEmployeeProp,
   onDeleteEmployee,
   onAddEmployeePunchesBulk,
-  onAddEmployeesBulk,
+  onAddEmployeesBulk: onAddEmployeesBulkProp,
   onDeleteEmployeePunchesByDate,
   currentUserName,
   onIdleTimeoutChange,
@@ -1010,6 +1023,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   mode = 'executive',
 }) => {
   const isAdmin = mode === 'admin';
+  const employees = useMemo(() => isAdmin ? employeesReal.map(maskEmployee) : employeesReal, [isAdmin, employeesReal]);
+  const realById = useMemo(() => new Map(employeesReal.map(e => [e.id, e])), [employeesReal]);
+  const onSaveEmployee = (e: Employee) => onSaveEmployeeProp(isAdmin ? overlayEmployee(realById.get(e.id), e) : e);
+  const onAddEmployeesBulk = onAddEmployeesBulkProp
+    ? (list: Employee[]) => onAddEmployeesBulkProp(isAdmin ? list.map(e => overlayEmployee(realById.get(e.id), e)) : list)
+    : undefined;
   const [activeTab, setActiveTab] = useState<'otcalc' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
   // HR-managed department list (companies come from App via companyList)
   const { departments: savedDepartments, saveDepartments } = useOrgLists();
@@ -4953,7 +4972,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         const suite = (
           <>
             {activeTab === 'hrdash' && <HRDashboard employees={employees} employeePunches={employeePunches} leaves={leaves} warnings={warnings} accidents={accidents} onNavigate={(t) => setActiveTab(t as any)} />}
-            {activeTab === 'emp360' && <Employee360 employees={employees} user={currentUserName} initialEmployeeId={focusEmp.id} focusNonce={focusEmp.n} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} leaves={leaves} warnings={warnings} accidents={accidents} medicals={medicals} payroll={demo ? [] : payroll} />}
+            {activeTab === 'emp360' && <Employee360 employees={employees} user={currentUserName} initialEmployeeId={focusEmp.id} focusNonce={focusEmp.n} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} leaves={demo ? [] : leaves} warnings={demo ? [] : warnings} accidents={demo ? [] : accidents} medicals={demo ? [] : medicals} payroll={demo ? [] : payroll} />}
             {activeTab === 'docs' && <DocumentsVault employees={employees} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} />}
             {activeTab === 'cases' && <DisciplineCases employees={employees} user={currentUserName} warnings={demo ? [] : warnings}
               onIssueWarning={(w) => { if (!demo) saveWarnings([w as Warning, ...warnings]); }} />}
