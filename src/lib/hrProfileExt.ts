@@ -37,6 +37,15 @@ declare module './hrStore' {
     paymentGroup?: 'Personnel' | 'Union' | 'Intern';
     wageCalcType?: 'Net' | 'Gross';
     wageCurrCode?: string;           // blank = AED
+    // Employee Personal Information Form (Global Workforce)
+    homeCountryId?: string;          // national ID of the home country
+    homeCountryPhone?: string;       // mobile number in the home country
+    tshirtSize?: string;
+    safetyShoeSize?: string;         // include the size system, e.g. "42 EU"
+    formSigned?: 'Yes' | 'No';       // employee signed the declaration
+    formSignedDate?: string;         // date signed (ISO)
+    formImportedAt?: string;         // when the filled PDF was read into the ERP
+    formPending?: string;            // documents the employee wrote "Pending" for
   }
 }
 

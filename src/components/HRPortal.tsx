@@ -2,14 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useFavoriteNav } from '../lib/favorites';
 import * as XLSX from 'xlsx';
 import { Employee, EmployeePunch, ViewRole, COMPANIES } from '../types';
-import {
-  Users, Clock, DollarSign, CalendarOff, AlertTriangle, BarChart2,
-  Plus, Search, Trash2, Edit2, CheckCircle, XCircle, Check,
-  Filter, X, Save, FileText, ShieldAlert, Stethoscope,
-  KeyRound, Copy, RefreshCw, UserCog, EyeOff, Eye,
-  Printer, Download, UserX, UploadCloud, MapPin, ShoppingCart, Receipt, Paperclip, CalendarRange, Building2,
-  LayoutDashboard, UserSquare2, FolderOpen, Gavel, Inbox, HardHat, Star, Mail, History, UserPlus, Calculator, Megaphone, Car, FileSpreadsheet, ClipboardCheck, Table2, CalendarCheck, CalendarDays, BellRing, Banknote, Wallet
-} from 'lucide-react';
+import { Users, Clock, DollarSign, CalendarOff, AlertTriangle, BarChart2, Plus, Search, Trash2, Edit2, CheckCircle, XCircle, Check, Filter, X, Save, FileText, ShieldAlert, Stethoscope, KeyRound, Copy, RefreshCw, UserCog, EyeOff, Eye, Printer, Download, UserX, UploadCloud, MapPin, ShoppingCart, Receipt, Paperclip, CalendarRange, Building2, LayoutDashboard, UserSquare2, FolderOpen, Gavel, Inbox, HardHat, Star, Mail, History, UserPlus, Calculator, Megaphone, Car, FileSpreadsheet, ClipboardCheck, Table2, CalendarCheck, CalendarDays, BellRing, Banknote, Wallet, Menu, ChevronRight } from 'lucide-react';
 import { exportTablePdf } from '../lib/exportUtils';
 import { dbGetEmployeePunchesInRange } from '../lib/firebaseService';
 import { chartTokens, chartAxisDefaults } from '../lib/chartTokens';
@@ -39,6 +32,8 @@ const PASSPORT_COUNTRIES = [
 ].sort();
 import { EmployeeAttendanceReport } from './EmployeeAttendanceReport';
 import { HRDashboard } from './hr/HRDashboard';
+import { HRSidebar, NavSection } from './hr/HRSidebar';
+import { HR_SECTIONS } from './hr/hrNav';
 import { Employee360 } from './hr/Employee360';
 import { DocumentsVault } from './hr/DocumentsVault';
 import { DisciplineCases } from './hr/DisciplineCases';
@@ -995,13 +990,26 @@ const SiteDeploymentPanel = ({
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
+// HR Administration sees only name + badge number (and attendance). Every other Directory detail is blanked.
+const maskEmployee = (e: Employee): Employee => ({ id: e.id, name: e.name, department: '', createdAt: e.createdAt, nonPunching: e.nonPunching ?? null });
+/** Saves made from the masked view are laid over the REAL record: blank fields never wipe stored details. */
+const overlayEmployee = (real: Employee | undefined, incoming: Employee): Employee => {
+  if (!real) return incoming;
+  const out: any = { ...real, name: incoming.name };
+  for (const [k, v] of Object.entries(incoming)) {
+    if (k === 'id' || k === 'name' || k === 'createdAt') continue;
+    if (v !== null && v !== undefined && v !== '') out[k] = v;
+  }
+  return out as Employee;
+};
+
 export const HRPortal: React.FC<HRPortalProps> = ({
-  employees,
+  employees: employeesReal,
   employeePunches,
-  onSaveEmployee,
+  onSaveEmployee: onSaveEmployeeProp,
   onDeleteEmployee,
   onAddEmployeePunchesBulk,
-  onAddEmployeesBulk,
+  onAddEmployeesBulk: onAddEmployeesBulkProp,
   onDeleteEmployeePunchesByDate,
   currentUserName,
   onIdleTimeoutChange,
@@ -1010,6 +1018,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   mode = 'executive',
 }) => {
   const isAdmin = mode === 'admin';
+  const employees = useMemo(() => isAdmin ? employeesReal.map(maskEmployee) : employeesReal, [isAdmin, employeesReal]);
+  const realById = useMemo(() => new Map(employeesReal.map(e => [e.id, e])), [employeesReal]);
+  const onSaveEmployee = (e: Employee) => onSaveEmployeeProp(isAdmin ? overlayEmployee(realById.get(e.id), e) : e);
+  const onAddEmployeesBulk = onAddEmployeesBulkProp
+    ? (list: Employee[]) => onAddEmployeesBulkProp(isAdmin ? list.map(e => overlayEmployee(realById.get(e.id), e)) : list)
+    : undefined;
   const [activeTab, setActiveTab] = useState<'otcalc' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
   // HR-managed department list (companies come from App via companyList)
   const { departments: savedDepartments, saveDepartments } = useOrgLists();
@@ -1022,6 +1036,10 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
   // Quick search (Ctrl+K): jump to any employee or screen.
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);   // phone menu drawer
+  // "Classic menu" = the original two rows of tabs. Kept as a one-click way back from the new sidebar.
+  const [classicNav, setClassicNav] = useState<boolean>(() => { try { return localStorage.getItem('hr-classic-nav') === '1'; } catch { return false; } });
+  const switchNav = (classic: boolean) => { setClassicNav(classic); setNavOpen(false); try { localStorage.setItem('hr-classic-nav', classic ? '1' : '0'); } catch { /* ignore */ } };
   const [focusEmp, setFocusEmp] = useState<{ id: string | null; n: number }>({ id: null, n: 0 });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -4841,6 +4859,26 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     }).length;
   }, [employees]);
 
+  // ── Navigation: the existing screens, grouped into sections (see hr/hrNav.ts) ──
+  const tabById = new Map<string, { id: string; label: string; icon: React.ReactNode }>(
+    ([...suiteTabs, ...tabs] as readonly { id: string; label: string; icon: React.ReactNode }[]).map(t => [t.id, t]));
+  const pendingRequestCount = hrReqC.items.filter(r => r.status === 'Pending').length;
+  const badgeFor = (id: string) => id === 'requests' ? pendingRequestCount : id === 'leave' ? pendingLeaveCount : id === 'purchases' ? pendingPurchaseCount : 0;
+  const SECTION_ICONS: Record<string, React.ReactNode> = {
+    home: <LayoutDashboard className="h-4 w-4" />, people: <Users className="h-4 w-4" />, time: <Clock className="h-4 w-4" />,
+    payroll: <Banknote className="h-4 w-4" />, docs: <FolderOpen className="h-4 w-4" />, cases: <Gavel className="h-4 w-4" />, data: <Table2 className="h-4 w-4" />,
+  };
+  const placedTabs = new Set<string>();
+  const navSections: NavSection[] = HR_SECTIONS.map(sec => ({
+    id: sec.id, label: sec.label, icon: SECTION_ICONS[sec.id],
+    items: sec.tabs.filter(id => tabById.has(id)).map(id => { placedTabs.add(id); const t = tabById.get(id)!; return { id, label: t.label, icon: t.icon, badge: badgeFor(id) }; }),
+  })).filter(sec => sec.items.length > 0);
+  // safety net: a screen that is not listed in hrNav.ts still shows up, under the last section
+  const unplaced = Array.from(tabById.values()).filter(t => !placedTabs.has(t.id));
+  if (unplaced.length && navSections.length) navSections[navSections.length - 1].items.push(...unplaced.map(t => ({ id: t.id, label: t.label, icon: t.icon, badge: badgeFor(t.id) })));
+  const activeSec = navSections.find(sec => sec.items.some(i => i.id === activeTab));
+  const activeItem = activeSec?.items.find(i => i.id === activeTab);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -4885,7 +4923,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         </div>
       </div>
 
-      {/* Tabs */}
+      {/* Sidebar + content */}
+      <div className="flex gap-5 items-start">
+      {!classicNav && <HRSidebar sections={navSections} activeTab={activeTab} onSelect={selectTab} mobileOpen={navOpen} onMobileClose={() => setNavOpen(false)} />}
+      <div className="flex-1 min-w-0 space-y-4">
+      {classicNav ? (
+        <>
       <div className="space-y-2">
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 w-16">HR Suite</span>
@@ -4933,6 +4976,20 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       </div>
       </div>
       </div>
+          <div className="flex justify-end -mt-2">
+            <button onClick={() => switchNav(false)} className="text-[11px] font-bold text-violet-600 hover:underline">Try the new menu</button>
+          </div>
+        </>
+      ) : (
+        <div className="flex items-center gap-2 text-sm min-h-[2rem]">
+          <button onClick={() => setNavOpen(true)} className="lg:hidden flex items-center gap-1.5 border border-slate-200 bg-white rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600">
+            <Menu className="h-4 w-4" />Menu
+          </button>
+          {activeSec && activeSec.items.length > 1 && (<><span className="text-slate-400 font-semibold">{activeSec.label}</span><ChevronRight className="h-3.5 w-3.5 text-slate-300" /></>)}
+          <span className="font-black text-slate-800">{activeItem?.label || activeSec?.label}</span>
+          <button onClick={() => switchNav(true)} title="Go back to the original two rows of tabs" className="ml-auto text-[11px] font-bold text-slate-400 hover:text-violet-600">Classic menu</button>
+        </div>
+      )}
 
       <HRToastHost />
       {paletteOpen && (
@@ -4952,8 +5009,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         const demo = isAdmin;
         const suite = (
           <>
-            {activeTab === 'hrdash' && <HRDashboard employees={employees} employeePunches={employeePunches} leaves={leaves} warnings={warnings} accidents={accidents} onNavigate={(t) => setActiveTab(t as any)} />}
-            {activeTab === 'emp360' && <Employee360 employees={employees} user={currentUserName} initialEmployeeId={focusEmp.id} focusNonce={focusEmp.n} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} leaves={leaves} warnings={warnings} accidents={accidents} medicals={medicals} payroll={demo ? [] : payroll} />}
+            {activeTab === 'hrdash' && <HRDashboard employees={employees} employeePunches={employeePunches} leaves={leaves} warnings={warnings} accidents={accidents} onNavigate={(t) => setActiveTab(t as any)} isAdmin={isAdmin} pendingPurchases={pendingPurchaseCount} />}
+            {activeTab === 'emp360' && <Employee360 employees={employees} user={currentUserName} initialEmployeeId={focusEmp.id} focusNonce={focusEmp.n} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} leaves={demo ? [] : leaves} warnings={demo ? [] : warnings} accidents={demo ? [] : accidents} medicals={demo ? [] : medicals} payroll={demo ? [] : payroll} />}
             {activeTab === 'docs' && <DocumentsVault employees={employees} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} />}
             {activeTab === 'cases' && <DisciplineCases employees={employees} user={currentUserName} warnings={demo ? [] : warnings}
               onIssueWarning={(w) => { if (!demo) saveWarnings([w as Warning, ...warnings]); }} />}
@@ -4994,6 +5051,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       {!isAdmin && activeTab === 'reports' && <StableTab render={ReportsTab} />}
       {!isAdmin && activeTab === 'accounts' && <StableTab render={AccountsTab} />}
       </React.Fragment>
+      </div>
+      </div>
 
       {/* ── A4 Print / PDF Report Modal (Absent / Accident / Medical reports) ── */}
       {printReport && (

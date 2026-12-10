@@ -1,11 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Save, Undo2 } from 'lucide-react';
+import { Save, Undo2, Download, FileUp } from 'lucide-react';
 import { Employee } from '../../types';
 import { useHRCollection, HRProfile, bulkUpsertHR, logAudit, mergeOptions } from '../../lib/hrStore';
-import { parseDate, parseNum } from '../../lib/excelImport';
+import { parseDate, parseNum, downloadSheet } from '../../lib/excelImport';
 import { FIELDS, GROUPS, FieldDef, FieldGroup, getValue, isActive, isoToDisplay } from './employeeFields';
 import { SearchBox, SubTabs, Empty, inputCls, btnPrimary, btnGhost, hrToast, runSave } from './hrUi';
 import { OrgFilters, matchOrg } from './OrgManager';
+import { FormImportModal } from './EmployeeInfoForm';
 
 interface Props {
   employees: Employee[];
@@ -33,13 +34,14 @@ function normalise(f: FieldDef, typed: string): { ok: boolean; value: string } {
 
 export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees, companies = [], departments = [] }) => {
   const profC = useHRCollection<HRProfile>('hrProfiles');
-  const [group, setGroup] = useState<FieldGroup>('passport');
+  const [group, setGroup] = useState<FieldGroup | 'form'>('form');
   const [q, setQ] = useState('');
   const [dept, setDept] = useState('All');
   const [company, setCompany] = useState('All');
   const [onlyBlank, setOnlyBlank] = useState(false);
   const [edits, setEdits] = useState<Edits>({});
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
 
   const pmap = useMemo(() => new Map(profC.items.map(p => [p.id, p])), [profC.items]);
@@ -49,7 +51,11 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
     const de = mergeOptions(departments, employees.map(e => e.department));
     return FIELDS.map(f => f.key === 'companyName' ? { ...f, options: co } : f.key === 'department' ? { ...f, options: de } : f);
   }, [employees, companies, departments]);
-  const cols = useMemo(() => fields.filter(f => f.group === group), [fields, group]);
+  // 'form' = the same columns, in the same order and wording, as the Employee Personal Information Form
+  const cols = useMemo(() => group === 'form'
+    ? fields.filter(f => f.formOrder !== undefined).sort((a, b) => a.formOrder! - b.formOrder!)
+    : fields.filter(f => f.group === group), [fields, group]);
+  const colLabel = (c: FieldDef) => group === 'form' ? (c.formLabel || c.label) : c.label;
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -89,6 +95,45 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
 
   const discard = () => setEdits({});
 
+  /** Paste a block copied from Excel: it fills down and across from the cell you pasted into. Blank cells never erase anything. */
+  const onPaste = (ev: React.ClipboardEvent, ri: number, key: string) => {
+    const text = ev.clipboardData.getData('text/plain');
+    if (!text || !/[\t\n]/.test(text.replace(/\r?\n$/, ''))) return;        // a single value pastes normally
+    ev.preventDefault();
+    const c0 = cols.findIndex(c => c.key === key);
+    if (c0 < 0) return;
+    const block = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+    const entries: [string, string, string][] = [];
+    let lostRows = 0;
+    block.forEach((cells, dr) => {
+      const row = rows[ri + dr];
+      if (!row) { lostRows++; return; }
+      cells.forEach((raw, dc) => {
+        const c = cols[c0 + dc];
+        if (!c) return;
+        let v = raw.trim().replace(/^"([\s\S]*)"$/, '$1').trim();
+        if (v === '') return;
+        if (c.upper) v = v.toUpperCase();
+        if (c.kind === 'select') { const n = normalise(c, v); if (n.ok) v = n.value; }
+        entries.push([row.id, c.key, v]);
+      });
+    });
+    if (!entries.length) { hrToast('Nothing to paste', 'err'); return; }
+    setEdits(prev => {
+      const next: Edits = { ...prev };
+      for (const [id, k, v] of entries) next[id] = { ...(next[id] || {}), [k]: v };
+      return next;
+    });
+    hrToast(`Pasted ${entries.length} cell(s) — check the yellow cells, then press Save changes${lostRows ? ` (${lostRows} row(s) fell below the last employee and were ignored)` : ''}`);
+  };
+
+  /** The rows and columns on screen as an Excel sheet — fill it in Excel, then paste it back here (same order). */
+  const downloadView = () => {
+    const headers = ['Badge No', 'Employee Name', ...cols.map(colLabel)];
+    const data = rows.map(e => [e.id, e.name, ...cols.map(c => { const v = getValue(c, e, pmap.get(e.id)); return c.kind === 'date' ? isoToDisplay(v) : v; })]);
+    downloadSheet(`Quick_entry_${group}.xlsx`, headers, data, 'Quick entry');
+  };
+
   const save = async () => {
     if (summary.bad > 0) { hrToast(`${summary.bad} cell(s) are not valid (shown in red) — fix or clear them first`, 'err'); return; }
     // build the updated records
@@ -100,6 +145,7 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
         if (ed[f.key] === undefined) continue;
         const stored = getValue(f, e, pmap.get(e.id)); const n = normalise(f, ed[f.key]);
         if (!n.ok || n.value === stored) continue;
+        if (f.key === 'name' && n.value === '') continue;      // a name can never be blank
         if (f.source === 'emp') { nextE = nextE || { ...e }; (nextE as any)[f.key] = n.value === '' ? (f.key === 'department' ? '' : null) : n.value; }
         else {
           nextP = nextP || { ...(pmap.get(e.id) || { id: e.id }), id: e.id };
@@ -120,17 +166,19 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
       if (profUpdates.length) await bulkUpsertHR('hrProfiles', profUpdates);
     }, `Saved ${summary.cells} change(s) for ${summary.emps} employee(s)`);
     setSaving(false);
-    if (ok) { logAudit(user, 'Quick entry', `${summary.cells} change(s) for ${summary.emps} employee(s) (${GROUPS.find(g => g.id === group)?.label})`); setEdits({}); }
+    if (ok) { logAudit(user, 'Quick entry', `${summary.cells} change(s) for ${summary.emps} employee(s) (${group === 'form' ? 'Info Form' : GROUPS.find(g => g.id === group)?.label})`); setEdits({}); }
   };
 
   return (
     <div className="space-y-3">
-      <SubTabs active={group} onChange={g => setGroup(g as FieldGroup)} tabs={GROUPS.map(g => ({ id: g.id, label: g.label }))} />
+      <SubTabs active={group} onChange={g => setGroup(g as FieldGroup | 'form')} tabs={[{ id: 'form', label: 'Info Form (all columns)' }, ...GROUPS.map(g => ({ id: g.id, label: g.label }))]} />
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={q} onChange={setQ} placeholder="Employee or badge…" />
         <OrgFilters employees={employees} company={company} dept={dept} onCompany={setCompany} onDept={setDept} />
         <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600"><input type="checkbox" className="accent-violet-600" checked={onlyBlank} onChange={e => setOnlyBlank(e.target.checked)} />Only people with blanks here</label>
-        <span className="text-xs text-slate-400 ml-auto">Type in a cell · <b>Enter</b> or <b>↓</b> goes to the next person · dates as dd/mm/yyyy</span>
+        <button className={btnPrimary} onClick={() => setImporting(true)} title="Upload filled Employee Information Form PDFs — every box is read into the right column"><FileUp className="h-4 w-4" />Read filled form PDFs</button>
+        <button className={btnGhost} onClick={downloadView} disabled={rows.length === 0} title="Download these employees and columns as an Excel sheet"><Download className="h-3.5 w-3.5" />Excel sheet of this view</button>
+        <span className="text-xs text-slate-400 ml-auto">Type in a cell · <b>Enter</b> or <b>↓</b> goes to the next person · dates as dd/mm/yyyy · <b>paste a block copied from Excel</b> into any cell</span>
       </div>
 
       {rows.length === 0 ? <Empty text="No employees match." /> : (
@@ -139,7 +187,7 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
             <thead className="sticky top-0 z-10">
               <tr className="text-left text-[11px] uppercase text-slate-500">
                 <th className="sticky left-0 z-20 bg-slate-50 border-b border-slate-200 px-3 py-2 min-w-[220px]">Employee</th>
-                {cols.map(c => <th key={c.key} className="bg-slate-50 border-b border-slate-200 px-2 py-2" style={{ minWidth: c.width }}>{c.label}</th>)}
+                {cols.map(c => <th key={c.key} className="bg-slate-50 border-b border-slate-200 px-2 py-2" style={{ minWidth: c.width }}>{colLabel(c)}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -170,7 +218,7 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
                             data-cell={`${ri}:${c.key}`} className={cls} value={val} placeholder={c.kind === 'date' ? 'dd/mm/yyyy' : ''}
                             inputMode={c.kind === 'number' ? 'decimal' : undefined}
                             onChange={ev => setCell(e.id, c.key, c.upper ? ev.target.value.toUpperCase() : ev.target.value)} onKeyDown={key}
-                            onFocus={ev => ev.target.select()}
+                            onFocus={ev => ev.target.select()} onPaste={ev => onPaste(ev, ri, c.key)}
                           />
                         )}
                       </td>
@@ -190,6 +238,7 @@ export const QuickEntryGrid: React.FC<Props> = ({ employees, user, saveEmployees
           <button className={btnPrimary} disabled={saving || !summary.cells} onClick={save}><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save changes'}</button>
         </span>
       </div>
+      {importing && <FormImportModal employees={employees} user={user} saveEmployees={saveEmployees} onClose={() => setImporting(false)} />}
     </div>
   );
 };

@@ -68,7 +68,7 @@ export interface HRProfile {
   id: string; // = employeeId
   dob?: string;
   gender?: 'Male' | 'Female';
-  maritalStatus?: 'Single' | 'Married';
+  maritalStatus?: 'Single' | 'Married' | 'Divorced' | 'Widowed';
   bloodGroup?: string;
   designation?: string;
   employmentType?: 'Permanent' | 'Contract' | 'Probation' | 'Daily Wage';
@@ -934,7 +934,7 @@ export const EXIT_TEMPLATE = [
 ];
 export const DOC_TYPES = [
   'Passport', 'Visa', 'Emirates ID', 'Labour Card', 'Employment Contract', 'Health Insurance',
-  'Driving License', 'Medical Fitness', 'Safety Card', 'Educational Certificate', 'Photo', 'Other',
+  'Driving License', 'Medical Fitness', 'Safety Card', 'Educational Certificate', 'Photo', 'Employee Information Form', 'Other',
 ];
 export const TRAINING_COURSES = [
   'HSE Safety Induction', 'First Aid', 'Fire Safety', 'Working at Height',
