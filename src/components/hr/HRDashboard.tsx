@@ -11,6 +11,7 @@ import {
 import { chartTokens, chartAxisDefaults } from '../../lib/chartTokens';
 import { StatCard, SectionCard } from './hrUi';
 import { buildDocRows } from './DocumentsVault';
+import { FIELDS, getValue } from './employeeFields';
 
 interface Props {
   employees: Employee[];
@@ -19,11 +20,66 @@ interface Props {
   warnings: WarningLite[];
   accidents: AccidentLite[];
   onNavigate: (tab: string) => void;
+  /** HR Administration sees a masked Directory, so Directory-based alerts are skipped there */
+  isAdmin?: boolean;
+  /** office / accommodation purchase requests waiting for the manager */
+  pendingPurchases?: number;
 }
 
 type Alert = { tone: 'rose' | 'amber' | 'sky'; text: string; tab: string };
 
-export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leaves, warnings, accidents, onNavigate }) => {
+const ATTENTION_GROUPS = [
+  { tone: 'rose' as const, title: 'Urgent', hint: 'Expired or overdue', dot: 'bg-rose-500', box: 'bg-rose-50 border-rose-200 text-rose-800' },
+  { tone: 'amber' as const, title: 'Action soon', hint: 'Waiting on you, or due within weeks', dot: 'bg-amber-500', box: 'bg-amber-50 border-amber-200 text-amber-800' },
+  { tone: 'sky' as const, title: 'Coming up', hint: 'Reviews, contracts and data to complete', dot: 'bg-sky-500', box: 'bg-sky-50 border-sky-200 text-sky-800' },
+];
+
+/** The first thing HR sees: everything that needs action, grouped by urgency. One click opens the right screen. */
+export const AttentionPanel: React.FC<{ alerts: Alert[]; onNavigate: (tab: string) => void }> = ({ alerts, onNavigate }) => {
+  const [more, setMore] = React.useState<Record<string, boolean>>({});
+  const LIMIT = 5;
+  return (
+    <SectionCard title={`Needs attention (${alerts.length})`}>
+      {alerts.length === 0 ? (
+        <p className="text-sm text-emerald-600 font-semibold py-4 text-center">All clear — nothing needs action right now.</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {ATTENTION_GROUPS.map(g => {
+            const list = alerts.filter(a => a.tone === g.tone);
+            const shown = more[g.tone] ? list : list.slice(0, LIMIT);
+            return (
+              <div key={g.tone} className="min-w-0">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className={`h-2 w-2 rounded-full ${g.dot}`} />
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-600">{g.title}</span>
+                  <span className="text-[11px] font-bold text-slate-400">{list.length}</span>
+                </div>
+                {list.length === 0 ? (
+                  <p className="text-xs text-slate-400 px-1">Nothing here.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {shown.map((a, i) => (
+                      <button key={i} onClick={() => onNavigate(a.tab)} className={`w-full text-left flex items-center justify-between gap-2 text-xs font-semibold px-3 py-2 rounded-lg border ${g.box} hover:brightness-95`}>
+                        <span>{a.text}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                      </button>
+                    ))}
+                    {list.length > LIMIT && (
+                      <button onClick={() => setMore(m => ({ ...m, [g.tone]: !m[g.tone] }))} className="text-[11px] font-bold text-violet-600 hover:underline px-1">
+                        {more[g.tone] ? 'Show fewer' : `Show ${list.length - LIMIT} more`}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </SectionCard>
+  );
+};
+
+export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leaves, warnings, accidents, onNavigate, isAdmin, pendingPurchases = 0 }) => {
   const profC = useHRCollection<HRProfile>('hrProfiles');
   const docsC = useHRCollection<HRDocument>('hrDocuments');
   const casesC = useHRCollection<HRCase>('hrCases');
@@ -109,6 +165,22 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
       if (ce !== null && ce >= 0 && ce <= 60) alerts.push({ tone: 'sky', text: `${e.name}: contract ends ${fmtD(p!.contractEndDate)}`, tab: 'emp360' });
     });
 
+    // Directory-based alerts (HR Executive only): visas, passports and missing key details
+    if (!isAdmin) {
+      const visaGone = active.filter(e => (daysUntil(e.visaExpiryDate) ?? 1) < 0).length;
+      const visaSoon = active.filter(e => { const x = daysUntil(e.visaExpiryDate); return x !== null && x >= 0 && x <= 60; }).length;
+      const ppGone = active.filter(e => (daysUntil(e.passportExpiryDate) ?? 1) < 0).length;
+      const ppSoon = active.filter(e => { const x = daysUntil(e.passportExpiryDate); return x !== null && x >= 0 && x <= 182; }).length;
+      if (visaGone) alerts.push({ tone: 'rose', text: `${visaGone} visa(s) already expired`, tab: 'directory' });
+      if (visaSoon) alerts.push({ tone: 'amber', text: `${visaSoon} visa(s) expire within 60 days`, tab: 'directory' });
+      if (ppGone) alerts.push({ tone: 'rose', text: `${ppGone} passport(s) already expired`, tab: 'passports' });
+      if (ppSoon) alerts.push({ tone: 'amber', text: `${ppSoon} passport(s) expire within 6 months`, tab: 'passports' });
+      if (pendingPurchases) alerts.push({ tone: 'amber', text: `${pendingPurchases} purchase request(s) waiting for the manager`, tab: 'purchases' });
+      const keyFields = FIELDS.filter(f => f.health);
+      const incomplete = active.filter(e => keyFields.some(f => getValue(f, e, pm.get(e.id)).trim() === '')).length;
+      if (incomplete) alerts.push({ tone: 'sky', text: `${incomplete} employee(s) have missing key details — fix in Data Health or Quick Entry`, tab: 'health' });
+    }
+
     // Birthdays & work anniversaries in the next 14 days (and today)
     const celebrations: { name: string; kind: 'birthday' | 'anniversary'; days: number; label: string }[] = [];
     const now = new Date(); now.setHours(0, 0, 0, 0);
@@ -128,13 +200,13 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
 
     return { celebrations, activeCount: active.length, presentToday, punchingCount: punching.length, trend, onLeave, pendingLeave, pendingReq, joined30, exited90,
       docExpired, docSoon, openCases, unsigned, warn30, daysSinceAcc, openAcc, deptData, companyData, alerts };
-  }, [employees, employeePunches, leaves, warnings, accidents, profC.items, docsC.items, casesC.items, reqC.items, trainC.items, ppeC.items, accC.items, vehC.items, fineC.items]);
+  }, [employees, employeePunches, leaves, warnings, accidents, isAdmin, pendingPurchases, profC.items, docsC.items, casesC.items, reqC.items, trainC.items, ppeC.items, accC.items, vehC.items, fineC.items]);
 
   const rate = d.punchingCount ? Math.round((d.presentToday / d.punchingCount) * 100) : 0;
-  const toneCls = { rose: 'bg-rose-50 border-rose-200 text-rose-800', amber: 'bg-amber-50 border-amber-200 text-amber-800', sky: 'bg-sky-50 border-sky-200 text-sky-800' };
 
   return (
     <div className="space-y-4">
+      <AttentionPanel alerts={d.alerts} onNavigate={onNavigate} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard label="Active headcount" value={d.activeCount} sub={`+${d.joined30} joined · ${d.exited90} left (90d)`} tone="violet" icon={<Users className="h-4 w-4" />} onClick={() => onNavigate('emp360')} />
         <StatCard label="Present today" value={d.presentToday ? `${d.presentToday}/${d.punchingCount}` : '—'} sub={d.presentToday ? `${rate}% of badge staff` : 'No punches uploaded for today yet'} tone="emerald" icon={<UserCheck className="h-4 w-4" />} onClick={() => onNavigate('attendance')} />
@@ -196,17 +268,6 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
         </div>
 
         <div className="space-y-4">
-        <SectionCard title={`Needs attention (${d.alerts.length})`}>
-          {d.alerts.length === 0 ? <p className="text-sm text-emerald-600 font-semibold py-6 text-center">All clear — nothing needs action right now.</p> : (
-            <div className="space-y-1.5 max-h-72 overflow-y-auto">
-              {d.alerts.map((a, i) => (
-                <button key={i} onClick={() => onNavigate(a.tab)} className={`w-full text-left flex items-center justify-between gap-2 text-xs font-semibold px-3 py-2 rounded-lg border ${toneCls[a.tone]} hover:brightness-95`}>
-                  <span>{a.text}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
-                </button>
-              ))}
-            </div>
-          )}
-        </SectionCard>
         <SectionCard title="Upcoming holidays">
           {(() => {
             const t = todayStr();
