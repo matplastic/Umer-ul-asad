@@ -82,7 +82,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
   };
 
   const win = otWindow(month, rules.otStartDay);                               // overtime period (e.g. 16 Oct → 15 Nov)
-  const monthDays = useMemo(() => (parsed?.days || []).filter(d => d.date >= win.from && d.date <= `${month}-31`), [parsed, month, win.from]);
+  const monthDays = useMemo(() => (parsed?.days || []).filter(d => d.date >= win.from && d.date <= win.to), [parsed, month, win.from, win.to]);
   const outside = (parsed?.days.length || 0) - monthDays.length;
 
   const sheetEmps = useMemo(() => groupByEmployee(monthDays, employees.map(e => ({ id: e.id, name: e.name, department: e.department }))), [monthDays, employees]);
@@ -107,7 +107,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
       const se = { key: `e:${e.id}`, badge: e.id, name: e.name, dept: e.department, days: [], match: { status: 'badge', emp: { id: e.id, name: e.name, department: e.department }, candidates: [] } as MatchResult };
       merged.set(e.id, { keys: [se.key], se, empId: e.id, days: [] });
     });
-    const sheetCover = (parsed?.maxDate && parsed.maxDate.startsWith(month) ? parsed.maxDate : `${month}-31`);
+    const sheetCover = parsed?.maxDate && parsed.maxDate >= win.from ? parsed.maxDate : win.to;
     return Array.from(merged.values()).map(m => {
       const emp = emap.get(m.empId);
       const prof = m.empId ? pmap.get(m.empId) : undefined;
@@ -125,7 +125,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
       const left = prof?.status && prof.status !== 'Active' && prof.exitDate && /^\d{4}-\d{2}-\d{2}$/.test(prof.exitDate) ? prof.exitDate : undefined;
       const calc: EmployeeMonth | null = m.empId ? calcEmployeeMonth({
         employeeId: m.empId, month, days: m.days, basic, allowances, deductions, rules, holidays: holC.items, leaves,
-        coverUntil: leaveOnly ? `${month}-31` : sheetCover, absenceMode: leaveOnly ? 'leaveOnly' : 'punch', employedFrom: joined, employedUntil: left,
+        coverUntil: leaveOnly ? win.to : sheetCover, absenceMode: leaveOnly ? 'leaveOnly' : 'punch', employedFrom: joined, employedUntil: left,
         otFrom: win.from, otTo: win.to, manualNormalOt: leaveOnly ? num(ed.nOt || '') : 0, manualOffOt: leaveOnly ? num(ed.oOt || '') : 0,
       }) : null;
       const org = emp ? ((emp.companyName || '').trim() || UNASSIGNED) : NOT_MATCHED;
@@ -210,10 +210,10 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
       ...flagged.map(({ r, d }) => [d.status === 'MISSING_PUNCH' ? 'Missing punch' : 'Please check', r.emp?.id || '', r.emp?.name || '', `${d.date}: ${d.note}`]),
       ...ok.filter(r => !(r.basic > 0)).map(r => ['Basic salary missing', r.emp?.id || '', r.emp?.name || '', 'Overtime cannot be priced']),
       ...(parsed?.issues || []).map(i => ['Sheet problem', '', '', i]),
-      ...(outside > 0 ? [['Outside the period', '', '', `${outside} row(s) outside ${win.from} – ${month}-31 were ignored`]] : []),
+      ...(outside > 0 ? [['Outside the period', '', '', `${outside} row(s) outside ${win.from} – ${win.to} were ignored`]] : []),
     ];
     const rulesSheet = [
-      ['Salary month (basic, absence)', monthName(month)], ['Overtime period', `${win.from} to ${win.to}`], ['Holiday Calendar days count as absent', rules.holidayAsAbsent ? 'Yes' : 'No'], ['Company / department filter', `${company} / ${dept}`], ['Normal duty hours per day', rules.dutyHours], ['Overtime after duty hours, × hourly basic', rules.normalMultiplier], ['Weekly off day', DAYS[rules.weeklyOffDay]],
+      ['Salary month', monthName(month)], ['Salary period (salary, absence, overtime)', `${win.from} to ${win.to}`], ['Holiday Calendar days count as absent', rules.holidayAsAbsent ? 'Yes' : 'No'], ['Company / department filter', `${company} / ${dept}`], ['Normal duty hours per day', rules.dutyHours], ['Overtime after duty hours, × hourly basic', rules.normalMultiplier], ['Weekly off day', DAYS[rules.weeklyOffDay]],
       ['Break deducted on weekly off day (hours)', rules.sundayBreakHours], ['Weekly off day hours, × hourly basic', rules.sundayMultiplier], ['Break deducted on normal days (hours)', rules.weekdayBreakHours],
       ['Hourly basic = basic ÷ days ÷ hours', `${rules.hourlyDaysDivisor} ÷ ${rules.hourlyHoursDivisor}`], ['Company holidays paid like the weekly off day', rules.holidayLikeSunday ? 'Yes' : 'No'],
       ['Overtime rounded down to (minutes)', rules.roundMinutes], ['Ignore weekday overtime under (minutes)', rules.minOvertimeMinutes], ['Absent / unpaid leave deducted from salary', rules.deductAbsence ? 'Yes' : 'No'],
@@ -252,7 +252,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
           <div className="bg-slate-50 rounded-lg p-3"><div className="text-[11px] font-bold uppercase text-slate-400">Normal day</div><div className="text-slate-700 mt-1">First <b>{rules.dutyHours} h</b> are normal duty. After that, each hour = <b>{rules.normalMultiplier}×</b> hourly basic.</div></div>
           <div className="bg-slate-50 rounded-lg p-3"><div className="text-[11px] font-bold uppercase text-slate-400">{DAYS[rules.weeklyOffDay]}</div><div className="text-slate-700 mt-1"><b>{rules.sundayBreakHours} h</b> break is deducted; every remaining hour = <b>{rules.sundayMultiplier}×</b> hourly basic.</div></div>
-          <div className="bg-slate-50 rounded-lg p-3"><div className="text-[11px] font-bold uppercase text-slate-400">Hourly basic</div><div className="text-slate-700 mt-1">Basic ÷ <b>{rules.hourlyDaysDivisor}</b> ÷ <b>{rules.hourlyHoursDivisor}</b> {rules.holidayLikeSunday ? '· holidays paid like ' + DAYS[rules.weeklyOffDay] : ''}<div className="mt-1">Overtime period: {rules.otStartDay > 1 ? <b>{rules.otStartDay}th → {rules.otStartDay - 1}th</b> : <b>1st → month end</b>}</div></div></div>
+          <div className="bg-slate-50 rounded-lg p-3"><div className="text-[11px] font-bold uppercase text-slate-400">Hourly basic</div><div className="text-slate-700 mt-1">Basic ÷ <b>{rules.hourlyDaysDivisor}</b> ÷ <b>{rules.hourlyHoursDivisor}</b> {rules.holidayLikeSunday ? '· holidays paid like ' + DAYS[rules.weeklyOffDay] : ''}<div className="mt-1">Salary period: {rules.otStartDay > 1 ? <b>{rules.otStartDay}th → {rules.otStartDay - 1}th</b> : <b>1st → month end</b>}</div></div></div>
           <div className={`rounded-lg p-3 ${rules.deductAbsence ? 'bg-emerald-50' : 'bg-rose-50'}`}><div className="text-[11px] font-bold uppercase text-slate-400">Absence &amp; unpaid leave</div>
             <div className="text-slate-700 mt-1">{rules.deductAbsence ? <>Deducted automatically: <b>(basic + allowances) ÷ {rules.hourlyDaysDivisor}</b> per day, for every employee.{rules.holidayAsAbsent ? <> Holiday Calendar days not worked count as <b>absent</b>.</> : ''}</> : <b className="text-rose-700">NOT deducted — salaries are too high.</b>} <button className="underline font-bold ml-1" onClick={() => saveRules({ ...rules, deductAbsence: !rules.deductAbsence })}>{rules.deductAbsence ? 'Turn off' : 'Turn on'}</button></div></div>
         </div>
@@ -260,7 +260,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
 
       <div className="flex flex-wrap items-center gap-2 justify-between">
         <div className="flex items-center gap-2"><label className="text-xs font-bold text-slate-500">Salary month</label><input type="month" className={inputCls + ' !w-auto'} value={month} onChange={e => changeMonth(e.target.value)} />
-          <span className="text-xs text-slate-500">Salary &amp; absence: <b>1 – {new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()} {monthName(month)}</b> · Overtime: <b>{fmtD(win.from)} – {fmtD(win.to)}</b></span></div>
+          <span className="text-xs text-slate-500">Salary period (salary, absence &amp; overtime): <b>{fmtD(win.from)} – {fmtD(win.to)}</b></span></div>
         <div className="flex gap-2">
           <button className={btnGhost} onClick={sample}><Download className="h-3.5 w-3.5" />Sample sheet</button>
           {parsed && <button className={btnGhost} onClick={() => { setParsed(null); setRawRows(null); setFileName(''); setPicked({}); setEdits({}); setRematch(new Set()); }}>Choose another file</button>}
@@ -437,12 +437,12 @@ const RulesModal: React.FC<{ rules: OvertimeRules; onClose: () => void; save: (r
         <Field label="Weekly off day"><select className={inputCls} value={f.weeklyOffDay} onChange={e => setF(p => ({ ...p, weeklyOffDay: Number(e.target.value) }))}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></Field>
         {field('sundayBreakHours', 'Break deducted on weekly off day (h)')}{field('sundayMultiplier', 'Weekly-off multiplier (all hours after break)')}
         {field('hourlyDaysDivisor', 'Hourly basic: days in month', '1')}{field('hourlyHoursDivisor', 'Hourly basic: hours per day', '0.5')}
-        {field('otStartDay', 'Overtime period starts on day (16 = 16th → 15th, 1 = calendar month)', '1')}{field('roundMinutes', 'Round overtime DOWN to (minutes)', '1')}{field('minOvertimeMinutes', 'Ignore weekday overtime under (minutes)', '1')}
+        {field('otStartDay', 'Salary period starts on day (16 = 16th of last month → 15th, 1 = calendar month)', '1')}{field('roundMinutes', 'Round overtime DOWN to (minutes)', '1')}{field('minOvertimeMinutes', 'Ignore weekday overtime under (minutes)', '1')}
       </div>
       <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="accent-violet-600 mt-0.5" checked={f.holidayLikeSunday} onChange={e => setF(p => ({ ...p, holidayLikeSunday: e.target.checked }))} />Work on company / public holidays (from the Holiday Calendar) is paid like the weekly off day</label>
       <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="accent-violet-600 mt-0.5" checked={f.holidayAsAbsent} onChange={e => setF(p => ({ ...p, holidayAsAbsent: e.target.checked }))} />A day in the Holiday Calendar counts as <b>absent</b> (unpaid) for punching staff who did not work that day — off = holidays are never absent</label>
       <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="accent-violet-600 mt-0.5" checked={f.deductAbsence} onChange={e => setF(p => ({ ...p, deductAbsence: e.target.checked }))} />Deduct unpaid absence (working days with no punch and no approved leave) from the salary</label>
-      <p className="text-[11px] text-slate-400">Hours are counted from the first punch to the last punch of the day. Weekly-off days are never absent; holidays are absent only if the option above is on. Salary and absence run over the calendar month; overtime runs over the overtime period.</p>
+      <p className="text-[11px] text-slate-400">Hours are counted from the first punch to the last punch of the day. Weekly-off days are never absent; holidays are absent only if the option above is on. Salary, absence and overtime all run over the same period (e.g. 16 Nov → 15 Dec for December).</p>
     </Modal>
   );
 };

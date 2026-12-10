@@ -256,15 +256,18 @@ export function calcEmployeeMonth(i: {
   }
   const calc = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date)).map(d => calcDay(d, i.rules, hol));
 
-  const dim = monthDays(i.month);
   const leaveOn = (date: string) => i.leaves.find(l => l.employeeId === i.employeeId && l.status === 'Approved' && l.fromDate <= date && l.toDate >= date);
+  // The salary period is the SAME window as the overtime period (e.g. 16 Nov → 15 Dec for December); with no window given it is the calendar month.
+  const from = i.otFrom || `${i.month}-01`;
+  const to = i.otTo || `${i.month}-${pad(monthDays(i.month))}`;
   let absent = 0, unpaid = 0, paid = 0;
-  for (let d = 1; d <= dim; d++) {
-    const date = `${i.month}-${pad(d)}`;
+  for (let t = new Date(from + 'T12:00:00'); ; t.setDate(t.getDate() + 1)) {
+    const date = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+    if (date > to) break;
     if (date > i.coverUntil) break;                          // do not count days after the last day in the sheet
     if (i.employedFrom && date < i.employedFrom) continue;   // not yet employed
     if (i.employedUntil && date > i.employedUntil) continue; // already left
-    const dow = new Date(date + 'T12:00:00').getDay();
+    const dow = t.getDay();
     if (dow === i.rules.weeklyOffDay) continue;
     if (hol.has(date) && !(i.rules.holidayAsAbsent && i.absenceMode !== 'leaveOnly')) continue;   // holiday = not absent, unless the rule says holidays count as absent
     const rec = byDate.get(date);
