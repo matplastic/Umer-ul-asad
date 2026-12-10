@@ -76,6 +76,22 @@ export interface HRProfile {
   probationEndDate?: string;
   contractEndDate?: string;
   basicSalary?: number;
+  allowances?: number;          // monthly allowances — total salary = basic + allowances
+  // Employee Personal Information Form
+  firstName?: string;           // given name(s) as on passport (blank = taken from the Directory name)
+  surname?: string;
+  birthPlace?: string;
+  fatherName?: string;
+  motherName?: string;
+  education?: string;           // highest level of education
+  homeCountryId?: string;
+  homeCountryPhone?: string;
+  tshirtSize?: string;
+  safetyShoeSize?: string;      // include the size system, e.g. "42 EU"
+  formSigned?: 'Yes' | 'No';
+  formSignedDate?: string;
+  formImportedAt?: string;      // when the filled PDF was read into the ERP
+  formPending?: string;         // documents the employee wrote "Pending" for
   emiratesId?: string;
   emiratesIdExpiry?: string;
   labourCardNo?: string;
