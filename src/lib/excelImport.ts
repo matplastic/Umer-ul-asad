@@ -47,8 +47,7 @@ export function mapColumns(rows: Cell[][], cols: ImportCol[]): { headerRow: numb
     for (const pass of [1, 2]) {
       for (const c of cols) {
         if (index[c.key] !== undefined) continue;
-        // an alias written with a leading "=" (e.g. '=code') only ever matches a header exactly
-        const names = [c.label, ...c.aliases].filter(a => pass === 1 || !String(a).startsWith('=')).map(a => norm(a)).filter(Boolean);
+        const names = [c.label, ...c.aliases].map(norm).filter(Boolean);
         const hit = headers.findIndex((h, i) => !used.has(i) && h !== '' && names.some(n => (pass === 1 ? h === n : (n.length >= 4 && h.includes(n)))));
         if (hit !== -1) { index[c.key] = hit; used.add(hit); score += pass === 1 ? 2 : 1; }
       }
