@@ -28,7 +28,7 @@ export type HRDocName =
   | 'hrVacancies' | 'hrCandidates' | 'hrSettlements' | 'hrNotices' | 'hrGrievances'
   | 'hrVehicles' | 'hrFuelLogs' | 'hrVehicleService' | 'hrVehicleFines'
   | 'hrHolidays' | 'hrLeavePolicy' | 'hrLeaveAdjust'
-  | 'hrPayrollSettings' | 'hrExpenses' | 'hrPettyCash' | 'hrExpenseBudgets' | 'hrOvertimeRules';
+  | 'hrPayrollSettings' | 'hrExpenses' | 'hrPettyCash' | 'hrExpenseBudgets' | 'hrOvertimeRules' | 'hrSalaryRuns';
 
 /** Every list the HR Suite owns — also registered for backup/restore. */
 export const HR_SUITE_DOCS: { id: HRDocName; label: string }[] = [
@@ -60,6 +60,7 @@ export const HR_SUITE_DOCS: { id: HRDocName; label: string }[] = [
   { id: 'hrPettyCash', label: 'Petty cash ledger' },
   { id: 'hrExpenseBudgets', label: 'Expense budgets' },
   { id: 'hrOvertimeRules', label: 'Overtime rules' },
+  { id: 'hrSalaryRuns', label: 'Saved monthly salary sheets (per company)' },
 ];
 
 // ─── Record types ───────────────────────────────────────────

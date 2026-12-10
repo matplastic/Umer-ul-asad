@@ -26,14 +26,24 @@ export interface OvertimeRules {
   minOvertimeMinutes: number; // weekday overtime below this is ignored (0 = count everything)
   roundMinutes: number;       // overtime is rounded DOWN to this step (1 = exact minute)
   deductAbsence: boolean;     // take unpaid absence off the salary
+  otStartDay: number;         // overtime period starts on this day of the PREVIOUS month and ends the day before it in the salary month (16 → 16th…15th). 1 = calendar month.
+  holidayAsAbsent: boolean;   // a Holiday Calendar day on which a punching employee did not work counts as absent (unpaid)
 }
 export const DEFAULT_OT_RULES: OvertimeRules = {
   id: 'rules', dutyHours: 9, normalMultiplier: 1.25, sundayMultiplier: 1.5, sundayBreakHours: 1, weekdayBreakHours: 0,
-  weeklyOffDay: 0, holidayLikeSunday: false, hourlyDaysDivisor: 30, hourlyHoursDivisor: 8, minOvertimeMinutes: 0, roundMinutes: 1, deductAbsence: false,
+  weeklyOffDay: 0, holidayLikeSunday: false, hourlyDaysDivisor: 30, hourlyHoursDivisor: 8, minOvertimeMinutes: 0, roundMinutes: 1, deductAbsence: true, otStartDay: 16, holidayAsAbsent: false,
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const pad = (n: number) => String(n).padStart(2, '0');
+/** Overtime period of a salary month: e.g. start day 16, month 2026-11 → 2026-10-16 … 2026-11-15. Start day 1 = the calendar month. */
+export function otWindow(month: string, startDay: number): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number);
+  const sd = Math.min(28, Math.max(1, Math.round(startDay || 1)));
+  if (sd === 1) return { from: `${month}-01`, to: `${month}-${pad(monthDays(month))}` };
+  const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+  return { from: `${py}-${pad(pm)}-${pad(sd)}`, to: `${month}-${pad(sd - 1)}` };
+}
 export const hourlyBasic = (basic: number, r: OvertimeRules) => basic / r.hourlyDaysDivisor / r.hourlyHoursDivisor;
 
 // ─── Time parsing ───────────────────────────────────────────
@@ -228,6 +238,15 @@ export interface EmployeeMonth {
 export function calcEmployeeMonth(i: {
   employeeId: string; month: string; days: DayInput[]; basic: number; allowances: number; deductions: number;
   rules: OvertimeRules; holidays: HRHoliday[]; leaves: LeaveLite[]; coverUntil: string;
+  /** 'punch' (default): a working day with no punch and no approved leave = absent.
+   *  'leaveOnly': for staff who do not punch (white collar / not in the sheet) — only approved leave is counted, never "absent". */
+  absenceMode?: 'punch' | 'leaveOnly';
+  /** days before joining / after leaving are never counted as absent (ISO dates, optional) */
+  employedFrom?: string; employedUntil?: string;
+  /** overtime is only counted for days inside [otFrom, otTo] (absence still runs over the calendar salary month) */
+  otFrom?: string; otTo?: string;
+  /** hours typed in by hand (for staff who do not punch) — added on top of the calculated overtime */
+  manualNormalOt?: number; manualOffOt?: number;
 }): EmployeeMonth {
   const hol = holidayDateSet(i.holidays);
   const byDate = new Map<string, DayInput>();
@@ -237,25 +256,33 @@ export function calcEmployeeMonth(i: {
   }
   const calc = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date)).map(d => calcDay(d, i.rules, hol));
 
-  const dim = monthDays(i.month);
   const leaveOn = (date: string) => i.leaves.find(l => l.employeeId === i.employeeId && l.status === 'Approved' && l.fromDate <= date && l.toDate >= date);
+  // The salary period is the SAME window as the overtime period (e.g. 16 Nov → 15 Dec for December); with no window given it is the calendar month.
+  const from = i.otFrom || `${i.month}-01`;
+  const to = i.otTo || `${i.month}-${pad(monthDays(i.month))}`;
   let absent = 0, unpaid = 0, paid = 0;
-  for (let d = 1; d <= dim; d++) {
-    const date = `${i.month}-${pad(d)}`;
+  for (let t = new Date(from + 'T12:00:00'); ; t.setDate(t.getDate() + 1)) {
+    const date = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+    if (date > to) break;
     if (date > i.coverUntil) break;                          // do not count days after the last day in the sheet
-    const dow = new Date(date + 'T12:00:00').getDay();
-    if (dow === i.rules.weeklyOffDay || hol.has(date)) continue;
+    if (i.employedFrom && date < i.employedFrom) continue;   // not yet employed
+    if (i.employedUntil && date > i.employedUntil) continue; // already left
+    const dow = t.getDay();
+    if (dow === i.rules.weeklyOffDay) continue;
+    if (hol.has(date) && !(i.rules.holidayAsAbsent && i.absenceMode !== 'leaveOnly')) continue;   // holiday = not absent, unless the rule says holidays count as absent
     const rec = byDate.get(date);
     if (rec && (rec.inMin !== null || rec.outMin !== null || rec.hours !== null)) continue;
     const lv = leaveOn(date);
     if (lv) { if (lv.leaveType === 'Unpaid') unpaid++; else paid++; continue; }
+    if (i.absenceMode === 'leaveOnly') continue;             // no punching → cannot know about absence, only leave records count
     absent++;
   }
 
   const worked = calc.filter(c => c.status === 'WORKED');
+  const otDays = worked.filter(c => (!i.otFrom || c.date >= i.otFrom) && (!i.otTo || c.date <= i.otTo));
   const hourly = hourlyBasic(i.basic, i.rules);
-  const normalOtHours = r2(worked.reduce((s, c) => s + c.normalOt, 0));
-  const offHours = r2(worked.reduce((s, c) => s + c.offHours, 0));
+  const normalOtHours = r2(otDays.reduce((s, c) => s + c.normalOt, 0) + Math.max(0, i.manualNormalOt || 0));
+  const offHours = r2(otDays.reduce((s, c) => s + c.offHours, 0) + Math.max(0, i.manualOffOt || 0));
   const normalOtAmount = r2(normalOtHours * hourly * i.rules.normalMultiplier);
   const offAmount = r2(offHours * hourly * i.rules.sundayMultiplier);
   const otTotal = r2(normalOtAmount + offAmount);
