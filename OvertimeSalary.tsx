@@ -9,6 +9,8 @@ import { readWorkbook, downloadWorkbook, downloadSheet, MatchResult } from '../.
 import { EmployeeSearchSelect } from './EmployeeSearchSelect';
 import { OrgFilters, matchOrg, UNASSIGNED } from './OrgManager';
 import { isActive } from './employeeFields';
+import { SalaryRun, SalaryLine, planSave } from '../../lib/salaryRuns';
+import { CompanySalarySheets } from './CompanySalarySheets';
 import { Modal, Field, inputCls, btnPrimary, btnGhost, StatCard, Badge, Empty, SectionCard, runSave, hrToast } from './hrUi';
 
 interface Props { employees: Employee[]; payroll: PayrollLite[]; leaves: LeaveLite[]; user?: string }
@@ -27,6 +29,11 @@ const sheetName = (s: string, used: Set<string>) => { let b = (s.replace(/[\\/?*
 
 export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, user }) => {
   const rulesC = useHRCollection<OvertimeRules>('hrOvertimeRules');
+  const runsC = useHRCollection<SalaryRun>('hrSalaryRuns');
+  const [view, setView] = useState<'calc' | 'sheets'>('calc');
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [incNonPunch, setIncNonPunch] = useState(true);
+  const [incMissing, setIncMissing] = useState(false);
   const profC = useHRCollection<HRProfile>('hrProfiles');
   const holC = useHRCollection<HRHoliday>('hrHolidays');
   const reqC = useHRCollection<HRRequest>('hrRequests');
@@ -154,6 +161,33 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
   const open = rows.find(r => r.edKey === openKey);
   const setEdit = (key: string, patch: Edit) => setEdits(p => ({ ...p, [key]: { ...(p[key] || {}), ...patch } }));
 
+  const remarksOf = (r: typeof rows[number]) => [r.calc && r.calc.missingPunchDays ? `${r.calc.missingPunchDays} missing punch day(s)` : '', !(r.basic > 0) ? 'BASIC SALARY MISSING' : '', r.basis === 'missing' ? 'Not in attendance sheet' : '', (edits[r.edKey]?.nOt || edits[r.edKey]?.oOt) ? `Overtime typed by hand (${num(edits[r.edKey]?.nOt || '')} h normal, ${num(edits[r.edKey]?.oOt || '')} h ${DAYS[rules.weeklyOffDay]})` : ''].filter(Boolean).join('; ');
+  const toLine = (r: typeof rows[number]): SalaryLine => { const c = r.calc!; return {
+    empId: r.emp!.id, name: r.emp!.name, department: r.emp!.department || '', company: r.org, staff: r.white ? 'White collar' : 'Blue collar',
+    attendance: r.basis === 'sheet' ? 'Punch sheet' : r.basis === 'white' ? 'No punching (leave records only)' : 'Not in sheet (leave records only)',
+    basic: r.basic, allowances: r.allowances, daysWorked: c.daysWorked, normalOtHours: c.normalOtHours, offHours: c.offHours, hourly: c.hourly,
+    normalOtAmount: c.normalOtAmount, offAmount: c.offAmount, otTotal: c.otTotal, absentDays: c.absentDays, unpaidLeaveDays: c.unpaidLeaveDays, absenceDeduction: c.absenceDeduction,
+    deductions: r.deductions, gross: c.gross, net: c.net, remarks: remarksOf(r), source: fileName, savedAt: '',
+  }; };
+  // Everything calculated is saved per COMPANY for this salary month — whatever companies the sheet contains. The display filters do not matter here.
+  const savePlan = useMemo(() => {
+    if (!parsed) return null;
+    const withCalc = rows.filter(r => r.calc && r.emp);
+    const cos = new Set(withCalc.filter(r => r.basis === 'sheet').map(r => r.org));
+    const pick = withCalc.filter(r => r.basis === 'sheet' || (cos.has(r.org) && ((r.basis === 'white' && incNonPunch) || (r.basis === 'missing' && incMissing))));
+    const lines = pick.map(toLine);
+    const plan = planSave(runsC.items, month, lines, { source: fileName, otPeriod: `${win.from} → ${win.to}`, by: user || 'HR' });
+    const per = new Map<string, number>(); lines.forEach(l => per.set(l.company, (per.get(l.company) || 0) + 1));
+    return { lines, plan, per, noBasic: pick.filter(r => !(r.basic > 0)).length, skipped: rows.filter(r => !r.emp).length, notSaved: withCalc.length - pick.length };
+  }, [rows, parsed, incNonPunch, incMissing, runsC.items, month, fileName, win.from, win.to, edits]);
+  const doSave = async () => {
+    if (!savePlan || !savePlan.lines.length) return;
+    const { plan } = savePlan;
+    const done = await runSave(async () => { for (const r of plan.save) await runsC.save(r); for (const id of plan.remove) await runsC.remove(id); },
+      `Saved ${savePlan.lines.length} employee(s) in ${savePlan.per.size} compan${savePlan.per.size === 1 ? 'y' : 'ies'} for ${monthName(month)}`);
+    if (done) { logAudit(user, 'Overtime & salary sheet', `Saved ${monthName(month)} salary: ${plan.added} new, ${plan.updated} updated, ${savePlan.per.size} compan(ies)`, fileName); setSaveOpen(false); }
+  };
+
   const exportXlsx = () => {
     if (!ok.length) { hrToast('Nothing to export yet', 'err'); return; }
     const HEAD = ['Badge No', 'Employee', 'Company', 'Department', 'Staff type', 'Attendance', 'Basic', 'Allowances', 'Days worked', 'Normal OT hours', 'Weekly-off hours (after break)', 'Hourly basic', 'Normal OT amount', 'Weekly-off amount', 'Total overtime', 'Absent days', 'Unpaid leave days', 'Absence deduction', 'Other deductions', 'Gross salary', 'Net salary', 'Remarks'];
@@ -204,8 +238,16 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
 
   const saveRules = async (r: OvertimeRules) => { const ok2 = await runSave(() => rulesC.save(r), 'Overtime rules saved'); if (ok2) { logAudit(user, 'Overtime & salary sheet', 'Changed overtime rules'); setShowRules(false); } };
 
+  const switcher = (
+    <div className="inline-flex bg-slate-100 rounded-xl p-1 text-sm font-bold">
+      <button className={`px-4 py-1.5 rounded-lg ${view === 'calc' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`} onClick={() => setView('calc')}>1 · Calculate &amp; save</button>
+      <button className={`px-4 py-1.5 rounded-lg ${view === 'sheets' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`} onClick={() => setView('sheets')}>2 · Company salary sheets</button>
+    </div>
+  );
   return (
     <div className="space-y-4">
+      {switcher}
+      {view === 'sheets' ? <CompanySalarySheets employees={employees} runs={runsC.items} month={month} onMonth={changeMonth} onDelete={runsC.remove} user={user} /> : <>
       <SectionCard title="Overtime rules in use" right={<button className={btnGhost} onClick={() => setShowRules(true)}><Settings2 className="h-3.5 w-3.5" />Change rules</button>}>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
           <div className="bg-slate-50 rounded-lg p-3"><div className="text-[11px] font-bold uppercase text-slate-400">Normal day</div><div className="text-slate-700 mt-1">First <b>{rules.dutyHours} h</b> are normal duty. After that, each hour = <b>{rules.normalMultiplier}×</b> hourly basic.</div></div>
@@ -223,6 +265,7 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
           <button className={btnGhost} onClick={sample}><Download className="h-3.5 w-3.5" />Sample sheet</button>
           {parsed && <button className={btnGhost} onClick={() => { setParsed(null); setRawRows(null); setFileName(''); setPicked({}); setEdits({}); setRematch(new Set()); }}>Choose another file</button>}
           <button className={btnPrimary} disabled={!ok.length} onClick={exportXlsx}><FileSpreadsheet className="h-4 w-4" />Download salary Excel</button>
+          <button className={btnPrimary + ' !bg-emerald-600 hover:!bg-emerald-700'} disabled={!savePlan || !savePlan.lines.length} onClick={() => setSaveOpen(true)}><CheckCircle2 className="h-4 w-4" />Save to {monthName(month)}</button>
         </div>
       </div>
 
@@ -359,6 +402,21 @@ export const OvertimeSalary: React.FC<Props> = ({ employees, payroll, leaves, us
         </Modal>
       )}
 
+      {saveOpen && savePlan && (
+        <Modal title={`Save ${monthName(month)} salary`} onClose={() => setSaveOpen(false)}
+          footer={<><button className={btnGhost} onClick={() => setSaveOpen(false)}>Cancel</button><button className={btnPrimary} onClick={doSave}>Save {savePlan.lines.length} employee(s)</button></>}>
+          <p className="text-sm text-slate-600">Each company gets its own saved sheet for {monthName(month)}. Only the employees below are updated — anyone already saved for this month from another upload stays as it is.</p>
+          <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 text-sm">
+            {Array.from(savePlan.per.entries()).sort().map(([co, n]) => <div key={co} className="flex justify-between px-3 py-1.5"><span className="font-semibold text-slate-700">{co}</span><span className="text-slate-500">{n} employee(s)</span></div>)}
+          </div>
+          <p className="text-xs text-slate-500">{savePlan.plan.added} new · {savePlan.plan.updated} already saved for this month and will be updated.</p>
+          <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="accent-violet-600 mt-0.5" checked={incNonPunch} onChange={e => setIncNonPunch(e.target.checked)} />Also save staff who do not punch (white collar) of these companies — salary less unpaid leave, plus any overtime typed in</label>
+          <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="accent-violet-600 mt-0.5" checked={incMissing} onChange={e => setIncMissing(e.target.checked)} />Also save blue-collar staff of these companies who are missing from the sheet (full salary — check them first)</label>
+          {savePlan.noBasic > 0 && <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2">{savePlan.noBasic} employee(s) have no basic salary and will be saved with 0.</div>}
+          {savePlan.skipped > 0 && <div className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded px-3 py-2">{savePlan.skipped} person(s) in the sheet are not matched to an employee and are not saved.</div>}
+        </Modal>
+      )}
+      </>}
       {showRules && <RulesModal rules={rules} onClose={() => setShowRules(false)} save={saveRules} />}
     </div>
   );
