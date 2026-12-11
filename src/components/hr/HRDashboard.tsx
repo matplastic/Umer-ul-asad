@@ -48,8 +48,8 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
     const trend = Array.from({ length: 14 }, (_, i) => {
       const date = ago(13 - i);
       const set = punchedOn(date);
-      return { date: date.slice(5), present: punching.filter(e => set.has(e.id)).length, sunday: new Date(date + 'T00:00:00').getDay() === 0 };
-    }).filter(r => !r.sunday);
+      return { date: date.slice(5), present: punching.filter(e => set.has(e.id)).length, sunday: new Date(date + 'T00:00:00').getDay() === 0 || holC.items.some(h => h.kind !== 'Optional' && date >= h.date && date <= (h.endDate && h.endDate >= h.date ? h.endDate : h.date)) };
+    }).filter(r => !r.sunday);   // Sundays and Holiday Calendar days are hidden
 
     const onLeave = leaves.filter(l => l.status === 'Approved' && l.fromDate <= today && l.toDate >= today).length;
     const pendingLeave = leaves.filter(l => l.status === 'Pending').length;
@@ -128,7 +128,7 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
 
     return { celebrations, activeCount: active.length, presentToday, punchingCount: punching.length, trend, onLeave, pendingLeave, pendingReq, joined30, exited90,
       docExpired, docSoon, openCases, unsigned, warn30, daysSinceAcc, openAcc, deptData, companyData, alerts };
-  }, [employees, employeePunches, leaves, warnings, accidents, profC.items, docsC.items, casesC.items, reqC.items, trainC.items, ppeC.items, accC.items, vehC.items, fineC.items]);
+  }, [employees, employeePunches, leaves, warnings, accidents, profC.items, docsC.items, casesC.items, reqC.items, trainC.items, ppeC.items, accC.items, vehC.items, fineC.items, holC.items]);
 
   const rate = d.punchingCount ? Math.round((d.presentToday / d.punchingCount) * 100) : 0;
   const toneCls = { rose: 'bg-rose-50 border-rose-200 text-rose-800', amber: 'bg-amber-50 border-amber-200 text-amber-800', sky: 'bg-sky-50 border-sky-200 text-sky-800' };
@@ -178,7 +178,7 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
               </div>
             )}
           </SectionCard>
-          <SectionCard title="Attendance — last 14 days (Sundays hidden)">
+          <SectionCard title="Attendance — last 14 days (Sundays & holidays hidden)">
             {d.trend.every(t => t.present === 0) ? <p className="text-sm text-slate-400 py-8 text-center">No punch data in the last 14 days.</p> : (
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
