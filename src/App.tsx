@@ -25,7 +25,7 @@ import { SectionDashboardTV } from './components/SectionDashboardTV';
 import { FactorySupervisorPortal } from './components/FactorySupervisorPortal';
 import { PlanningDepartment } from './components/PlanningDepartment';
 import { TrolleyProductionTracker } from './components/TrolleyProductionTracker';
-import { HRPortal } from './components/HRPortal';
+import { HRPortalGate as HRPortal } from './components/HRPortalGate';
 import { ReportsAndAnalytics } from './components/ReportsAndAnalytics';
 import { QRScanner } from './components/QRCodeModule';
 import { QCDefect } from './components/QCDefectPanel';

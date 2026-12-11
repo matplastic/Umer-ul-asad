@@ -4953,7 +4953,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         const suite = (
           <>
             {activeTab === 'hrdash' && <HRDashboard employees={employees} employeePunches={employeePunches} leaves={leaves} warnings={warnings} accidents={accidents} onNavigate={(t) => setActiveTab(t as any)} />}
-            {activeTab === 'emp360' && <Employee360 employees={employees} user={currentUserName} initialEmployeeId={focusEmp.id} focusNonce={focusEmp.n} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} leaves={leaves} warnings={warnings} accidents={accidents} medicals={medicals} payroll={demo ? [] : payroll} />}
+            {activeTab === 'emp360' && <Employee360 employees={employees} user={currentUserName} initialEmployeeId={focusEmp.id} focusNonce={focusEmp.n} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} leaves={demo ? [] : leaves} warnings={demo ? [] : warnings} accidents={demo ? [] : accidents} medicals={demo ? [] : medicals} payroll={demo ? [] : payroll} />}
             {activeTab === 'docs' && <DocumentsVault employees={employees} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} />}
             {activeTab === 'cases' && <DisciplineCases employees={employees} user={currentUserName} warnings={demo ? [] : warnings}
               onIssueWarning={(w) => { if (!demo) saveWarnings([w as Warning, ...warnings]); }} />}
