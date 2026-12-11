@@ -65,7 +65,7 @@ import { CommandPalette } from './hr/CommandPalette';
 import { HRToastHost } from './hr/hrUi';
 import { EmployeeSearchSelect } from './hr/EmployeeSearchSelect';
 import { HRSandboxProvider, DemoRecords } from './hr/HRDemo';
-import { useHRCollection, HRRequest, loanDueIn, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions } from '../lib/hrStore';
+import { useHRCollection, HRRequest, HRHoliday, loanDueIn, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions } from '../lib/hrStore';
 import { composeLetter, exportLetterPdf } from '../lib/hrPdf';
 import {
   listUserAccounts, createUserAccount, updateUserAccount,
@@ -1019,6 +1019,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
   // HR Suite: requests are read here so Payroll can pick up approved overtime and loan installments.
   const hrReqC = useHRCollection<HRRequest>('hrRequests', !isAdmin);
+
+  // Holiday Calendar days (Public / Company) are days off: nobody is counted absent on them.
+  // 'Optional' holidays are not a day off for everyone, so they are ignored here.
+  const hrHolidaysC = useHRCollection<HRHoliday>('hrHolidays');
+  const calendarHolidayOn = (iso: string): HRHoliday | undefined =>
+    hrHolidaysC.items.find(h => h.kind !== 'Optional' && iso >= h.date && iso <= (h.endDate && h.endDate >= h.date ? h.endDate : h.date));
 
   // Quick search (Ctrl+K): jump to any employee or screen.
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -2023,10 +2029,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     // should be flagged as absent that day, same rule payroll already
     // applies (Sunday OT multiplier implies Sunday isn't a normal work day).
     const isSelectedDateSunday = new Date(dateFilter + 'T00:00:00').getDay() === 0;
+    const selectedCalendarHoliday = calendarHolidayOn(dateFilter);
+    const isSelectedDateOff = isSelectedDateSunday || !!selectedCalendarHoliday;
     // "Absent" now excludes anyone with an approved leave covering this date
     // or a medical record dated this day — those are explained, not unexplained.
     // On a Sunday, the whole day is explained by the holiday itself.
-    const unexplainedAbsentees = isSelectedDateSunday ? [] : absentees.filter(e => !leaveByEmployee[e.id] && !medicalByEmployee[e.id]);
+    const unexplainedAbsentees = isSelectedDateOff ? [] : absentees.filter(e => !leaveByEmployee[e.id] && !medicalByEmployee[e.id]);
     const totalAbsent = unexplainedAbsentees.length;
     const totalOnLeave = absentees.filter(e => leaveByEmployee[e.id]).length;
     const totalOnMedical = absentees.filter(e => medicalByEmployee[e.id]).length;
@@ -2065,13 +2073,15 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         date: string; label: string; present: number; absent: number;
         leave: number; medical: number; deployment: number; manual: number; total: number;
         isHoliday: boolean;
+        holidayName?: string;
       }[] = [];
 
       for (let i = trendRangeDays - 1; i >= 0; i--) {
         const d = new Date(dateFilter + 'T00:00:00');
         d.setDate(d.getDate() - i);
         const iso = localDateStr(d);
-        const isHoliday = d.getDay() === 0; // Sunday — standing company holiday
+        const calHoliday = calendarHolidayOn(iso);
+        const isHoliday = d.getDay() === 0 || !!calHoliday; // Sunday or a Holiday Calendar day
 
         const presentIdsForDate = new Set(
           employeePunches.filter(p => p.date === iso && p.punchType === 'IN').map(p => p.employeeId)
@@ -2103,10 +2113,11 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           manual: manualStaffCount,
           total: employees.length,
           isHoliday,
+          holidayName: calHoliday ? calHoliday.name : undefined,
         });
       }
       return days;
-    }, [dateFilter, trendRangeDays, employees, employeePunches, leaves, medicals, siteDeployed, manualStaffCount]);
+    }, [dateFilter, trendRangeDays, employees, employeePunches, leaves, medicals, siteDeployed, manualStaffCount, hrHolidaysC.items]);
 
     return (
       <div className="space-y-4">
@@ -2134,6 +2145,11 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             {isSelectedDateSunday && (
               <span className="bg-primary-600 text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5">
                 <CalendarOff className="h-3.5 w-3.5" /> Sunday — Holiday
+              </span>
+            )}
+            {!isSelectedDateSunday && selectedCalendarHoliday && (
+              <span className="bg-primary-600 text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5">
+                <CalendarOff className="h-3.5 w-3.5" /> {selectedCalendarHoliday.name} — Holiday
               </span>
             )}
             <span className="bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-full border border-emerald-200">
@@ -2184,6 +2200,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             leaves={leaves}
             medicals={medicals}
             siteDeployed={siteDeployed}
+            holidays={hrHolidaysC.items}
           />
         ) : attSubTab === 'deployment' ? (
           <SiteDeploymentPanel
@@ -2224,7 +2241,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                 <div className="bg-white border border-slate-200 rounded-lg px-3 py-2 shadow-lg">
                   <div className="text-[10.5px] font-black text-slate-800">{fmtDate(row.date)}</div>
                   {row.isHoliday ? (
-                    <div className="text-[10px] text-slate-400 font-semibold">Sunday holiday</div>
+                    <div className="text-[10px] text-slate-400 font-semibold">{row.holidayName ? `${row.holidayName} — holiday` : 'Sunday holiday'}</div>
                   ) : (
                     <div className="text-[11px] font-black" style={{ color: payload[0].color }}>{payload[0].value} {unit}</div>
                   )}
@@ -2252,7 +2269,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                       Attendance Trends
                     </h4>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      One focused chart per metric, ending {fmtDate(dateFilter)}. Sundays observed as a standing company holiday.
+                      One focused chart per metric, ending {fmtDate(dateFilter)}. Sundays and Holiday Calendar days are observed as holidays.
                     </p>
                   </div>
                   <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg shrink-0">
@@ -2278,7 +2295,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                     {totalAbsencesInRange} absences flagged
                   </span>
                   <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200">
-                    {holidaysInRange} Sunday{holidaysInRange !== 1 ? 's' : ''} in range
+                    {holidaysInRange} holiday{holidaysInRange !== 1 ? 's' : ''} in range
                   </span>
                 </div>
 
@@ -2336,6 +2353,13 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           <div className="bg-slate-50 rounded-xl border border-slate-200 px-4 py-3 flex items-center gap-2.5 text-xs font-bold text-slate-600">
             <CalendarOff className="h-4 w-4 text-slate-400" />
             Sunday — standing company holiday. Anyone who didn't punch in today is not counted as absent.
+          </div>
+        )}
+
+        {!isSelectedDateSunday && selectedCalendarHoliday && (
+          <div className="bg-slate-50 rounded-xl border border-slate-200 px-4 py-3 flex items-center gap-2.5 text-xs font-bold text-slate-600">
+            <CalendarOff className="h-4 w-4 text-slate-400" />
+            {selectedCalendarHoliday.name} — holiday. Anyone who didn't punch in on this day is not counted as absent.
           </div>
         )}
 

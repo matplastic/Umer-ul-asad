@@ -10,6 +10,7 @@ import { dbGetEmployeePunchesInRange } from '../lib/firebaseService';
 // arrays the Report Portal already fetches — only the fields below are read.
 interface LeaveLike { employeeId: string; status: string; fromDate: string; toDate: string; }
 interface MedicalLike { employeeId: string; date: string; }
+interface HolidayLike { date: string; endDate?: string; kind?: string; }
 interface DeployedLike { employeeId: string; deployedAt: string; returnedAt?: string; }
 
 // Mirrors HRPortal's isDeployedOnDate: true if the entry covers the given
@@ -32,6 +33,7 @@ interface EmployeeAttendanceReportProps {
   leaves: LeaveLike[];
   medicals: MedicalLike[];
   siteDeployed: DeployedLike[];
+  holidays?: HolidayLike[]; // Holiday Calendar days — never counted as absent
 }
 
 type DayStatus = 'Present' | 'Absent' | 'On Leave' | 'Medical' | 'Deployed' | 'Holiday';
@@ -98,7 +100,7 @@ function enumerateDates(start: string, end: string): string[] {
 }
 
 export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> = ({
-  employees, employeePunches, leaves, medicals, siteDeployed,
+  employees, employeePunches, leaves, medicals, siteDeployed, holidays = [],
 }) => {
   const [employeeId, setEmployeeId] = useState<string>('');
   const [preset, setPreset] = useState<string>('month');
@@ -186,7 +188,8 @@ export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> =
       // Sunday is the standing weekly holiday — a Sunday with no punch is a
       // day off, not an absence, and shouldn't count against the employee.
       const isSunday = new Date(date + 'T00:00:00').getDay() === 0;
-      if (isSunday) {
+      const isCalendarHoliday = holidays.some(h => h.kind !== 'Optional' && date >= h.date && date <= (h.endDate && h.endDate >= h.date ? h.endDate : h.date));
+      if (isSunday || isCalendarHoliday) {
         return { date, dayName, status: 'Holiday' as DayStatus };
       }
       if (deployedEntriesForEmp.some(d => isDeployedOnDate(d, date))) {
@@ -201,7 +204,7 @@ export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> =
       }
       return { date, dayName, status: 'Absent' as DayStatus };
     });
-  }, [employeeId, range, effectivePunchesForEmp, deployedEntriesForEmp, approvedLeavesForEmp, medicalsForEmp]);
+  }, [employeeId, range, effectivePunchesForEmp, deployedEntriesForEmp, approvedLeavesForEmp, medicalsForEmp, holidays]);
 
   const summary = useMemo(() => {
     const counts: Record<DayStatus, number> = { Present: 0, Absent: 0, 'On Leave': 0, Medical: 0, Deployed: 0, Holiday: 0 };
@@ -215,7 +218,7 @@ export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> =
     if (!employee || dayRows.length === 0) return;
     exportTablePdf({
       title: `Attendance Report — ${employee.name}`,
-      subtitle: `Badge: ${employee.id}  •  ${range.startDate} to ${range.endDate}  •  Present: ${summary.Present}  •  Absent: ${summary.Absent}  •  Leave: ${summary['On Leave']}  •  Medical: ${summary.Medical}  •  Deployed: ${summary.Deployed}  •  Sunday Holiday: ${summary.Holiday}`,
+      subtitle: `Badge: ${employee.id}  •  ${range.startDate} to ${range.endDate}  •  Present: ${summary.Present}  •  Absent: ${summary.Absent}  •  Leave: ${summary['On Leave']}  •  Medical: ${summary.Medical}  •  Deployed: ${summary.Deployed}  •  Holiday: ${summary.Holiday}`,
       columns: [
         { header: 'Date', dataKey: 'date' },
         { header: 'Day', dataKey: 'dayName' },
@@ -349,7 +352,7 @@ export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> =
               <p className="text-2xl font-black text-slate-800">{summary.Deployed}</p>
             </div>
             <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
-              <div className="flex items-center gap-2 text-slate-500 mb-1"><CalendarOff className="h-4 w-4" /><span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Sunday Off</span></div>
+              <div className="flex items-center gap-2 text-slate-500 mb-1"><CalendarOff className="h-4 w-4" /><span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Holiday / Off</span></div>
               <p className="text-2xl font-black text-slate-800">{summary.Holiday}</p>
             </div>
           </div>
