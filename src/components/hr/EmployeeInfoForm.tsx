@@ -1,8 +1,8 @@
 // Employee Personal Information Form — everything on the paper form in one place:
 //  • EmployeeInfoFormTab : the full form for one employee (Employee 360 → "Info Form"), editable, with "Fill from form"
 //  • FormImportModal     : upload filled PDFs OR photos / scans (handwriting is read by AI); each is read, matched to an employee, previewed, then saved
-import React, { useMemo, useRef, useState } from 'react';
-import { FileUp, Upload, CheckCircle2, AlertTriangle, Save, X, FileText } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FileUp, Upload, CheckCircle2, AlertTriangle, Save, X, FileText, Camera, Plus } from 'lucide-react';
 import { Employee } from '../../types';
 import { useHRCollection, HRProfile, HRDocument, bulkUpsertHR, upsertHR, newId, logAudit } from '../../lib/hrStore';
 import { uploadHRFile } from '../../lib/hrFiles';
@@ -124,16 +124,23 @@ export const FormImportModal: React.FC<ModalProps> = ({ employees, user, presetE
   const [saving, setSaving] = useState(false);
   const [drag, setDrag] = useState(false);
   const inp = useRef<HTMLInputElement>(null);
+  const cam = useRef<HTMLInputElement>(null);
+  const [camPages, setCamPages] = useState<File[]>([]);          // photos taken with the phone camera, waiting to be read
+  const [thumbs, setThumbs] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = camPages.map(f => URL.createObjectURL(f)); setThumbs(urls);
+    return () => urls.forEach(u => URL.revokeObjectURL(u));
+  }, [camPages]);
   const pmap = useMemo(() => new Map(profC.items.map(p => [p.id, p])), [profC.items]);
   const patch = (uid: string, p: Partial<Entry>) => setEntries(es => es.map(e => e.uid === uid ? { ...e, ...p } : e));
 
-  const onFiles = async (list: FileList | File[] | null) => {
+  const onFiles = async (list: FileList | File[] | null, asOneForm = false) => {
     const files = Array.from(list || []);
     if (!files.length) return;
     const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
     const isImg = (f: File) => /^image\/(jpeg|png|webp)$/.test(f.type);
-    // Several photos picked for ONE employee's tab = the pages of one form; otherwise each file is its own form.
-    const groups: File[][] = presetEmployeeId && files.length > 1 && files.every(isImg) ? [files] : files.map(f => [f]);
+    // Photos taken with the camera, or several photos picked on ONE employee's tab, are the pages of one form; otherwise each file is its own form.
+    const groups: File[][] = (asOneForm || presetEmployeeId) && files.length > 1 && files.every(isImg) ? [files] : files.map(f => [f]);
     const fresh: Entry[] = groups.map(g => ({
       uid: newId('frm'), file: g[0], files: g, state: 'reading', empId: presetEmployeeId || '', how: presetEmployeeId ? 'This employee' : '',
       isNew: false, newBadge: '', off: {}, keepScan: true,
@@ -227,8 +234,32 @@ export const FormImportModal: React.FC<ModalProps> = ({ employees, user, presetE
         <p className="text-sm text-slate-600 mt-1">Drop the filled <b>MAT Employee Personal Information Form</b> here — a PDF, or photos of the pages (handwriting is fine)</p>
         <p className="text-[11px] text-slate-400 mt-0.5">Typed PDFs are read exactly. Photos and scans are read by AI — you see everything and can correct it before it is saved.</p>
         <input ref={inp} type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e => { onFiles(e.target.files); e.target.value = ''; }} />
-        <button className={btnGhost + ' mt-2'} onClick={() => inp.current?.click()}>Choose PDF / photos</button>
+        <div className="flex flex-wrap justify-center gap-2 mt-2">
+          <button className={btnPrimary} onClick={() => cam.current?.click()}><Camera className="h-4 w-4" />Scan with camera</button>
+          <button className={btnGhost} onClick={() => inp.current?.click()}>Choose PDF / photos</button>
+        </div>
+        <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) setCamPages(p => [...p, f]); e.target.value = ''; }} />
       </div>
+      {camPages.length > 0 && (
+        <div className="border border-violet-300 bg-violet-50/50 rounded-xl p-3 space-y-2">
+          <div className="text-sm font-semibold text-slate-700">{camPages.length} page{camPages.length > 1 ? 's' : ''} captured — take every page of the form, then read them together</div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {thumbs.map((u, i) => (
+              <div key={u} className="relative shrink-0">
+                <img src={u} alt={`Page ${i + 1}`} className="h-24 w-auto rounded border border-slate-300" />
+                <button aria-label={`Remove page ${i + 1}`} className="absolute -top-1.5 -right-1.5 bg-white rounded-full border border-slate-300 p-0.5" onClick={() => setCamPages(p => p.filter((_, x) => x !== i))}><X className="h-3 w-3 text-slate-500" /></button>
+                <span className="absolute bottom-0.5 left-0.5 text-[10px] bg-black/60 text-white rounded px-1">{i + 1}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button className={btnGhost} disabled={camPages.length >= 6} onClick={() => cam.current?.click()}><Plus className="h-3.5 w-3.5" />Add another page</button>
+            <button className={btnPrimary} onClick={() => { const pages = camPages; setCamPages([]); onFiles(pages, true); }}>Read {camPages.length} page{camPages.length > 1 ? 's' : ''}</button>
+            <button className={btnGhost} onClick={() => setCamPages([])}>Clear</button>
+          </div>
+          <p className="text-[11px] text-slate-500">Tips: put the page flat on a table in good light, fill the frame, keep the phone still. One photo per page.</p>
+        </div>
+      )}
 
       {entries.map(e => {
         const rows = rowsOf(e); const emp = employees.find(x => x.id === e.empId);
