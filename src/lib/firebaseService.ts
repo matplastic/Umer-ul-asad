@@ -2581,6 +2581,37 @@ export async function dbBulkReleasePlannedPools(releases: { planId: string; newP
   }
 }
 
+// Sends untouched live pools back to Planning in ONE operation: removes the live
+// pool records and puts their plans back to PLANNED (creating a plan when the
+// pool never had one). Both collections change together so a pool is never
+// missing from both places, or present in both.
+export async function dbBulkUnpublishPools(poolIds: string[], plans: PlannedPool[]) {
+  const base = ((import.meta as any).env?.VITE_API_URL || '').replace(/\/$/, '');
+  const idSet = new Set(poolIds);
+  const planById = new Map(plans.map(p => [p.id, p]));
+
+  if (!base) {
+    await updateFirestoreDocArrays({
+      pools: (arr) => arr.filter(item => !idSet.has(item.id)),
+      plannedPools: (arr) => {
+        const seen = new Set<string>();
+        const merged = arr.map(item => {
+          const replacement = planById.get(item.id);
+          if (replacement) { seen.add(item.id); return replacement; }
+          return item;
+        });
+        plans.forEach(p => { if (!seen.has(p.id)) merged.push(p); });
+        return merged;
+      },
+    }, { pools: true, plannedPools: true });
+    return { success: true, movedCount: poolIds.length };
+  }
+
+  for (const id of poolIds) await dbDeletePool(id);
+  for (const p of plans) await dbSavePlannedPool(p);
+  return { success: true, movedCount: poolIds.length };
+}
+
 export async function dbDeleteRecycleBin(id: string) {
   const base = ((import.meta as any).env?.VITE_API_URL || '').replace(/\/$/, '');
   if (!base) {

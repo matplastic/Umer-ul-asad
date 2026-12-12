@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, Fragment } from 'react';
 import { Pool, StageId, Team, ActivityLog, ViewRole, PoolOrientation, PlannedPool, ProjectSummary, MonthlyTarget, Employee, TrolleyProduction, RecycleBinItem, EmployeePunch, COMPANIES, ChecklistResult, StageHistory, MosaicSectionKey } from './types';
+import { getUnpublishBlocker } from './lib/unpublish';
 import { getMosaicSections, getMosaicSectionDef, isMosaicRework, allSectionsDone, isSectionLocked, mosaicSectionFor, MOSAIC_SECTION_KEYS } from './lib/mosaicSections';
 import StoreModule from './components/StoreModule';
 import ProcurementPortal from './components/ProcurementPortal';
@@ -64,6 +65,7 @@ import {
   dbDeletePlannedPool,
   dbBulkDeletePlannedPools,
   dbBulkReleasePlannedPools,
+  dbBulkUnpublishPools,
   dbSaveEmployeePunch,
   dbDeleteEmployeePunch,
   dbSaveEmployeePunchesBulk,
@@ -3157,6 +3159,90 @@ export default function App() {
     return { releasedCount: releases.length, skipped };
   };
 
+  // 1c. Un-publish: send untouched live pools (still waiting in Steel Fabrication,
+  // never claimed or started) back to the Planning Department as PLANNED.
+  // Used to undo a publish done by mistake. Pools with any work history are
+  // refused (see lib/unpublish.ts). The cloud write happens FIRST and local state
+  // is only changed once it succeeds, so a failed save can never leave this
+  // device showing pools as moved when the cloud still has them live.
+  const handleUnpublishPoolsToPlanning = async (
+    poolIds: string[],
+    _operatorName: string
+  ): Promise<{ movedCount: number; skipped: { poolNo: string; reason: string }[]; error?: string }> => {
+    const idSet = new Set(poolIds);
+    const skipped: { poolNo: string; reason: string }[] = [];
+    const toMove: Pool[] = [];
+
+    poolsRef.current.forEach(p => {
+      if (!idSet.has(p.id)) return;
+      const claimedByTeam = teamsRef.current.some(t =>
+        getClaimedPoolIds(t).includes(p.id) || (t.reworkPoolIds || []).includes(p.id)
+      );
+      const blocker = getUnpublishBlocker(p) || (claimedByTeam ? 'is currently claimed by a team' : null);
+      if (blocker) skipped.push({ poolNo: p.poolNo, reason: blocker });
+      else toMove.push(p);
+    });
+
+    if (toMove.length === 0) return { movedCount: 0, skipped };
+
+    const key = (proj: string, no: string) => `${proj.trim().toLowerCase()}||${no.trim().toLowerCase()}`;
+    const usedPlanIds = new Set<string>();
+    const plansToSave: PlannedPool[] = toMove.map((pool, idx) => {
+      const existing = plannedPools.find(pp =>
+        !usedPlanIds.has(pp.id) &&
+        (pp.releasedPoolId === pool.id || key(pp.projectName, pp.poolNo) === key(pool.projectName, pool.poolNo))
+      );
+      if (existing) {
+        usedPlanIds.add(existing.id);
+        return { ...existing, status: 'PLANNED' as const, releasedPoolId: null };
+      }
+      const cleanNotes = (pool.notes || '').replace(/\s*\(Source: Planning Portal\)\s*$/, '').replace(/^Source: Planning Portal$/, '').trim();
+      const fresh: PlannedPool = {
+        id: `plan_${Date.now()}_${idx}`,
+        projectName: pool.projectName,
+        poolNo: pool.poolNo,
+        orientation: pool.orientation,
+        dimensions: pool.dimensions,
+        shape: pool.shape,
+        poolType: pool.poolType || 'Type 1',
+        ...(pool.drawingUrl ? { drawingUrl: pool.drawingUrl } : {}),
+        status: 'PLANNED',
+        releasedPoolId: null,
+        notes: cleanNotes,
+        createdAt: new Date().toISOString(),
+      };
+      usedPlanIds.add(fresh.id);
+      return fresh;
+    });
+
+    try {
+      await dbBulkUnpublishPools(toMove.map(p => p.id), plansToSave);
+    } catch (err) {
+      console.error('dbBulkUnpublishPools failed:', err);
+      return { movedCount: 0, skipped, error: 'Could not save to the cloud. Nothing was changed — check the internet connection and try again.' };
+    }
+
+    const movedIds = new Set(toMove.map(p => p.id));
+    const planById = new Map(plansToSave.map(p => [p.id, p]));
+    const updatedPools = poolsRef.current.filter(p => !movedIds.has(p.id));
+    poolsRef.current = updatedPools;
+    setPools(updatedPools);
+    setPlannedPools(prev => {
+      const seen = new Set<string>();
+      const merged = prev.map(pp => {
+        const r = planById.get(pp.id);
+        if (r) { seen.add(pp.id); return r; }
+        return pp;
+      });
+      plansToSave.forEach(p => { if (!seen.has(p.id)) merged.push(p); });
+      try { localStorage.setItem('apex_planned_pools', JSON.stringify(merged)); } catch {}
+      return merged;
+    });
+    try { localStorage.setItem('apex_pools', JSON.stringify(updatedPools)); } catch {}
+
+    return { movedCount: toMove.length, skipped };
+  };
+
   // 2. Claim Pool (Stage worker claims available pool card)
   const handleClaimPool = (poolId: string, teamId: string, stageId: StageId) => {
     // Find the pool
@@ -4503,6 +4589,7 @@ export default function App() {
             plannedPools={plannedPools}
             onReleasePlannedPool={handleReleasePlannedPool}
             onReleaseMultiplePlannedPools={handleReleaseMultiplePlannedPools}
+            onUnpublishPoolsToPlanning={handleUnpublishPoolsToPlanning}
             monthlyTargets={monthlyTargets}
           />
         )}

@@ -16,8 +16,10 @@ import {
   Tag,
   BarChart3,
   CheckSquare,
-  Square
+  Square,
+  Undo2
 } from 'lucide-react';
+import { getUnpublishBlocker } from '../lib/unpublish';
 import { BottleneckDashboard } from './BottleneckDashboard';
 
 interface ProductionEngineerProps {
@@ -49,6 +51,7 @@ interface ProductionEngineerProps {
   plannedPools?: PlannedPool[];
   onReleasePlannedPool?: (planId: string, operatorName: string) => string | null;
   onReleaseMultiplePlannedPools?: (planIds: string[], operatorName: string) => { releasedCount: number; skipped: string[] };
+  onUnpublishPoolsToPlanning?: (poolIds: string[], operatorName: string) => Promise<{ movedCount: number; skipped: { poolNo: string; reason: string }[]; error?: string }>;
   monthlyTargets?: MonthlyTarget[];
 }
 
@@ -60,10 +63,11 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
   plannedPools = [],
   onReleasePlannedPool,
   onReleaseMultiplePlannedPools,
+  onUnpublishPoolsToPlanning,
   monthlyTargets = [],
 }) => {
   // Navigation for Form Tab
-  const [formMode, setFormMode] = useState<'single' | 'batch' | 'bulk_publish'>('single');
+  const [formMode, setFormMode] = useState<'single' | 'batch' | 'bulk_publish' | 'unpublish'>('single');
 
   // Selected engineer who is publishing
   const [selectedEngineer, setSelectedEngineer] = useState(engineers[0]?.name || '');
@@ -100,6 +104,13 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
   const [bulkSelectedIds, setBulkSelectedIds] = useState<Set<string>>(new Set());
   const [bulkProjectSearch, setBulkProjectSearch] = useState('');
   const [bulkMsg, setBulkMsg] = useState('');
+
+  // Unpublish tab: tick untouched live pools and send them back to Planning
+  const [unpubSelectedIds, setUnpubSelectedIds] = useState<Set<string>>(new Set());
+  const [unpubSearch, setUnpubSearch] = useState('');
+  const [unpubMsg, setUnpubMsg] = useState('');
+  const [unpubErr, setUnpubErr] = useState('');
+  const [unpubBusy, setUnpubBusy] = useState(false);
 
   // Sync selectedEngineer if list changes on the fly
   React.useEffect(() => {
@@ -357,6 +368,17 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
             >
               <CheckSquare className="h-4 w-4" />
               Bulk Publish Planned
+            </button>
+            <button
+              onClick={() => { setFormMode('unpublish'); setSuccessMsg(''); setErrorMsg(''); setUnpubMsg(''); setUnpubErr(''); }}
+              className={`flex-1 pb-3 text-center transition-all border-b-2 cursor-pointer flex items-center justify-center gap-1.5 ${
+                formMode === 'unpublish'
+                  ? 'border-blue-600 text-blue-600 font-bold'
+                  : 'border-transparent text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              <Undo2 className="h-4 w-4" />
+              Back to Planning
             </button>
           </div>
 
@@ -959,6 +981,165 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                     >
                       <CheckSquare className="h-4.5 w-4.5" />
                       <span>Publish {selectedCount} Selected Pool{selectedCount === 1 ? '' : 's'}</span>
+                    </button>
+                  </>
+                );
+              })()}
+            </div>
+          )}
+
+
+          {/* Mode 4: Back to Planning — undo a publish done by mistake */}
+          {formMode === 'unpublish' && (
+            <div className="space-y-3">
+              {(() => {
+                const eligible = pools.filter(p => !getUnpublishBlocker(p));
+                const q = unpubSearch.trim().toLowerCase();
+                const filtered = q
+                  ? eligible.filter(p => p.projectName.toLowerCase().includes(q) || p.poolNo.toLowerCase().includes(q))
+                  : eligible;
+                const byProject = new Map<string, Pool[]>();
+                filtered.forEach(p => {
+                  if (!byProject.has(p.projectName)) byProject.set(p.projectName, []);
+                  byProject.get(p.projectName)!.push(p);
+                });
+                const projectNames = Array.from(byProject.keys()).sort();
+                const selectedCount = unpubSelectedIds.size;
+                const filteredIds = filtered.map(p => p.id);
+                const allShownSelected = filteredIds.length > 0 && filteredIds.every(id => unpubSelectedIds.has(id));
+
+                const toggleOne = (id: string) => {
+                  setUnpubSelectedIds(prev => {
+                    const next = new Set(prev);
+                    if (next.has(id)) next.delete(id); else next.add(id);
+                    return next;
+                  });
+                };
+                const toggleMany = (ids: string[]) => {
+                  setUnpubSelectedIds(prev => {
+                    const next = new Set(prev);
+                    const all = ids.every(id => next.has(id));
+                    ids.forEach(id => all ? next.delete(id) : next.add(id));
+                    return next;
+                  });
+                };
+
+                return (
+                  <>
+                    <div className="p-3 bg-amber-50 border border-amber-100 text-amber-800 rounded-xl text-xs font-medium">
+                      Use this to undo a publish done by mistake. Only pools still waiting untouched in Steel Fabrication are listed (nobody has claimed or started them). They go back to the Planning Department as Planned.
+                    </div>
+
+                    {eligible.length === 0 ? (
+                      <p className="text-xs text-slate-400 text-center py-10">
+                        No untouched pools are waiting in Steel Fabrication.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="relative">
+                          <Search className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+                          <input
+                            type="text"
+                            value={unpubSearch}
+                            onChange={e => setUnpubSearch(e.target.value)}
+                            placeholder="Filter by project or pool no..."
+                            className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleMany(filteredIds)}
+                          disabled={filteredIds.length === 0}
+                          className="w-full flex items-center justify-between px-3 py-2 bg-slate-50 hover:bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-50"
+                        >
+                          <span className="flex items-center gap-2">
+                            {allShownSelected ? <CheckSquare className="h-4 w-4 text-blue-600" /> : <Square className="h-4 w-4 text-slate-300" />}
+                            {allShownSelected ? 'Clear all shown' : 'Select all shown'}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">{filteredIds.length} pools</span>
+                        </button>
+
+                        <div className="max-h-[360px] overflow-y-auto space-y-3 pr-1">
+                          {projectNames.map(proj => {
+                            const rows = byProject.get(proj)!;
+                            const ids = rows.map(r => r.id);
+                            const allSelected = ids.every(id => unpubSelectedIds.has(id));
+                            const someSelected = ids.some(id => unpubSelectedIds.has(id));
+                            return (
+                              <div key={proj} className="border border-slate-100 rounded-xl overflow-hidden">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleMany(ids)}
+                                  className="w-full flex items-center justify-between px-3 py-2 bg-slate-50 hover:bg-slate-100 transition-colors"
+                                >
+                                  <span className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                                    {allSelected ? <CheckSquare className="h-4 w-4 text-blue-600" /> : <Square className={`h-4 w-4 ${someSelected ? 'text-blue-400' : 'text-slate-300'}`} />}
+                                    {proj}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">{rows.length} in steel</span>
+                                </button>
+                                <div className="divide-y divide-slate-50">
+                                  {rows.map(r => (
+                                    <label key={r.id} className="flex items-center gap-2.5 px-3.5 py-2 text-xs cursor-pointer hover:bg-slate-50/70">
+                                      <input
+                                        type="checkbox"
+                                        checked={unpubSelectedIds.has(r.id)}
+                                        onChange={() => toggleOne(r.id)}
+                                        className="h-3.5 w-3.5 rounded accent-blue-600"
+                                      />
+                                      <span className="font-mono font-bold text-slate-700">{r.poolNo}</span>
+                                      <span className="text-slate-400">{r.dimensions}</span>
+                                      {r.poolType && <span className="text-slate-400">· {r.poolType}</span>}
+                                    </label>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+
+                    {unpubErr && (
+                      <div className="p-3 bg-red-50 border border-red-100 text-red-700 rounded-xl text-xs font-medium">{unpubErr}</div>
+                    )}
+                    {unpubMsg && (
+                      <div className="p-3 bg-emerald-50 border border-emerald-100 text-emerald-800 rounded-xl text-xs font-medium">{unpubMsg}</div>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={selectedCount === 0 || unpubBusy || !onUnpublishPoolsToPlanning}
+                      onClick={async () => {
+                        if (!onUnpublishPoolsToPlanning) return;
+                        if (!window.confirm(`Send ${selectedCount} pool${selectedCount === 1 ? '' : 's'} back to the Planning Department?\n\nThey will disappear from Steel Fabrication and show as Planned again.`)) return;
+                        setUnpubBusy(true);
+                        setUnpubMsg('');
+                        setUnpubErr('');
+                        try {
+                          const result = await onUnpublishPoolsToPlanning(Array.from(unpubSelectedIds), selectedEngineer);
+                          if (result.error) {
+                            setUnpubErr(result.error);
+                          } else {
+                            const skippedText = result.skipped.length
+                              ? ` Skipped ${result.skipped.length}: ${result.skipped.map(sk => `${sk.poolNo} (${sk.reason})`).join(', ')}.`
+                              : '';
+                            setUnpubMsg(
+                              result.movedCount > 0
+                                ? `Sent ${result.movedCount} pool${result.movedCount === 1 ? '' : 's'} back to Planning.${skippedText}`
+                                : `Nothing was moved.${skippedText}`
+                            );
+                            setUnpubSelectedIds(new Set());
+                          }
+                        } finally {
+                          setUnpubBusy(false);
+                        }
+                      }}
+                      className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-200 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl cursor-pointer transition-all shadow-md flex items-center justify-center gap-2"
+                    >
+                      <Undo2 className="h-4.5 w-4.5" />
+                      <span>{unpubBusy ? 'Moving…' : `Send ${selectedCount} Pool${selectedCount === 1 ? '' : 's'} Back to Planning`}</span>
                     </button>
                   </>
                 );
