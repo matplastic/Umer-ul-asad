@@ -1,13 +1,13 @@
 // Employee Personal Information Form — everything on the paper form in one place:
-//  • EmployeeInfoFormTab : the full form for one employee (Employee 360 → "Info Form"), editable, with "Fill from PDF"
-//  • FormImportModal     : upload one or many filled PDFs; each is read, matched to an employee, previewed, then saved
+//  • EmployeeInfoFormTab : the full form for one employee (Employee 360 → "Info Form"), editable, with "Fill from form"
+//  • FormImportModal     : upload filled PDFs OR photos / scans (handwriting is read by AI); each is read, matched to an employee, previewed, then saved
 import React, { useMemo, useRef, useState } from 'react';
 import { FileUp, Upload, CheckCircle2, AlertTriangle, Save, X, FileText } from 'lucide-react';
 import { Employee } from '../../types';
 import { useHRCollection, HRProfile, HRDocument, bulkUpsertHR, upsertHR, newId, logAudit } from '../../lib/hrStore';
 import { uploadHRFile } from '../../lib/hrFiles';
 import { FORM_FIELDS, FIELD_BY_KEY, FieldDef, getValue, isoToDisplay } from './employeeFields';
-import { readFormPdf, mapForm, matchFormEmployee, MappedForm, RawForm } from './employeeFormParser';
+import { readFormPdf, scanFormWithAI, mapForm, matchFormEmployee, MappedForm, RawForm } from './employeeFormParser';
 import { EmployeeSearchSelect } from './EmployeeSearchSelect';
 import { Modal, Field, inputCls, btnPrimary, btnGhost, Badge, SectionCard, hrToast, runSave } from './hrUi';
 
@@ -81,10 +81,10 @@ export const EmployeeInfoFormTab: React.FC<TabProps> = ({ emp, prof, user, emplo
         <div>
           <div className="font-black text-slate-800">Employee Personal Information Form</div>
           <div className="text-xs text-slate-500 mt-0.5">{filled} of {FORM_FIELDS.length} boxes filled
-            {prof?.formImportedAt && <> · read from PDF {isoToDisplay(prof.formImportedAt.slice(0, 10))}</>}</div>
+            {prof?.formImportedAt && <> · read from form {isoToDisplay(prof.formImportedAt.slice(0, 10))}</>}</div>
           {prof?.formPending && <div className="mt-1"><Badge tone="amber">Pending: {prof.formPending}</Badge></div>}
         </div>
-        <button className={btnPrimary} onClick={() => setImporting(true)}><FileUp className="h-4 w-4" />Fill from filled PDF</button>
+        <button className={btnPrimary} onClick={() => setImporting(true)}><FileUp className="h-4 w-4" />Fill from form (PDF / photo)</button>
       </div>
 
       {SECTIONS.map(s => (
@@ -105,7 +105,7 @@ export const EmployeeInfoFormTab: React.FC<TabProps> = ({ emp, prof, user, emplo
 
 // ─── Upload filled PDFs ──────────────────────────────────────
 interface Entry {
-  uid: string; file: File; state: 'reading' | 'ready' | 'error'; error?: string;
+  uid: string; file: File; files: File[]; state: 'reading' | 'ready' | 'error'; error?: string;
   raw?: RawForm; mapped?: MappedForm;
   empId: string; how: string;
   isNew: boolean; newBadge: string;
@@ -130,20 +130,28 @@ export const FormImportModal: React.FC<ModalProps> = ({ employees, user, presetE
   const onFiles = async (list: FileList | File[] | null) => {
     const files = Array.from(list || []);
     if (!files.length) return;
-    const fresh: Entry[] = files.map(file => ({
-      uid: newId('frm'), file, state: 'reading', empId: presetEmployeeId || '', how: presetEmployeeId ? 'This employee' : '',
+    const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    const isImg = (f: File) => /^image\/(jpeg|png|webp)$/.test(f.type);
+    // Several photos picked for ONE employee's tab = the pages of one form; otherwise each file is its own form.
+    const groups: File[][] = presetEmployeeId && files.length > 1 && files.every(isImg) ? [files] : files.map(f => [f]);
+    const fresh: Entry[] = groups.map(g => ({
+      uid: newId('frm'), file: g[0], files: g, state: 'reading', empId: presetEmployeeId || '', how: presetEmployeeId ? 'This employee' : '',
       isNew: false, newBadge: '', off: {}, keepScan: true,
     }));
     setEntries(es => [...es, ...fresh]);
     for (const e of fresh) {
-      if (!/\.pdf$/i.test(e.file.name)) { patch(e.uid, { state: 'error', error: 'Only PDF files are supported.' }); continue; }
+      if (!e.files.every(f => isPdf(f) || isImg(f))) { patch(e.uid, { state: 'error', error: 'Only PDF files or photos (JPG, PNG, WEBP) are supported.' }); continue; }
       try {
-        const raw = await readFormPdf(e.file);
-        if (raw.source === 'none') { patch(e.uid, { state: 'error', error: 'The form is empty, or it is a photo / scan with no typed text. Fill the PDF on a computer or phone (typing in the boxes) and upload that file.' }); continue; }
-        const mapped = mapForm(raw.values);
+        let raw: RawForm;
+        if (e.files.length === 1 && isPdf(e.file)) {
+          // Typed / fillable PDFs are read exactly; a photo-in-a-PDF or scan falls back to AI reading.
+          try { raw = await readFormPdf(e.file); if (raw.source === 'none') raw = await scanFormWithAI(e.files); }
+          catch { raw = await scanFormWithAI(e.files); }
+        } else raw = await scanFormWithAI(e.files);
+        const mapped = mapForm(raw.values, raw.uncertain);
         const m = matchFormEmployee(raw.values, employees, profC.items);
         patch(e.uid, { state: 'ready', raw, mapped, ...(presetEmployeeId ? {} : { empId: m.emp?.id || '', how: m.how }) });
-      } catch (err: any) { patch(e.uid, { state: 'error', error: err?.message || 'Could not read this PDF.' }); }
+      } catch (err: any) { patch(e.uid, { state: 'error', error: err?.message || 'Could not read this file.' }); }
     }
   };
 
@@ -194,10 +202,11 @@ export const FormImportModal: React.FC<ModalProps> = ({ employees, user, presetE
       for (const { e, emp } of scans.filter(s => s.e.keepScan)) {
         try {
           const id = newId('doc');
-          const file = await uploadHRFile(e.file, emp.id, id, user);
-          const rec: HRDocument = { id, employeeId: emp.id, employeeName: emp.name, docType: 'Employee Information Form', files: [file], createdAt: new Date().toISOString(), createdBy: user };
+          const uploaded = [];
+          for (const f of e.files) uploaded.push(await uploadHRFile(f, emp.id, id, user));
+          const rec: HRDocument = { id, employeeId: emp.id, employeeName: emp.name, docType: 'Employee Information Form', files: uploaded, createdAt: new Date().toISOString(), createdBy: user };
           await upsertHR('hrDocuments', rec);
-        } catch (err: any) { hrToast(`${emp.name}: data saved, but the PDF copy was not kept — ${err?.message || 'upload failed'}`, 'err'); }
+        } catch (err: any) { hrToast(`${emp.name}: data saved, but the file copy was not kept — ${err?.message || 'upload failed'}`, 'err'); }
       }
       logAudit(user, 'Info form import', `${ready.length} form(s), ${fieldCount} field(s)`);
       onClose();
@@ -206,7 +215,7 @@ export const FormImportModal: React.FC<ModalProps> = ({ employees, user, presetE
   };
 
   return (
-    <Modal wide title="Read filled Employee Information Forms (PDF)" onClose={onClose}
+    <Modal wide title="Read filled Employee Information Forms (PDF or photo)" onClose={onClose}
       footer={<>
         <button className={btnGhost} onClick={onClose}>Cancel</button>
         <button className={btnPrimary} disabled={saving || !ready.length} onClick={saveAll}><Save className="h-4 w-4" />{saving ? 'Saving…' : `Save ${ready.length} form(s)`}</button>
@@ -215,10 +224,10 @@ export const FormImportModal: React.FC<ModalProps> = ({ employees, user, presetE
         onDrop={ev => { ev.preventDefault(); setDrag(false); onFiles(ev.dataTransfer.files); }}
         className={`border-2 border-dashed rounded-xl p-5 text-center ${drag ? 'border-violet-500 bg-violet-50' : 'border-slate-300'}`}>
         <Upload className="h-6 w-6 mx-auto text-slate-400" />
-        <p className="text-sm text-slate-600 mt-1">Drop the filled <b>MAT Employee Personal Information Form</b> PDFs here — one or many</p>
-        <p className="text-[11px] text-slate-400 mt-0.5">Typed values are read exactly from the boxes. You see everything before it is saved.</p>
-        <input ref={inp} type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={e => { onFiles(e.target.files); e.target.value = ''; }} />
-        <button className={btnGhost + ' mt-2'} onClick={() => inp.current?.click()}>Choose PDF files</button>
+        <p className="text-sm text-slate-600 mt-1">Drop the filled <b>MAT Employee Personal Information Form</b> here — a PDF, or photos of the pages (handwriting is fine)</p>
+        <p className="text-[11px] text-slate-400 mt-0.5">Typed PDFs are read exactly. Photos and scans are read by AI — you see everything and can correct it before it is saved.</p>
+        <input ref={inp} type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e => { onFiles(e.target.files); e.target.value = ''; }} />
+        <button className={btnGhost + ' mt-2'} onClick={() => inp.current?.click()}>Choose PDF / photos</button>
       </div>
 
       {entries.map(e => {
@@ -226,9 +235,9 @@ export const FormImportModal: React.FC<ModalProps> = ({ employees, user, presetE
         return (
           <div key={e.uid} className="border border-slate-200 rounded-xl p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0"><FileText className="h-4 w-4 text-slate-400 shrink-0" /><span className="text-sm font-semibold truncate">{e.file.name}</span>
+              <div className="flex items-center gap-2 min-w-0"><FileText className="h-4 w-4 text-slate-400 shrink-0" /><span className="text-sm font-semibold truncate">{e.files.length > 1 ? `${e.files.length} photos` : e.file.name}</span>
                 {e.state === 'reading' && <Badge tone="sky">Reading…</Badge>}
-                {e.state === 'ready' && <Badge tone="emerald">{e.raw!.found} boxes read</Badge>}
+                {e.state === 'ready' && <Badge tone={e.raw!.source === 'ai' ? 'amber' : 'emerald'}>{e.raw!.found} boxes read{e.raw!.source === 'ai' ? ' by AI — check handwriting' : ''}</Badge>}
               </div>
               <button aria-label="Remove" onClick={() => setEntries(es => es.filter(x => x.uid !== e.uid))}><X className="h-4 w-4 text-slate-400" /></button>
             </div>
@@ -255,7 +264,7 @@ export const FormImportModal: React.FC<ModalProps> = ({ employees, user, presetE
               ) : <p className="text-xs text-amber-600">Pick the employee (or tick New employee) to see what will change.</p>}
               {e.mapped.problems.length > 0 && <div className="text-xs text-rose-600 space-y-0.5">{e.mapped.problems.map(p => <div key={p.label}>Not saved — {p.label}: “{p.raw}” {p.why}</div>)}</div>}
               {e.mapped.pending.length > 0 && <div className="text-xs text-amber-600">Marked “Pending” on the form (not saved): {e.mapped.pending.join(', ')}</div>}
-              <label className="text-xs text-slate-600 flex items-center gap-1.5"><input type="checkbox" className="accent-violet-600" checked={e.keepScan} onChange={ev => patch(e.uid, { keepScan: ev.target.checked })} />Also keep this PDF in Documents (type “Employee Information Form”)</label>
+              <label className="text-xs text-slate-600 flex items-center gap-1.5"><input type="checkbox" className="accent-violet-600" checked={e.keepScan} onChange={ev => patch(e.uid, { keepScan: ev.target.checked })} />Also keep this file in Documents (type “Employee Information Form”)</label>
             </>)}
           </div>
         );

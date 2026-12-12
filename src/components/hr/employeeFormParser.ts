@@ -6,7 +6,9 @@
 //    straight from the PDF (exact, no guessing).
 // 2. If the file was printed / flattened ("Save as PDF" after filling), the text sitting inside
 //    each box position is read instead.
-// 3. A photo or scan has no text — it cannot be read here; the caller is told so.
+// 3. A photo or scan (handwritten forms included) has no text — it is read by AI instead
+//    (scanFormWithAI → Netlify function ai-read-employee-form). The HR person always reviews
+//    the result before anything is saved.
 // ───────────────────────────────────────────────────────────
 import type { Employee } from '../../types';
 import type { HRProfile } from '../../lib/hrStore';
@@ -58,7 +60,7 @@ async function loadPdfJs() {
   return pdfjs;
 }
 
-export interface RawForm { values: Record<string, string>; source: 'fields' | 'text' | 'none'; found: number }
+export interface RawForm { values: Record<string, string>; source: 'fields' | 'text' | 'ai' | 'none'; found: number; uncertain?: string[] }
 
 /** Read every box of the form. Throws a readable message if this is not the form. */
 export async function readFormPdf(file: File): Promise<RawForm> {
@@ -108,6 +110,82 @@ export async function readFormPdf(file: File): Promise<RawForm> {
   } finally { doc.destroy?.(); }
 }
 
+// ─── Photos / scans: read by AI ─────────────────────────────
+const AI_ENDPOINT = '/.netlify/functions/ai-read-employee-form';
+const AI_MAX_PAGES = 6;
+const AI_MAX_SIDE = 1800;
+
+async function canvasToJpegB64(canvas: HTMLCanvasElement): Promise<string> {
+  const blob: Blob | null = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('Could not prepare the page image.');
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function imageToJpegB64(file: File): Promise<string> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  try {
+    const scale = Math.min(1, AI_MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bmp.width * scale)); canvas.height = Math.max(1, Math.round(bmp.height * scale));
+    const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Could not prepare the page image.');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    return await canvasToJpegB64(canvas);
+  } finally { bmp.close?.(); }
+}
+
+async function pdfPagesToJpegB64(file: File, room: number): Promise<string[]> {
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const out: string[] = [];
+  try {
+    for (let p = 1; p <= Math.min(doc.numPages, room); p++) {
+      const page = await doc.getPage(p);
+      const v1 = page.getViewport({ scale: 1 });
+      const scale = Math.min(3, AI_MAX_SIDE / Math.max(v1.width, v1.height));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+      const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Could not prepare the page image.');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      out.push(await canvasToJpegB64(canvas));
+    }
+  } finally { doc.destroy?.(); }
+  return out;
+}
+
+/** Read a photographed / scanned / handwritten form (one or more images, or a PDF made of pictures). */
+export async function scanFormWithAI(files: File[]): Promise<RawForm> {
+  const pages: string[] = [];
+  for (const f of files) {
+    if (pages.length >= AI_MAX_PAGES) break;
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) pages.push(...await pdfPagesToJpegB64(f, AI_MAX_PAGES - pages.length));
+    else pages.push(await imageToJpegB64(f));
+  }
+  if (!pages.length) throw new Error('Nothing to read.');
+
+  const results = await Promise.allSettled(pages.map(async data => {
+    const res = await fetch(AI_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mediaType: 'image/jpeg', data }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || `Reading failed (${res.status})`);
+    return j as { values: Record<string, string>; uncertain: string[] };
+  }));
+
+  const values: Record<string, string> = {}; const unc = new Set<string>();
+  let firstErr = '';
+  for (const r of results) {
+    if (r.status === 'rejected') { firstErr = firstErr || (r.reason?.message || 'Reading failed'); continue; }
+    for (const [k, v] of Object.entries(r.value.values || {})) if (v && !values[k]) values[k] = v;     // first page with an answer wins
+    (r.value.uncertain || []).forEach(k => unc.add(k));
+  }
+  const found = Object.keys(values).length;
+  if (!found) throw new Error(firstErr || 'No filled-in boxes of the Employee Personal Information Form could be read. Try a clearer, brighter, flat photo of each page.');
+  return { values, source: 'ai', found, uncertain: [...unc].filter(k => values[k] !== undefined) };
+}
+
 // ─── Values → ERP fields ────────────────────────────────────
 export interface MappedItem {
   key: string;                 // key in employeeFields FIELDS
@@ -152,13 +230,18 @@ export function formatEid(raw: string): { v: string; ok: boolean } {
 const DATE_IDS = new Set(['dob', 'passportExpiry', 'eidExpiry', 'joining', 'signedDate']);
 const LABEL: Record<string, string> = Object.fromEntries(FORM_SPECS.map(s => [s.id, s.name]));
 
-export function mapForm(values: Record<string, string>): MappedForm {
+export function mapForm(values: Record<string, string>, uncertain: string[] = []): MappedForm {
   const items: MappedItem[] = []; const problems: MappedForm['problems'] = []; const pending: string[] = [];
-  const add = (key: string, value: string, raw: string, note?: string) => items.push({ key, value, raw, status: note ? 'warn' : 'ok', note });
+  let cur = '';
+  const add = (key: string, value: string, raw: string, note?: string) => {
+    const n = note || (uncertain.includes(cur) ? 'Handwriting was hard to read — check against the paper' : undefined);
+    items.push({ key, value, raw, status: n ? 'warn' : 'ok', note: n });
+  };
   const bad = (id: string, raw: string, why: string) => problems.push({ label: LABEL[id], raw, why });
 
   for (const s of FORM_SPECS) {
     const raw = (values[s.id] || '').trim(); if (!raw) continue;
+    cur = s.id;
     if (/^pending\b/i.test(raw)) { pending.push(LABEL[s.id]); continue; }
     if (DATE_IDS.has(s.id)) {
       const d = parseDate(raw);
