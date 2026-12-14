@@ -63,6 +63,7 @@ import { OrgManagerModal } from './hr/OrgManager';
 import { QuickEntryGrid } from './hr/QuickEntryGrid';
 import { CommandPalette } from './hr/CommandPalette';
 import { HRToastHost } from './hr/hrUi';
+import { NameUpdateModal } from './hr/NameUpdateByCode';
 import { EmployeeSearchSelect } from './hr/EmployeeSearchSelect';
 import { HRSandboxProvider, DemoRecords } from './hr/HRDemo';
 import { useHRCollection, HRRequest, HRHoliday, loanDueIn, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions } from '../lib/hrStore';
@@ -1199,6 +1200,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     const [showForm, setShowForm] = useState(false);
     const [showManageCompanies, setShowManageCompanies] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
+    const [showNameUpdate, setShowNameUpdate] = useState(false);
 
     // Base list = whatever HR has saved (starts from the built-in COMPANIES
     // the first time, then grows/shrinks as HR edits it from this tab).
@@ -1352,6 +1354,13 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               <UploadCloud className="h-4 w-4" /> Import Excel
             </button>
             <button
+              onClick={() => setShowNameUpdate(true)}
+              className="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-bold px-4 py-2 rounded-lg transition-colors"
+              title="Upload Excel with Employee Code + Name — changes only the name"
+            >
+              <FileSpreadsheet className="h-4 w-4" /> Update Names (Excel)
+            </button>
+            <button
               onClick={() => { setOrgTab('department'); setShowManageCompanies(true); }}
               className="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-bold px-4 py-2 rounded-lg transition-colors"
             >
@@ -1371,6 +1380,15 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             employees={employees}
             onImport={(rows) => onAddEmployeesBulk?.(rows)}
             onClose={() => setShowImportModal(false)}
+          />
+        )}
+
+        {showNameUpdate && (
+          <NameUpdateModal
+            employees={employees}
+            user={currentUserName}
+            saveEmployees={onAddEmployeesBulk}
+            onClose={() => setShowNameUpdate(false)}
           />
         )}
 
