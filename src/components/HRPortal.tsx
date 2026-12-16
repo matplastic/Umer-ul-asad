@@ -62,11 +62,11 @@ import { DataHealth } from './hr/DataHealth';
 import { OrgManagerModal } from './hr/OrgManager';
 import { QuickEntryGrid } from './hr/QuickEntryGrid';
 import { CommandPalette } from './hr/CommandPalette';
-import { HRToastHost } from './hr/hrUi';
+import { HRToastHost, hrToast } from './hr/hrUi';
 import { NameUpdateModal } from './hr/NameUpdateByCode';
 import { EmployeeSearchSelect } from './hr/EmployeeSearchSelect';
 import { HRSandboxProvider, DemoRecords } from './hr/HRDemo';
-import { useHRCollection, HRRequest, HRHoliday, loanDueIn, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions } from '../lib/hrStore';
+import { useHRCollection, HRRequest, HRHoliday, loanDueIn, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions, logAudit } from '../lib/hrStore';
 import { composeLetter, exportLetterPdf } from '../lib/hrPdf';
 import {
   listUserAccounts, createUserAccount, updateUserAccount,
@@ -2102,6 +2102,28 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     }, [employees, summary, empFilter, leaveByEmployee, medicalByEmployee, siteDeployed, dateFilter]);
     const manualPresent = manualRows.filter(r => r.s?.status === 'Present').length;
 
+    // Remove people from the manual-punch list (turns the "manual / non-biometric" setting OFF; nothing else changes).
+    const [manualSel, setManualSel] = useState<Set<string>>(new Set());
+    const [removingManual, setRemovingManual] = useState(false);
+    const toggleManualSel = (id: string) => setManualSel(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    const removeFromManual = async (ids: string[]) => {
+      const list = employees.filter(e => ids.includes(e.id) && e.nonPunching);
+      if (!list.length) return;
+      if (!onAddEmployeesBulk) { hrToast('Saving is not available here', 'err'); return; }
+      const who = list.length === 1 ? `${list[0].name} (${list[0].id})` : `${list.length} employees`;
+      if (!window.confirm(`Remove ${who} from the manual punch list?\n\nThey will be treated like normal badge-machine staff: if they do not punch in, they will be counted as absent. Nothing else about them changes.`)) return;
+      setRemovingManual(true);
+      try {
+        await onAddEmployeesBulk(list.map(e => ({ ...e, nonPunching: false })));
+        setManualSel(new Set());
+        hrToast(`Removed ${list.length} employee${list.length === 1 ? '' : 's'} from the manual punch list`);
+        logAudit(currentUserName, 'Attendance', 'Removed from manual punch list', list.slice(0, 10).map(e => `${e.id} ${e.name}`).join('; ') + (list.length > 10 ? ` … +${list.length - 10} more` : ''));
+      } catch (err) {
+        console.error('removeFromManual failed', err);
+        hrToast('Could not save — check your connection and try again', 'err');
+      } finally { setRemovingManual(false); }
+    };
+
     const openAbsentReport = () => {
       setPrintReport({
         title: 'Absent Report',
@@ -2490,20 +2512,41 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           <div className="bg-violet-50/50 rounded-xl border border-violet-200 overflow-hidden">
             <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-violet-200">
               <h4 className="text-xs font-bold text-violet-700 uppercase tracking-wider">Manual punch staff — {fmtDate(dateFilter)} ({manualRows.length}, {manualPresent} recorded present)</h4>
-              <span className="text-[11px] text-violet-600">Not counted as absent — they do not use the badge machine</span>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-violet-600">Not counted as absent — they do not use the badge machine</span>
+                {manualSel.size > 0 && (
+                  <button
+                    onClick={() => removeFromManual(Array.from(manualSel))}
+                    disabled={removingManual}
+                    className="bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer"
+                  >
+                    {removingManual ? 'Removing…' : `Remove selected (${manualSel.size})`}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-violet-100/60">
                   <tr>
+                    <th className="px-4 py-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all manual punch staff"
+                        checked={manualRows.length > 0 && manualRows.every(r => manualSel.has(r.e.id))}
+                        onChange={ev => setManualSel(ev.target.checked ? new Set(manualRows.map(r => r.e.id)) : new Set())}
+                      />
+                    </th>
                     {['#', 'Badge', 'Employee', 'Department', 'Time In', 'Time Out', 'Status'].map(h => (
                       <th key={h} className="text-left px-4 py-2 text-xs font-bold text-violet-700 uppercase tracking-wider">{h}</th>
                     ))}
+                    <th className="px-4 py-2" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-violet-100">
                   {manualRows.map(({ e, s, leave, medical, deployed }, i) => (
                     <tr key={e.id}>
+                      <td className="px-4 py-2"><input type="checkbox" aria-label={`Select ${e.name}`} checked={manualSel.has(e.id)} onChange={() => toggleManualSel(e.id)} /></td>
                       <td className="px-4 py-2 text-slate-500">{i + 1}</td>
                       <td className="px-4 py-2 font-mono text-xs text-slate-500">{e.id}</td>
                       <td className="px-4 py-2 font-semibold text-slate-800">{e.name}</td>
@@ -2522,6 +2565,16 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                         ) : (
                           <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Manual — no entry</span>
                         )}
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        <button
+                          onClick={() => removeFromManual([e.id])}
+                          disabled={removingManual}
+                          className="text-xs font-bold text-rose-600 hover:text-rose-800 disabled:opacity-50 cursor-pointer"
+                          title="Take this employee off the manual punch list"
+                        >
+                          Remove
+                        </button>
                       </td>
                     </tr>
                   ))}
