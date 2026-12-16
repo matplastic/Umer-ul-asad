@@ -1391,6 +1391,24 @@ export default function App() {
     dbDeleteEmployee(id).catch(console.error);
   };
 
+  // Deletes many employees in ONE state update. Looping handleDeleteEmployee would drop only the last one
+  // from local state (each call filters the same stale `employees` array).
+  const handleDeleteEmployeesBulk = async (ids: string[]) => {
+    const idSet = new Set(ids);
+    const previous = employees;
+    const updated = employees.filter(e => !idSet.has(e.id));
+    setEmployees(updated);
+    saveState(pools, teams, logs, inspectors, engineers, plannedPools, projectsSummary, monthlyTargets, updated);
+    const results = await Promise.allSettled(ids.map(id => dbDeleteEmployee(id)));
+    const failed = ids.filter((_, i) => results[i].status === 'rejected');
+    if (failed.length) {
+      const restored = [...updated, ...previous.filter(e => failed.includes(e.id))];
+      setEmployees(restored);
+      saveState(pools, teams, logs, inspectors, engineers, plannedPools, projectsSummary, monthlyTargets, restored);
+      throw new Error(`${failed.length} employee(s) could not be deleted`);
+    }
+  };
+
   const handleSaveEmployeePunch = (punch: EmployeePunch) => {
     const updated = [punch, ...employeePunches];
     setEmployeePunches(updated);
@@ -4838,6 +4856,7 @@ export default function App() {
             employeePunches={employeePunches}
             onSaveEmployee={handleSaveEmployee}
             onDeleteEmployee={handleDeleteEmployee}
+            onDeleteEmployeesBulk={handleDeleteEmployeesBulk}
             companyList={companyList}
             onSaveCompanies={handleSaveCompanies}
             onAddEmployeePunchesBulk={handleSaveEmployeePunchesBulk}
@@ -4857,6 +4876,7 @@ export default function App() {
             employeePunches={employeePunches}
             onSaveEmployee={handleSaveEmployee}
             onDeleteEmployee={handleDeleteEmployee}
+            onDeleteEmployeesBulk={handleDeleteEmployeesBulk}
             companyList={companyList}
             onSaveCompanies={handleSaveCompanies}
             onAddEmployeePunchesBulk={handleSaveEmployeePunchesBulk}

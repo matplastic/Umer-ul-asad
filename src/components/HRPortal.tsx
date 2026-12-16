@@ -64,6 +64,7 @@ import { QuickEntryGrid } from './hr/QuickEntryGrid';
 import { CommandPalette } from './hr/CommandPalette';
 import { HRToastHost, hrToast } from './hr/hrUi';
 import { NameUpdateModal } from './hr/NameUpdateByCode';
+import { DuplicateNamesModal } from './hr/DuplicateNames';
 import { EmployeeSearchSelect } from './hr/EmployeeSearchSelect';
 import { HRSandboxProvider, DemoRecords } from './hr/HRDemo';
 import { useHRCollection, HRRequest, HRHoliday, loanDueIn, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions, logAudit } from '../lib/hrStore';
@@ -209,6 +210,8 @@ interface HRPortalProps {
   employeePunches: EmployeePunch[];
   onSaveEmployee: (emp: Employee) => void;
   onDeleteEmployee: (id: string) => void;
+  /** Deletes several employees in one go (used by Find Duplicates). */
+  onDeleteEmployeesBulk?: (ids: string[]) => void | Promise<void>;
   onAddEmployeePunchesBulk?: (punches: EmployeePunch[]) => void;
   onAddEmployeesBulk?: (newStaff: Employee[]) => void | Promise<void>;
   onDeleteEmployeePunchesByDate?: (date: string) => void;
@@ -1001,6 +1004,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   employeePunches,
   onSaveEmployee,
   onDeleteEmployee,
+  onDeleteEmployeesBulk,
   onAddEmployeePunchesBulk,
   onAddEmployeesBulk,
   onDeleteEmployeePunchesByDate,
@@ -1201,6 +1205,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     const [showManageCompanies, setShowManageCompanies] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
     const [showNameUpdate, setShowNameUpdate] = useState(false);
+    const [showDuplicates, setShowDuplicates] = useState(false);
 
     // Base list = whatever HR has saved (starts from the built-in COMPANIES
     // the first time, then grows/shrinks as HR edits it from this tab).
@@ -1373,6 +1378,13 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               <FileSpreadsheet className="h-4 w-4" /> Update Names (Excel)
             </button>
             <button
+              onClick={() => setShowDuplicates(true)}
+              className="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-bold px-4 py-2 rounded-lg transition-colors"
+              title="Find employees with the same or matching names, and delete extra records"
+            >
+              <Copy className="h-4 w-4" /> Find Duplicates
+            </button>
+            <button
               onClick={() => { setOrgTab('department'); setShowManageCompanies(true); }}
               className="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-bold px-4 py-2 rounded-lg transition-colors"
             >
@@ -1406,6 +1418,18 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             employees={employees}
             onImport={(rows) => onAddEmployeesBulk?.(rows)}
             onClose={() => setShowImportModal(false)}
+          />
+        )}
+
+        {showDuplicates && (
+          <DuplicateNamesModal
+            employees={employees}
+            user={currentUserName}
+            onDeleteMany={async (ids) => {
+              if (onDeleteEmployeesBulk) await onDeleteEmployeesBulk(ids);
+              else ids.forEach(id => onDeleteEmployee(id));   // fallback (older App)
+            }}
+            onClose={() => setShowDuplicates(false)}
           />
         )}
 
