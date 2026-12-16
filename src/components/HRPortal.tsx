@@ -1217,13 +1217,25 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       ...Array.from(new Set([...baseCompanyList, ...employees.map(e => e.companyName).filter(Boolean) as string[]])),
     ], [baseCompanyList, employees]);
 
+    // Employee-number first letter: 'F', 'M', 'O' … and '0-9' for purely numeric codes.
+    const [codeFilter, setCodeFilter] = useState('All');
+    const codeBucket = (id: string) => { const c = String(id || '').trim().charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '0-9'; };
+    const codeChips = useMemo(() => {
+      const counts = new Map<string, number>();
+      employees.forEach(e => { const b = codeBucket(e.id); counts.set(b, (counts.get(b) || 0) + 1); });
+      return Array.from(counts.entries()).sort((a, b) => (a[0] === '0-9' ? 1 : b[0] === '0-9' ? -1 : a[0].localeCompare(b[0])));
+    }, [employees]);
+
     const filtered = useMemo(() => employees.filter(e => {
-      const matchSearch = e.name.toLowerCase().includes(search.toLowerCase()) ||
-        (e.role || '').toLowerCase().includes(search.toLowerCase());
+      const q = search.trim().toLowerCase();
+      const matchSearch = !q || e.name.toLowerCase().includes(q) ||
+        (e.role || '').toLowerCase().includes(q) ||
+        String(e.id || '').toLowerCase().includes(q);
       const matchDept = deptFilter === 'All' || e.department === deptFilter;
       const matchCompany = companyFilter === 'All' || e.companyName === companyFilter;
-      return matchSearch && matchDept && matchCompany;
-    }), [search, deptFilter, companyFilter, employees]);
+      const matchCode = codeFilter === 'All' || codeBucket(e.id) === codeFilter;
+      return matchSearch && matchDept && matchCompany && matchCode;
+    }), [search, deptFilter, companyFilter, codeFilter, employees]);
 
     // Visa status helper: flags employees whose visa has expired or is
     // expiring within 61 days, so it's visible at a glance in the directory.
@@ -1326,7 +1338,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500"
-                placeholder="Search name or role..."
+                placeholder="Search name, role or emp no..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
@@ -1373,6 +1385,20 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               <Plus className="h-4 w-4" /> Add Employee
             </button>
           </div>
+        </div>
+
+        {/* Employee-number initial letter filter */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-bold text-slate-500 mr-1">Emp no. starts with:</span>
+          {[['All', employees.length] as [string, number], ...codeChips].map(([b, n]) => (
+            <button
+              key={b}
+              onClick={() => setCodeFilter(b)}
+              className={`text-xs font-bold px-3 py-1 rounded-full border cursor-pointer transition-colors ${codeFilter === b ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+            >
+              {b} <span className={codeFilter === b ? 'text-violet-100' : 'text-slate-400'}>({n})</span>
+            </button>
+          ))}
         </div>
 
         {showImportModal && (
@@ -1960,7 +1986,16 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     const [empFilter, setEmpFilter] = useState('All');
     const [attSubTab, setAttSubTab] = useState<'daily' | 'deployment' | 'employeeReport' | 'trends'>('daily');
 
-    const empNames = useMemo(() => ['All', ...Array.from(new Set(employeePunches.map(p => p.employeeName)))], []);
+    // Manual-punch (non-biometric) staff never show up on the badge machine, so they were missing from this
+    // list. Every Directory employee is offered now, manual-punch ones are marked, and one option shows them all.
+    const MANUAL_FILTER = '__manual__';
+    const manualIds = useMemo(() => new Set(employees.filter(e => e.nonPunching).map(e => e.id)), [employees]);
+    const empOptions = useMemo(() => {
+      const m = new Map<string, boolean>();
+      employeePunches.forEach(p => { if (p.employeeName && !m.has(p.employeeName)) m.set(p.employeeName, false); });
+      employees.forEach(e => { if (e.name) m.set(e.name, (m.get(e.name) || false) || !!e.nonPunching); });
+      return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([name, manual]) => ({ name, manual }));
+    }, [employees, employeePunches]);
 
     // ───────────────────────────────────────────────────────────────────────
     // CRITICAL FIX: the app only keeps the last 30 days of punches in memory
@@ -1991,9 +2026,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
     const dayPunches = useMemo(() => punchesSourceForDate.filter(p => {
       const matchDate = p.date === dateFilter;
-      const matchEmp = empFilter === 'All' || p.employeeName === empFilter;
+      const matchEmp = empFilter === 'All' || (empFilter === MANUAL_FILTER ? manualIds.has(p.employeeId) : p.employeeName === empFilter);
       return matchDate && matchEmp;
-    }).sort((a, b) => a.timestamp.localeCompare(b.timestamp)), [dateFilter, empFilter, punchesSourceForDate]);
+    }).sort((a, b) => a.timestamp.localeCompare(b.timestamp)), [dateFilter, empFilter, punchesSourceForDate, manualIds]);
 
     // Compute attendance summary per employee for this day
     const summary = useMemo(() => {
@@ -2057,6 +2092,15 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     const totalOnLeave = absentees.filter(e => leaveByEmployee[e.id]).length;
     const totalOnMedical = absentees.filter(e => medicalByEmployee[e.id]).length;
     const totalDeployedToday = employees.filter(e => deployedIds.has(e.id) && !presentIds.has(e.id)).length;
+
+    // Manual-punch staff for the selected date: shown in their own table (they are never counted absent).
+    const manualRows = useMemo(() => {
+      const sById = new Map(summary.map(x => [x.id, x]));
+      return employees
+        .filter(e => e.nonPunching && (empFilter === 'All' || empFilter === MANUAL_FILTER || e.name === empFilter))
+        .map(e => ({ e, s: sById.get(e.id), leave: leaveByEmployee[e.id], medical: medicalByEmployee[e.id], deployed: deployedIds.has(e.id) }));
+    }, [employees, summary, empFilter, leaveByEmployee, medicalByEmployee, siteDeployed, dateFilter]);
+    const manualPresent = manualRows.filter(r => r.s?.status === 'Present').length;
 
     const openAbsentReport = () => {
       setPrintReport({
@@ -2151,7 +2195,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             onChange={e => setEmpFilter(e.target.value)}
             className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 bg-white"
           >
-            {empNames.map(n => <option key={n}>{n}</option>)}
+            <option value="All">All</option>
+            {manualIds.size > 0 && <option value={MANUAL_FILTER}>★ Manual punch staff ({manualIds.size})</option>}
+            {empOptions.map(o => <option key={o.name} value={o.name}>{o.name}{o.manual ? ' (Manual)' : ''}</option>)}
           </select>
           {loadingDatePunches && (
             <span className="text-xs font-semibold text-violet-600 flex items-center gap-1.5">
@@ -2182,6 +2228,15 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               <span className="bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1.5 rounded-full border border-indigo-200">
                 Medical: {totalOnMedical}
               </span>
+            )}
+            {manualIds.size > 0 && (
+              <button
+                onClick={() => setEmpFilter(empFilter === MANUAL_FILTER ? 'All' : MANUAL_FILTER)}
+                className="bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-bold px-3 py-1.5 rounded-full border border-violet-200 cursor-pointer"
+                title="Show / hide only the manual-punch staff"
+              >
+                ★ Manual staff: {manualIds.size}
+              </button>
             )}
             <button
               onClick={openAbsentReport}
@@ -2428,6 +2483,51 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {manualRows.length > 0 && (
+          <div className="bg-violet-50/50 rounded-xl border border-violet-200 overflow-hidden">
+            <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-violet-200">
+              <h4 className="text-xs font-bold text-violet-700 uppercase tracking-wider">Manual punch staff — {fmtDate(dateFilter)} ({manualRows.length}, {manualPresent} recorded present)</h4>
+              <span className="text-[11px] text-violet-600">Not counted as absent — they do not use the badge machine</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-violet-100/60">
+                  <tr>
+                    {['#', 'Badge', 'Employee', 'Department', 'Time In', 'Time Out', 'Status'].map(h => (
+                      <th key={h} className="text-left px-4 py-2 text-xs font-bold text-violet-700 uppercase tracking-wider">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-violet-100">
+                  {manualRows.map(({ e, s, leave, medical, deployed }, i) => (
+                    <tr key={e.id}>
+                      <td className="px-4 py-2 text-slate-500">{i + 1}</td>
+                      <td className="px-4 py-2 font-mono text-xs text-slate-500">{e.id}</td>
+                      <td className="px-4 py-2 font-semibold text-slate-800">{e.name}</td>
+                      <td className="px-4 py-2 text-slate-600">{e.department || '—'}</td>
+                      <td className="px-4 py-2 text-slate-600">{s?.inTime ? new Date(s.inTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+                      <td className="px-4 py-2 text-slate-600">{s?.outTime ? new Date(s.outTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+                      <td className="px-4 py-2">
+                        {s?.status === 'Present' ? (
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Present</span>
+                        ) : medical ? (
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Medical</span>
+                        ) : leave ? (
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">{leave.leaveType} Leave</span>
+                        ) : deployed ? (
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">Site Deployment</span>
+                        ) : (
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Manual — no entry</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
