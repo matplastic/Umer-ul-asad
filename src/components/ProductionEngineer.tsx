@@ -52,6 +52,7 @@ interface ProductionEngineerProps {
   onReleasePlannedPool?: (planId: string, operatorName: string) => string | null;
   onReleaseMultiplePlannedPools?: (planIds: string[], operatorName: string) => { releasedCount: number; skipped: string[] };
   onUnpublishPoolsToPlanning?: (poolIds: string[], operatorName: string) => Promise<{ movedCount: number; skipped: { poolNo: string; reason: string }[]; error?: string }>;
+  onRepairStuckPlans?: () => Promise<{ repairedCount: number; error?: string }>;
   monthlyTargets?: MonthlyTarget[];
 }
 
@@ -64,6 +65,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
   onReleasePlannedPool,
   onReleaseMultiplePlannedPools,
   onUnpublishPoolsToPlanning,
+  onRepairStuckPlans,
   monthlyTargets = [],
 }) => {
   // Navigation for Form Tab
@@ -1029,6 +1031,47 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                     <div className="p-3 bg-amber-50 border border-amber-100 text-amber-800 rounded-xl text-xs font-medium">
                       Use this to undo a publish done by mistake. Only pools still waiting untouched in Steel Fabrication are listed (nobody has claimed or started them). They go back to the Planning Department as Planned.
                     </div>
+
+                    {(() => {
+                      const keyOf = (proj: string, no: string) => `${proj.trim().toLowerCase()}||${no.trim().toLowerCase()}`;
+                      const liveIds = new Set(pools.map(p => p.id));
+                      const liveKeys = new Set(pools.map(p => keyOf(p.projectName, p.poolNo)));
+                      const stuck = plannedPools.filter(pp =>
+                        pp.status === 'RELEASED' &&
+                        !(pp.releasedPoolId && liveIds.has(pp.releasedPoolId)) &&
+                        !liveKeys.has(keyOf(pp.projectName, pp.poolNo))
+                      );
+                      if (stuck.length === 0 || !onRepairStuckPlans) return null;
+                      return (
+                        <div className="p-3 bg-red-50 border border-red-100 rounded-xl space-y-2">
+                          <p className="text-xs font-bold text-red-800">
+                            {stuck.length} plan{stuck.length === 1 ? ' is' : 's are'} stuck in "Assembly Queue"
+                          </p>
+                          <p className="text-[11px] text-red-700">
+                            They are marked as published, but no live pool exists for them, so they appear neither on the shop floor nor in Planning. Repair puts them back to Planned.
+                          </p>
+                          <p className="text-[10px] font-mono text-red-600 break-words max-h-16 overflow-y-auto">
+                            {stuck.slice(0, 60).map(pp => `${pp.projectName} #${pp.poolNo}`).join(' · ')}{stuck.length > 60 ? ` … +${stuck.length - 60} more` : ''}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={unpubBusy}
+                            onClick={async () => {
+                              if (!window.confirm(`Put ${stuck.length} stuck plan${stuck.length === 1 ? '' : 's'} back to Planned?`)) return;
+                              setUnpubBusy(true); setUnpubMsg(''); setUnpubErr('');
+                              try {
+                                const r = await onRepairStuckPlans();
+                                if (r.error) setUnpubErr(r.error);
+                                else setUnpubMsg(`Repaired ${r.repairedCount} plan${r.repairedCount === 1 ? '' : 's'}. They are back in Planning as Planned.`);
+                              } finally { setUnpubBusy(false); }
+                            }}
+                            className="w-full py-2 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg cursor-pointer"
+                          >
+                            {unpubBusy ? 'Repairing…' : `Repair ${stuck.length} Stuck Plan${stuck.length === 1 ? '' : 's'}`}
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                     {eligible.length === 0 ? (
                       <p className="text-xs text-slate-400 text-center py-10">

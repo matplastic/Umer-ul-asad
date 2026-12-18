@@ -1039,18 +1039,32 @@ export default function App() {
     if (pools.length === 0 || plannedPools.length === 0) return;
     const key = (proj: string, no: string) => `${proj.trim().toLowerCase()}||${no.trim().toLowerCase()}`;
     const liveByKey = new Map(pools.map(lp => [key(lp.projectName, lp.poolNo), lp.id]));
-    const toHeal: PlannedPool[] = [];
-    plannedPools.forEach(pp => {
-      if (pp.status !== 'PLANNED' || healedPlanIdsRef.current.has(pp.id)) return;
-      const liveId = liveByKey.get(key(pp.projectName, pp.poolNo));
-      if (liveId) toHeal.push({ ...pp, status: 'RELEASED', releasedPoolId: liveId });
-    });
-    if (toHeal.length === 0) return;
-    toHeal.forEach(h => healedPlanIdsRef.current.add(h.id));
-    const byId = new Map(toHeal.map(h => [h.id, h]));
-    setPlannedPools(prev => prev.map(pp => byId.get(pp.id) || pp));
-    toHeal.forEach(h => dbSavePlannedPool(h).catch(console.error));
-    console.warn(`[self-heal] Marked ${toHeal.length} planned pool(s) as RELEASED because a live pool with the same project + number already exists.`);
+    const candidates = plannedPools.filter(pp =>
+      pp.status === 'PLANNED' && !healedPlanIdsRef.current.has(pp.id) && liveByKey.has(key(pp.projectName, pp.poolNo))
+    );
+    if (candidates.length === 0) return;
+    // WAIT before repairing. When pools are sent back to Planning, the plan
+    // change and the live-pool deletion reach each device as two separate
+    // updates. A device that has received only the plan change still holds the
+    // old live pools for a moment, and healing right then wrongly flipped the
+    // plans back to RELEASED (leaving them stuck in "Assembly Queue" once the
+    // pool deletion arrived). Any change to pools/plans cancels and restarts
+    // this timer, so the repair only runs once the data has stopped moving.
+    const timer = setTimeout(() => {
+      const toHeal: PlannedPool[] = [];
+      candidates.forEach(pp => {
+        if (healedPlanIdsRef.current.has(pp.id)) return;
+        const liveId = liveByKey.get(key(pp.projectName, pp.poolNo));
+        if (liveId) toHeal.push({ ...pp, status: 'RELEASED', releasedPoolId: liveId });
+      });
+      if (toHeal.length === 0) return;
+      toHeal.forEach(h => healedPlanIdsRef.current.add(h.id));
+      const byId = new Map(toHeal.map(h => [h.id, h]));
+      setPlannedPools(prev => prev.map(pp => byId.get(pp.id) || pp));
+      toHeal.forEach(h => dbSavePlannedPool(h).catch(console.error));
+      console.warn(`[self-heal] Marked ${toHeal.length} planned pool(s) as RELEASED because a live pool with the same project + number already exists.`);
+    }, 8000);
+    return () => clearTimeout(timer);
   }, [pools, plannedPools]);
 
   // ONE-TIME BACKFILL: projects that were created before the projectsSummary
@@ -3233,6 +3247,7 @@ export default function App() {
       return fresh;
     });
 
+    plansToSave.forEach(pl => healedPlanIdsRef.current.add(pl.id));
     try {
       await dbBulkUnpublishPools(toMove.map(p => p.id), plansToSave);
     } catch (err) {
@@ -3259,6 +3274,36 @@ export default function App() {
     try { localStorage.setItem('apex_pools', JSON.stringify(updatedPools)); } catch {}
 
     return { movedCount: toMove.length, skipped };
+  };
+
+  // 1d. Repair plans stuck in "Assembly Queue": marked RELEASED, but their live
+  // pool no longer exists (by id or by project + pool number). They are put
+  // back to PLANNED so they show in Planning again and can be re-published.
+  const handleRepairStuckPlans = async (): Promise<{ repairedCount: number; error?: string }> => {
+    const key = (proj: string, no: string) => `${proj.trim().toLowerCase()}||${no.trim().toLowerCase()}`;
+    const liveIds = new Set(poolsRef.current.map(p => p.id));
+    const liveKeys = new Set(poolsRef.current.map(p => key(p.projectName, p.poolNo)));
+    const stuck = plannedPools.filter(pp =>
+      pp.status === 'RELEASED' &&
+      !(pp.releasedPoolId && liveIds.has(pp.releasedPoolId)) &&
+      !liveKeys.has(key(pp.projectName, pp.poolNo))
+    );
+    if (stuck.length === 0) return { repairedCount: 0 };
+    const fixed: PlannedPool[] = stuck.map(pp => ({ ...pp, status: 'PLANNED' as const, releasedPoolId: null }));
+    fixed.forEach(pl => healedPlanIdsRef.current.add(pl.id));
+    try {
+      await dbBulkUnpublishPools([], fixed);
+    } catch (err) {
+      console.error('Repair stuck plans failed:', err);
+      return { repairedCount: 0, error: 'Could not save to the cloud. Nothing was changed — try again.' };
+    }
+    const byId = new Map(fixed.map(f => [f.id, f]));
+    setPlannedPools(prev => {
+      const next = prev.map(pp => byId.get(pp.id) || pp);
+      try { localStorage.setItem('apex_planned_pools', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    return { repairedCount: fixed.length };
   };
 
   // 2. Claim Pool (Stage worker claims available pool card)
@@ -4608,6 +4653,7 @@ export default function App() {
             onReleasePlannedPool={handleReleasePlannedPool}
             onReleaseMultiplePlannedPools={handleReleaseMultiplePlannedPools}
             onUnpublishPoolsToPlanning={handleUnpublishPoolsToPlanning}
+            onRepairStuckPlans={handleRepairStuckPlans}
             monthlyTargets={monthlyTargets}
           />
         )}
