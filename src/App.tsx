@@ -4394,6 +4394,17 @@ export default function App() {
   // never triggers it by itself.
   const mergeGateActive = (firebaseStatus === 'connected' || firebaseStatus === 'error') && needsStageMerge(pools, teams);
 
+  // HR opens full width: its own menu replaces the main portal menu. "Exit HR" goes back to
+  // Management, or to the first other portal this account may open. An HR-only account (or a
+  // locked workstation) has nowhere else to go, so it gets no Exit HR button.
+  const hrFullWidth = (currentRole === 'hr_portal' || currentRole === 'hr_admin') && !isCodeCheckedInWorker;
+  const hrExitRole: ViewRole | undefined = (() => {
+    if (!hrFullWidth || !loggedInUser || stationLock.isLocked) return undefined;
+    const others = getAllowedRoles(loggedInUser).filter(r => r !== 'hr_portal' && r !== 'hr_admin');
+    return others.includes('management') ? 'management' : others[0];
+  })();
+  const handleExitHR = hrExitRole ? () => { setCurrentRole(hrExitRole); window.scrollTo({ top: 0 }); } : undefined;
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans selection:bg-blue-250 antialiased">
 
@@ -4418,6 +4429,7 @@ export default function App() {
             once a worker has checked in via their team code: they should
             only ever see their own stage screen until they hit Exit. */}
         {!isCodeCheckedInWorker && (
+        <div className={hrFullWidth ? 'contents lg:hidden' : 'contents'}>
         <RoleSelector
           currentRole={currentRole}
           selectedStageId={selectedStageId}
@@ -4456,6 +4468,7 @@ export default function App() {
           isOpen={navOpen}
           onClose={() => setNavOpen(false)}
         />
+        </div>
         )}
         {/* Global Page Up / Page Down floating buttons — visible on all portals */}
         <ScrollButtons />
@@ -4513,8 +4526,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Simulation Helper banner */}
-      <div className="bg-white border-b border-slate-200 py-2.5 px-4 text-[11px] text-slate-700">
+      {/* Simulation Helper banner. In HR it only appears when there is something to know:
+          not connected, or changes still waiting to reach the cloud. */}
+      <div hidden={hrFullWidth && firebaseStatus === 'connected' && pendingWriteCount === 0} className="bg-white border-b border-slate-200 py-2.5 px-4 text-[11px] text-slate-700">
         <div className="max-w-none mx-auto flex flex-col md:flex-row md:items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <span className="px-2 py-0.5 bg-cyan-50 text-cyan-700 border border-cyan-200 rounded font-bold font-mono text-[10px]">
@@ -4898,6 +4912,7 @@ export default function App() {
         {/* ← PASTE THIS NEW BLOCK HERE (line 2330) */}
         {currentRole === 'hr_portal' && (
           <HRPortal
+            onExitHR={handleExitHR}
             employees={employees}
             employeePunches={employeePunches}
             onSaveEmployee={handleSaveEmployee}
@@ -4918,6 +4933,7 @@ export default function App() {
         {currentRole === 'hr_admin' && (
           <HRPortal
             mode="admin"
+            onExitHR={handleExitHR}
             employees={employees}
             employeePunches={employeePunches}
             onSaveEmployee={handleSaveEmployee}
