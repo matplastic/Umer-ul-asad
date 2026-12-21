@@ -6,7 +6,7 @@ import {
   Users, Clock, DollarSign, CalendarOff, AlertTriangle, BarChart2, FileText, ShieldAlert, Stethoscope,
   KeyRound, ShoppingCart, LayoutDashboard, UserSquare2, FolderOpen, Gavel, Inbox, HardHat, Star, Mail,
   History, UserPlus, Calculator, Megaphone, Car, FileSpreadsheet, ClipboardCheck, Table2, CalendarCheck,
-  CalendarDays, BellRing, Banknote, Wallet, ChevronDown, Search, PanelLeftClose, PanelLeftOpen, UserCog,
+  CalendarDays, BellRing, Banknote, Wallet, ChevronDown, Search, PanelLeftClose, PanelLeftOpen, UserCog, ArrowLeft,
 } from 'lucide-react';
 import './hrShell.css';
 
@@ -80,12 +80,14 @@ interface ShellProps {
   onSelect: (id: string) => void;
   onSearch: () => void;
   employeeCount: number;
+  /** Goes back to the other portals. Leave out to hide the Exit HR button. */
+  onExit?: () => void;
   /** Number shown beside a menu entry, with what it counts. Zero is hidden. */
   badges?: Record<string, { n: number; what: string }>;
   children: React.ReactNode;
 }
 
-export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearch, employeeCount, badges = {}, children }) => {
+export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearch, employeeCount, onExit, badges = {}, children }) => {
   const group = HR_NAV.find(g => g.items.some(i => i.id === active)) || HR_NAV[0];
   const item = group.items.find(i => i.id === active) || group.items[0];
   const [open, setOpen] = useState<string[]>(readGroups);
@@ -125,6 +127,7 @@ export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearc
             </div>
             <button type="button" onClick={toggleHidden} title="Hide menu" aria-label="Hide HR menu" className="p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><PanelLeftClose className="h-4 w-4" /></button>
           </div>
+          {onExit && <div className="px-3 py-2 border-b border-slate-200"><button type="button" onClick={onExit} data-testid="hr-exit" className="w-full flex items-center justify-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg"><ArrowLeft className="h-3.5 w-3.5" />Exit HR</button></div>}
           <nav ref={navRef} aria-label="HR menu" className="hr-side-scroll flex-1 min-h-0 overflow-y-auto py-2">
             {HR_NAV.map(g => {
               const isOpen = open.includes(g.id);
@@ -161,6 +164,7 @@ export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearc
             <h1 className="text-slate-900">{item.label}</h1>
             <p className="hidden sm:block text-xs text-slate-500">{item.desc}</p>
           </div>
+          {onExit && <button type="button" onClick={onExit} data-testid="hr-exit" className={`${hidden ? 'flex' : 'flex lg:hidden'} items-center justify-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg`}><ArrowLeft className="h-3.5 w-3.5" />Exit HR</button>}
           <button type="button" onClick={onSearch} className="flex items-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold px-3 py-2 rounded-lg">
             <Search className="h-3.5 w-3.5" /><span className="hidden sm:inline">Search employee or screen</span><span className="sm:hidden">Search</span>
             <kbd className="hidden sm:inline text-[10px] font-semibold border border-slate-200 rounded px-1">Ctrl K</kbd>
