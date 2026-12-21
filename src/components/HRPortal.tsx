@@ -223,6 +223,8 @@ interface HRPortalProps {
   /** 'executive' = the full HR Executive portal (everything).
    *  'admin' = HR Administration: only Directory, Attendance, Leave, Warnings, Accidents and Medical. */
   mode?: 'executive' | 'admin';
+  /** Leaves HR for another portal. Not given when the account can only open HR. */
+  onExitHR?: () => void;
 }
 
 // The only tabs the HR Administration portal shows.
@@ -1012,6 +1014,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   companyList,
   onSaveCompanies,
   mode = 'executive',
+  onExitHR,
 }) => {
   const isAdmin = mode === 'admin';
   const [activeTab, setActiveTab] = useState<'otcalc' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
@@ -5038,6 +5041,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         onSelect={(id) => selectTab(id as any)}
         onSearch={() => setPaletteOpen(true)}
         employeeCount={employees.length}
+        onExit={onExitHR}
         badges={{
           requests: { n: hrReqC.items.filter(r => r.status === 'Pending').length, what: 'Requests waiting for a decision' },
           leave: { n: pendingLeaveCount, what: 'Leave requests pending' },
