@@ -100,23 +100,22 @@ export const Field: React.FC<{ label: string; children: React.ReactNode; classNa
 export const StatCard: React.FC<{
   label: string; value: React.ReactNode; sub?: string; tone?: 'violet' | 'emerald' | 'amber' | 'rose' | 'slate'; onClick?: () => void; icon?: React.ReactNode;
 }> = ({ label, value, sub, tone = 'slate', onClick, icon }) => {
-  const tones: Record<string, string> = {
-    violet: 'bg-violet-50 border-violet-200 text-violet-700',
-    emerald: 'bg-emerald-50 border-emerald-200 text-emerald-700',
-    amber: 'bg-amber-50 border-amber-200 text-amber-700',
-    rose: 'bg-rose-50 border-rose-200 text-rose-700',
-    slate: 'bg-white border-slate-200 text-slate-700',
+  // White cards; colour only where it means something (icon, and the number when it needs action).
+  const iconTone: Record<string, string> = {
+    violet: 'bg-primary-50 text-primary-700', emerald: 'bg-emerald-50 text-emerald-700', amber: 'bg-amber-50 text-amber-700',
+    rose: 'bg-rose-50 text-rose-700', slate: 'bg-slate-100 text-slate-500',
   };
+  const valueTone = tone === 'rose' ? 'text-rose-700' : 'text-slate-900';
   const Tag: any = onClick ? 'button' : 'div';
   return (
     <Tag onClick={onClick}
-      className={`text-left rounded-xl border p-4 ${tones[tone]} ${onClick ? 'hover:shadow-md transition-shadow cursor-pointer' : ''}`}>
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold uppercase tracking-wide opacity-80">{label}</span>
-        {icon}
+      className={`w-full h-full flex flex-col text-left rounded-xl border border-slate-200 bg-white p-4 ${onClick ? 'hover:border-primary-300 transition-colors cursor-pointer' : ''}`}>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-xs font-semibold text-slate-500">{label}</span>
+        {icon && <span className={`p-1.5 rounded-lg shrink-0 ${iconTone[tone]}`}>{icon}</span>}
       </div>
-      <div className="text-2xl font-black mt-1">{value}</div>
-      {sub && <div className="text-[11px] opacity-70 mt-0.5">{sub}</div>}
+      <div className={`mt-auto text-2xl font-bold tabular-nums ${valueTone}`}>{value}</div>
+      {sub && <div className="text-xs text-slate-500 mt-0.5">{sub}</div>}
     </Tag>
   );
 };

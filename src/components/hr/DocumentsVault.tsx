@@ -281,7 +281,7 @@ export const DocumentsVault: React.FC<Props> = ({ employees, user, saveEmployees
             <option value="soon">Expiring soon</option><option value="ok">Valid</option>
           </select>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => filtered.length ? exportToExcel(exportRows(), 'HR_Documents', 'Documents') : hrToast('Nothing to export', 'err')}><Download className="h-3.5 w-3.5" />Excel</button>
           <button className={btnGhost} onClick={() => filtered.length ? exportTablePdf({
             title: 'Document Expiry Report', subtitle: `${filtered.length} documents`, deptLine: 'Human Resources Department',

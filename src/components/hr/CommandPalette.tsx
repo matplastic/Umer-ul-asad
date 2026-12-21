@@ -46,7 +46,7 @@ export const CommandPalette: React.FC<Props> = ({ employees, tabs, onOpenEmploye
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[95] flex items-start justify-center bg-slate-900/50 p-4 pt-[12vh]" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="hr-ui fixed inset-0 z-[95] flex items-start justify-center bg-slate-900/50 p-4 pt-[12vh]" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100">
           <Search className="h-4 w-4 text-slate-400" />

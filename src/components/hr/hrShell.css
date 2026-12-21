@@ -1,0 +1,61 @@
+/* HR portals: menu, plus one brand colour for every HR screen.
+   The HR screens were written with violet-* classes; pointing that scale at the
+   MAT teal here re-colours all of them without editing each file. Outside
+   .hr-ui, violet stays violet. */
+.hr-ui {
+  --color-violet-50: var(--color-primary-50);
+  --color-violet-100: var(--color-primary-100);
+  --color-violet-200: var(--color-primary-200);
+  --color-violet-300: var(--color-primary-300);
+  --color-violet-400: var(--color-primary-400);
+  --color-violet-500: var(--color-primary-500);
+  --color-violet-600: var(--color-primary-600);
+  --color-violet-700: var(--color-primary-700);
+  --color-violet-800: var(--color-primary-800);
+  --color-violet-900: var(--color-primary-900);
+}
+.dark .hr-ui .bg-violet-50 { background-color: color-mix(in srgb, #14b8a6 12%, transparent); }
+.dark .hr-ui .bg-violet-100 { background-color: color-mix(in srgb, #14b8a6 20%, transparent); }
+.dark .hr-ui .bg-violet-200 { background-color: color-mix(in srgb, #14b8a6 28%, transparent); }
+.dark .hr-ui .hover\:bg-violet-50:hover { background-color: color-mix(in srgb, #14b8a6 12%, transparent); }
+.dark .hr-ui .hover\:bg-violet-100:hover { background-color: color-mix(in srgb, #14b8a6 20%, transparent); }
+.dark .hr-ui .border-violet-100,
+.dark .hr-ui .border-violet-200,
+.dark .hr-ui .border-violet-300 { border-color: color-mix(in srgb, #14b8a6 35%, transparent); }
+.dark .hr-ui .text-violet-500,
+.dark .hr-ui .text-violet-600,
+.dark .hr-ui .text-violet-700,
+.dark .hr-ui .text-violet-800,
+.dark .hr-ui .text-violet-900 { color: #5eead4; }
+
+/* Side menu: stays in view under the 4rem top bar and scrolls by itself */
+.hr-side { position: sticky; top: 4.75rem; max-height: calc(100vh - 5.5rem); }
+.hr-side-scroll { scrollbar-width: thin; overscroll-behavior: contain; }
+.hr-group {
+  width: 100%; display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+  font-size: 12px; font-weight: 700; color: var(--erp-muted); cursor: pointer;
+}
+.hr-group:hover { color: var(--erp-ink); }
+.hr-item {
+  width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 12px 7px 13px;
+  border-left: 3px solid transparent; font-size: 13px; font-weight: 500; color: var(--erp-ink); cursor: pointer;
+}
+.hr-item > svg { color: var(--erp-muted); }
+.hr-item:hover { background: var(--erp-hover); }
+.hr-item[aria-current="page"] { background: var(--erp-select); border-left-color: var(--color-primary-600); font-weight: 700; }
+.hr-item[aria-current="page"] > svg { color: var(--erp-accent-text); }
+.hr-group:focus-visible, .hr-item:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: -2px; }
+.hr-count {
+  min-width: 20px; padding: 0 5px; border-radius: 3px; text-align: center; font-size: 11px; line-height: 18px;
+  font-weight: 700; font-variant-numeric: tabular-nums; background: #fff1d6; color: #92400e;
+}
+.dark .hr-count { background: #3a2a0c; color: #fcd34d; }
+
+/* Print (A4 HR reports): the menu must never reach the paper */
+@media print { .hr-side { display: none !important; } }
+
+/* Labels inside tables stay one box when the text wraps */
+.hr-ui td span[class*="rounded"][class*="px-"]:not([class*="flex"]) { display: inline-block; }
+
+/* Pop-up forms taller than the window scroll, so the title and Save button are always reachable */
+.hr-ui .fixed.inset-0 > .bg-white:not([class*="max-h-"]) { max-height: calc(100vh - 2rem); overflow-y: auto; }
