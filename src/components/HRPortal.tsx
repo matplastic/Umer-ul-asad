@@ -3,12 +3,10 @@ import { useFavoriteNav } from '../lib/favorites';
 import * as XLSX from 'xlsx';
 import { Employee, EmployeePunch, ViewRole, COMPANIES } from '../types';
 import {
-  Users, Clock, DollarSign, CalendarOff, AlertTriangle, BarChart2,
-  Plus, Search, Trash2, Edit2, CheckCircle, XCircle, Check,
-  Filter, X, Save, FileText, ShieldAlert, Stethoscope,
-  KeyRound, Copy, RefreshCw, UserCog, EyeOff, Eye,
-  Printer, Download, UserX, UploadCloud, MapPin, ShoppingCart, Receipt, Paperclip, CalendarRange, Building2,
-  LayoutDashboard, UserSquare2, FolderOpen, Gavel, Inbox, HardHat, Star, Mail, History, UserPlus, Calculator, Megaphone, Car, FileSpreadsheet, ClipboardCheck, Table2, CalendarCheck, CalendarDays, BellRing, Banknote, Wallet
+  Users, Clock, DollarSign, CalendarOff, AlertTriangle, BarChart2, Plus, Search, Trash2, Edit2,
+  CheckCircle, XCircle, Check, X, Save, ShieldAlert, Stethoscope, KeyRound, Copy, RefreshCw,
+  UserCog, EyeOff, Eye, Printer, Download, UserX, UploadCloud, MapPin, ShoppingCart, Receipt,
+  Paperclip, CalendarRange, Building2, History, FileSpreadsheet,
 } from 'lucide-react';
 import { exportTablePdf } from '../lib/exportUtils';
 import { dbGetEmployeePunchesInRange } from '../lib/firebaseService';
@@ -39,6 +37,7 @@ const PASSPORT_COUNTRIES = [
 ].sort();
 import { EmployeeAttendanceReport } from './EmployeeAttendanceReport';
 import { HRDashboard } from './hr/HRDashboard';
+import { HRShell, HR_NAV } from './hr/HRShell';
 import { Employee360 } from './hr/Employee360';
 import { DocumentsVault } from './hr/DocumentsVault';
 import { DisciplineCases } from './hr/DisciplineCases';
@@ -1338,8 +1337,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
         {/* Toolbar */}
         <div className="flex flex-wrap gap-3 items-center justify-between">
-          <div className="flex gap-2 flex-1 min-w-0">
-            <div className="relative flex-1 max-w-sm">
+          <div className="flex flex-wrap gap-2 w-full">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500"
@@ -1363,7 +1362,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               {companies.map(c => <option key={c}>{c}</option>)}
             </select>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setShowImportModal(true)}
               className="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-bold px-4 py-2 rounded-lg transition-colors"
@@ -2293,7 +2292,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
+        <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
           <button
             onClick={() => setAttSubTab('daily')}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide cursor-pointer transition-colors ${attSubTab === 'daily' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}
@@ -4375,7 +4374,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               />
               <span className="text-xs text-slate-500 font-medium">minutes</span>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {[1, 3, 5, 10, 15, 30, 60].map(m => (
                 <button key={m} onClick={() => { setIdleMinutes(m); setIdleSaved(false); }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${idleMinutes === m ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-amber-700 border-amber-200 hover:border-amber-400'}`}>
@@ -4446,7 +4445,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet-200"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={loadAccounts}
               className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-500 hover:bg-slate-50"
@@ -4993,46 +4992,6 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   // TABS CONFIG
   // ─────────────────────────────────────────────────────────────────────────────
 
-  const suiteTabs = [
-    { id: 'hrdash', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
-    { id: 'emp360', label: 'Employee 360', icon: <UserSquare2 className="h-4 w-4" /> },
-    { id: 'docs', label: 'Documents', icon: <FolderOpen className="h-4 w-4" /> },
-    { id: 'cases', label: 'Discipline', icon: <Gavel className="h-4 w-4" /> },
-    { id: 'requests', label: 'Requests', icon: <Inbox className="h-4 w-4" /> },
-    { id: 'safety', label: 'Safety & Training', icon: <HardHat className="h-4 w-4" /> },
-    { id: 'reviews', label: 'Performance', icon: <Star className="h-4 w-4" /> },
-    { id: 'health', label: 'Data Health', icon: <ClipboardCheck className="h-4 w-4" /> },
-    { id: 'grid', label: 'Quick Entry', icon: <Table2 className="h-4 w-4" /> },
-    { id: 'otcalc', label: 'Overtime & Salary Sheet', icon: <Clock className="h-4 w-4" /> },
-    { id: 'wps', label: 'Payslips & WPS', icon: <Banknote className="h-4 w-4" /> },
-    { id: 'expenses', label: 'Office Expenses', icon: <Wallet className="h-4 w-4" /> },
-    { id: 'balance', label: 'Leave Balance', icon: <CalendarCheck className="h-4 w-4" /> },
-    { id: 'holidays', label: 'Holiday Calendar', icon: <CalendarDays className="h-4 w-4" /> },
-    { id: 'reminders', label: 'Expiry Reminders', icon: <BellRing className="h-4 w-4" /> },
-    { id: 'import', label: 'Excel Import', icon: <FileSpreadsheet className="h-4 w-4" /> },
-    { id: 'fleet', label: 'Fleet', icon: <Car className="h-4 w-4" /> },
-    { id: 'recruit', label: 'Recruitment', icon: <UserPlus className="h-4 w-4" /> },
-    { id: 'relations', label: 'Employee Relations', icon: <Megaphone className="h-4 w-4" /> },
-    { id: 'settle', label: 'Final Settlement', icon: <Calculator className="h-4 w-4" /> },
-    { id: 'letters', label: 'Letters', icon: <Mail className="h-4 w-4" /> },
-    { id: 'audit', label: 'Audit Trail', icon: <History className="h-4 w-4" /> },
-  ] as const;
-
-  const allTabs = [
-    { id: 'directory', label: 'Directory', icon: <Users className="h-4 w-4" /> },
-    { id: 'passports', label: 'Passports', icon: <FileText className="h-4 w-4" /> },
-    { id: 'attendance', label: 'Attendance', icon: <Clock className="h-4 w-4" /> },
-    { id: 'payroll', label: 'Payroll', icon: <DollarSign className="h-4 w-4" /> },
-    { id: 'leave', label: 'Leave', icon: <CalendarOff className="h-4 w-4" /> },
-    { id: 'warnings', label: 'Warnings', icon: <AlertTriangle className="h-4 w-4" /> },
-    { id: 'accidents', label: 'Accidents', icon: <ShieldAlert className="h-4 w-4" /> },
-    { id: 'medical', label: 'Medical', icon: <Stethoscope className="h-4 w-4" /> },
-    { id: 'purchases', label: 'Purchases', icon: <ShoppingCart className="h-4 w-4" /> },
-    { id: 'reports', label: 'Reports', icon: <BarChart2 className="h-4 w-4" /> },
-    { id: 'accounts', label: 'Accounts', icon: <KeyRound className="h-4 w-4" /> },
-  ] as const;
-  const tabs = allTabs;
-  const isDemoTab = (id: string) => isAdmin && !(HR_ADMIN_TABS as readonly string[]).includes(id);
 
   const pendingLeaveCount = leaves.filter(l => l.status === 'Pending').length;
   const pendingPurchaseCount = purchaseRequests.filter(r => r.status === 'Pending').length;
@@ -5062,108 +5021,31 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-violet-100 rounded-xl">
-            <Users className="h-7 w-7 text-violet-700" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-slate-800">{isAdmin ? 'HR Administration' : 'HR Executive Portal'}</h2>
-            <p className="text-sm text-slate-500">{isAdmin ? 'Employee directory, attendance, payroll, leave management, recruitment & HR reports' : 'Employee directory, attendance, payroll, leave management, recruitment & HR reports'}</p>
-          </div>
-          <div className="ml-auto flex gap-2 items-center flex-wrap justify-end">
-            <button onClick={() => setPaletteOpen(true)} className="flex items-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 text-xs font-semibold px-3 py-1.5 rounded-full">
-              <Search className="h-3.5 w-3.5" />Search employee or screen<kbd className="text-[10px] font-bold border border-slate-200 rounded px-1">Ctrl K</kbd>
-            </button>
-            <span className="bg-violet-50 text-violet-700 text-xs font-bold px-3 py-1.5 rounded-full border border-violet-200">
-              {employees.length} Employees
-            </span>
-            {pendingLeaveCount > 0 && (
-              <span className="bg-amber-50 text-amber-700 text-xs font-bold px-3 py-1.5 rounded-full border border-amber-200 animate-pulse">
-                {pendingLeaveCount} Leave Pending
-              </span>
-            )}
-            {visaExpiringCount > 0 && (
-              <button
-                onClick={() => setActiveTab('directory')}
-                className="bg-rose-50 text-rose-700 text-xs font-bold px-3 py-1.5 rounded-full border border-rose-200 animate-pulse hover:bg-rose-100 transition-colors"
-              >
-                {visaExpiringCount} Visa{visaExpiringCount === 1 ? '' : 's'} Expiring
-              </button>
-            )}
-            {!isAdmin && passportExpiringCount > 0 && (
-              <button
-                onClick={() => setActiveTab('passports')}
-                className="bg-orange-50 text-orange-700 text-xs font-bold px-3 py-1.5 rounded-full border border-orange-200 animate-pulse hover:bg-orange-100 transition-colors"
-              >
-                {passportExpiringCount} Passport{passportExpiringCount === 1 ? '' : 's'} Expiring
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="space-y-2">
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 w-16">HR Suite</span>
-        <div className="flex gap-1 bg-violet-50 p-1 rounded-xl w-fit flex-wrap">
-          {suiteTabs.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => selectTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-                activeTab === tab.id ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-              {tab.id === 'requests' && hrReqC.items.filter(r => r.status === 'Pending').length > 0 && (
-                <span className="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">{hrReqC.items.filter(r => r.status === 'Pending').length}</span>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 w-16">Records</span>
-      <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit flex-wrap">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => selectTab(tab.id)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === tab.id
-                ? 'bg-white text-violet-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700'
-            }`}
-          >
-            {tab.icon}
-            {tab.label}
-            {tab.id === 'leave' && pendingLeaveCount > 0 && (
-              <span className="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">{pendingLeaveCount}</span>
-            )}
-            {tab.id === 'purchases' && pendingPurchaseCount > 0 && (
-              <span className="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">{pendingPurchaseCount}</span>
-            )}
-          </button>
-        ))}
-      </div>
-      </div>
-      </div>
-
       <HRToastHost />
       {paletteOpen && (
         <CommandPalette
           employees={employees}
-          tabs={[...suiteTabs, ...tabs].map(t => ({ id: t.id, label: t.label }))}
+          tabs={HR_NAV.flatMap(g => g.items).map(i => ({ id: i.id, label: i.label }))}
           onOpenEmployee={(id) => { setFocusEmp(f => ({ id, n: f.n + 1 })); setActiveTab('emp360'); }}
           onGoTab={(id) => setActiveTab(id as any)}
           onClose={() => setPaletteOpen(false)}
         />
       )}
 
+      <HRShell
+        title={isAdmin ? 'HR Administration' : 'HR Executive'}
+        active={activeTab}
+        onSelect={(id) => selectTab(id as any)}
+        onSearch={() => setPaletteOpen(true)}
+        employeeCount={employees.length}
+        badges={{
+          requests: { n: hrReqC.items.filter(r => r.status === 'Pending').length, what: 'Requests waiting for a decision' },
+          leave: { n: pendingLeaveCount, what: 'Leave requests pending' },
+          purchases: { n: isAdmin ? 0 : pendingPurchaseCount, what: 'Purchase requests pending' },
+          directory: { n: visaExpiringCount, what: 'Visas expired or expiring within 60 days' },
+          passports: { n: isAdmin ? 0 : passportExpiringCount, what: 'Passports expired or expiring within 6 months' },
+        }}
+      >
       {/* Tab Content (keyed: clicking the open tab again restarts it) */}
       <React.Fragment key={tabResetKey}>
       {(() => {
@@ -5213,6 +5095,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       {!isAdmin && activeTab === 'reports' && <StableTab render={ReportsTab} />}
       {!isAdmin && activeTab === 'accounts' && <StableTab render={AccountsTab} />}
       </React.Fragment>
+      </HRShell>
 
       {/* ── A4 Print / PDF Report Modal (Absent / Accident / Medical reports) ── */}
       {printReport && (
