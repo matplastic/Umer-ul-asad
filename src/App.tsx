@@ -70,6 +70,7 @@ import {
   dbDeleteEmployeePunch,
   dbSaveEmployeePunchesBulk,
   dbSaveEmployeesBulk,
+  dbChangeEmployeeBadge,
   dbClearAllEmployeePunches,
   dbDeleteEmployeePunchesByDate,
   dbSyncBioCloudPunches,
@@ -1396,6 +1397,16 @@ export default function App() {
     setCompanyList(list);
     try { localStorage.setItem('apex_companies', JSON.stringify(list)); } catch {}
     dbSaveCompanies(list).catch(console.error);
+  };
+
+  // New badge for one of two people who share a badge number. Cloud first; the screen changes only after it is saved.
+  const handleChangeEmployeeBadge = async (oldId: string, name: string, newId: string) => {
+    await dbChangeEmployeeBadge(oldId, name, newId);
+    setEmployees(prev => {
+      const updated = prev.map(e => (e.id === oldId && e.name === name ? { ...e, id: newId } : e));
+      try { localStorage.setItem('apex_employees', JSON.stringify(updated)); } catch { /* storage full or blocked */ }
+      return updated;
+    });
   };
 
   const handleDeleteEmployee = (id: string) => {
@@ -4913,6 +4924,7 @@ export default function App() {
         {currentRole === 'hr_portal' && (
           <HRPortal
             onExitHR={handleExitHR}
+            onChangeEmployeeBadge={handleChangeEmployeeBadge}
             employees={employees}
             employeePunches={employeePunches}
             onSaveEmployee={handleSaveEmployee}

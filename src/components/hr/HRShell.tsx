@@ -37,6 +37,7 @@ export const HR_NAV: HRNavGroup[] = [
   { id: 'pay', label: 'Payroll & Finance', items: [
     { id: 'payroll', label: 'Payroll', icon: DollarSign, desc: 'Monthly salary records.' },
     { id: 'otcalc', label: 'Overtime & Salary Sheet', icon: Clock, desc: 'Overtime hours and the monthly salary sheet.' },
+    { id: 'mastersal', label: 'Master Salary Sheet', icon: FileSpreadsheet, desc: 'Upload the factory and PMO sheets, check companies and get one salary Excel.' },
     { id: 'wps', label: 'Payslips & WPS', icon: Banknote, desc: 'Payslips and the WPS salary file for the bank.' },
     { id: 'expenses', label: 'Office Expenses', icon: Wallet, desc: 'Office and pantry spending, petty cash and budgets.' },
     { id: 'purchases', label: 'Purchases', icon: ShoppingCart, desc: 'HR purchase requests, approvals and bills.' },

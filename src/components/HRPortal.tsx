@@ -57,6 +57,7 @@ import { ExpiryReminders } from './hr/ExpiryReminders';
 import { PayrollCompliance } from './hr/PayrollCompliance';
 import { Expenses } from './hr/Expenses';
 import { OvertimeSalary } from './hr/OvertimeSalary';
+import { MasterSalarySheet } from './hr/MasterSalarySheet';
 import { DataHealth } from './hr/DataHealth';
 import { OrgManagerModal } from './hr/OrgManager';
 import { QuickEntryGrid } from './hr/QuickEntryGrid';
@@ -211,6 +212,8 @@ interface HRPortalProps {
   onDeleteEmployee: (id: string) => void;
   /** Deletes several employees in one go (used by Find Duplicates). */
   onDeleteEmployeesBulk?: (ids: string[]) => void | Promise<void>;
+  /** Gives one of two people with the same badge a new badge number. */
+  onChangeEmployeeBadge?: (oldId: string, name: string, newId: string) => Promise<void>;
   onAddEmployeePunchesBulk?: (punches: EmployeePunch[]) => void;
   onAddEmployeesBulk?: (newStaff: Employee[]) => void | Promise<void>;
   onDeleteEmployeePunchesByDate?: (date: string) => void;
@@ -230,7 +233,7 @@ interface HRPortalProps {
 // The only tabs the HR Administration portal shows.
 const HR_ADMIN_TABS = ['directory', 'attendance', 'leave', 'warnings', 'accidents', 'medical'] as const;
 // Everything else is shown to HR Administration as a DEMO (sample data, nothing saved).
-const HR_SUITE_TAB_IDS = ['otcalc', 'wps', 'expenses', 'balance', 'holidays', 'reminders', 'health', 'grid', 'import', 'fleet', 'hrdash', 'emp360', 'docs', 'cases', 'requests', 'safety', 'reviews', 'letters', 'recruit', 'relations', 'settle', 'audit'];
+const HR_SUITE_TAB_IDS = ['otcalc', 'mastersal', 'wps', 'expenses', 'balance', 'holidays', 'reminders', 'health', 'grid', 'import', 'fleet', 'hrdash', 'emp360', 'docs', 'cases', 'requests', 'safety', 'reviews', 'letters', 'recruit', 'relations', 'settle', 'audit'];
 const HR_DEMO_RECORD_TABS = ['passports', 'payroll', 'purchases', 'reports', 'accounts'];
 const HR_RECORD_TAB_IDS = ['directory', 'passports', 'attendance', 'payroll', 'leave', 'warnings', 'accidents', 'medical', 'purchases', 'reports', 'accounts'];
 
@@ -1013,11 +1016,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   onIdleTimeoutChange,
   companyList,
   onSaveCompanies,
+  onChangeEmployeeBadge,
   mode = 'executive',
   onExitHR,
 }) => {
   const isAdmin = mode === 'admin';
-  const [activeTab, setActiveTab] = useState<'otcalc' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
+  const [activeTab, setActiveTab] = useState<'otcalc' | 'mastersal' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
   // HR-managed department list (companies come from App via companyList)
   const { departments: savedDepartments, saveDepartments } = useOrgLists();
   useFavoriteNav(isAdmin ? 'hr_admin' : 'hr_portal', activeTab, setActiveTab);
@@ -5070,6 +5074,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             {activeTab === 'health' && <DataHealth employees={employees} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} onNavigate={(t) => setActiveTab(t as any)} />}
             {activeTab === 'grid' && <QuickEntryGrid employees={employees} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} companies={companyList && companyList.length > 0 ? companyList : [...COMPANIES]} departments={savedDepartments} />}
             {activeTab === 'otcalc' && <OvertimeSalary employees={employees} payroll={demo ? [] : payroll} leaves={leaves} user={currentUserName} />}
+            {activeTab === 'mastersal' && <MasterSalarySheet employees={employees} user={currentUserName} saveEmployees={demo ? undefined : onAddEmployeesBulk} changeBadge={demo ? undefined : onChangeEmployeeBadge} />}
             {activeTab === 'wps' && <PayrollCompliance employees={employees} payroll={demo ? [] : payroll} leaves={leaves} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} onNavigate={(t) => setActiveTab(t as any)} />}
             {activeTab === 'expenses' && <Expenses employees={employees} user={currentUserName} />}
             {activeTab === 'balance' && <LeaveBalance employees={employees} leaves={leaves} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} />}

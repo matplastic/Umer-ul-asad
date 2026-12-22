@@ -153,6 +153,7 @@ const COLLECTION_BACKED: Record<string, boolean> = {
   hrPettyCash: true,
   hrExpenseBudgets: true,
   hrOvertimeRules: true,
+  hrMasterSalary: true,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1660,6 +1661,21 @@ export async function dbSaveEmployee(employee: Employee) {
     console.error('dbSaveEmployee failed:', error);
     throw error;
   }
+}
+
+/**
+ * Gives ONE employee a new badge number. Used when two people were saved with the same badge: the person is found by
+ * badge AND name, so the other one is never touched (saving or deleting by badge alone would hit the wrong person or both).
+ * Records already stored under the old badge (punches, documents…) stay with the old badge.
+ */
+export async function dbChangeEmployeeBadge(oldId: string, name: string, newId: string) {
+  if (((import.meta as any).env?.VITE_API_URL || '').trim()) throw new Error('Changing a badge is only available with the Firestore database.');
+  await updateFirestoreDocArray('employees', (arr) => {
+    const hits = arr.filter(e => e.id === oldId && e.name === name).length;
+    if (hits !== 1) throw new Error(`Expected one employee ${name} with badge ${oldId}, found ${hits}.`);
+    if (arr.some(e => String(e.id).trim().toLowerCase() === newId.trim().toLowerCase())) throw new Error(`Badge ${newId} is already used.`);
+    return arr.map(e => (e.id === oldId && e.name === name ? { ...e, id: newId } : e));
+  });
 }
 
 // 2.1b Company list (visa sponsor companies) — a simple string array stored
