@@ -112,7 +112,7 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
 
   // ── set many companies from a pasted list (badge + company), without uploading a sheet ──
   const list = useMemo(() => {
-    const names = Array.from(new Set(employees.map(e => (e.companyName || '').trim()).filter(Boolean)));
+    const names: string[] = Array.from(new Set<string>(employees.map(e => (e.companyName || '').trim()).filter(Boolean)));
     const change = new Map<string, Employee>(); const wrong: string[] = []; let same = 0;
     listText.split(/\r?\n|;/).map(l => l.trim()).filter(Boolean).forEach(l => {
       const m = /^(.+?)\s*[\t,=]\s*(.+)$/.exec(l); if (!m) { wrong.push(`"${l}": write badge, company`); return; }
