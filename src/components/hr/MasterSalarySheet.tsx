@@ -98,6 +98,10 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
     if (await runSave(async () => { await saveEmployees(Array.from(byId.values())); }, `Company updated for ${byId.size} employee(s)`)) logAudit(user, 'Master salary sheet', `Updated company of ${byId.size} employee(s) from the salary sheet`, Array.from(byId.keys()).join(', '));
   };
 
+  const dupBadges = useMemo(() => {     // always checked, also before a sheet is uploaded
+    const m = new Map<string, string[]>(); employees.forEach(e => m.set(e.id, [...(m.get(e.id) || []), e.name]));
+    return Array.from(m.entries()).filter(([, n]) => n.length > 1).map(([id, names]) => ({ id, names }));
+  }, [employees]);
   const newBadge = async (oldId: string, name: string) => {
     if (!changeBadge) return;
     const other = employees.filter(e => e.id === oldId && e.name !== name).map(e => e.name).join(', '); const id = nextPmoBadge(employees);
@@ -129,6 +133,9 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
           <button className={btnPrimary} disabled={!res || busy} onClick={download}><FileSpreadsheet className="h-4 w-4" />Download master Excel</button>
         </div>
       </div>
+
+      {dupBadges.length > 0 && <div className="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><b>Same badge number on two people.</b> Give one of them a new badge. Their company cannot be updated until then.
+              {dupBadges.map(d => <div key={d.id} className="flex flex-wrap items-center gap-2 mt-2"><b>{d.id}</b>{d.names.map(n => changeBadge ? <button key={n} className={btnGhost} onClick={() => newBadge(d.id, n)}>New badge for {n}</button> : <span key={n}>{n}</span>)}</div>)}</div>}
 
       <div onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); load(e.dataTransfer.files); }}
         className={`border-2 border-dashed rounded-2xl p-5 text-center ${drag ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300'}`}>
@@ -171,8 +178,6 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
 
         {tab === 'companies' && (
           <SectionCard title="Is every employee's company in the ERP the same as in the sheet?" right={saveEmployees && <button className={btnPrimary} disabled={!chosen.length} onClick={fixAll}><CheckCircle2 className="h-4 w-4" />Update {chosen.length} in ERP</button>}>
-            {res.dupBadges.length > 0 && <div className="mb-3 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><b>Same badge number on two people.</b> Give one of them a new badge. Their company cannot be updated until then.
-              {res.dupBadges.map(d => <div key={d.id} className="flex flex-wrap items-center gap-2 mt-2"><b>{d.id}</b>{d.names.map(n => changeBadge ? <button key={n} className={btnGhost} onClick={() => newBadge(d.id, n)}>New badge for {n}</button> : <span key={n}>{n}</span>)}</div>)}</div>}
             <div className="flex flex-wrap items-center gap-2 mb-3">
               <select className={inputCls + ' !w-auto'} value={show} onChange={e => setShow(e.target.value as typeof show)} aria-label="Show">
                 <option value="problems">Only problems ({res.checks.length - count('ok')})</option><option value="all">Everybody ({res.checks.length})</option>
