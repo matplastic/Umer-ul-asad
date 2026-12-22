@@ -26,6 +26,9 @@ export const MASTER_COMPANIES: CompanyDef[] = [
 ];
 export const companyDef = (k: CompanyKey) => MASTER_COMPANIES.find(c => c.key === k)!;
 
+/** Badges are compared without spaces and capitals: "F0214" and "F0214 " look the same on screen and are the same badge for people. */
+export const badgeKey = (id: string) => String(id ?? '').replace(/\s+/g, '').toLowerCase();
+
 /** Reads any spelling of a company. 'MAT' = one of our own companies, but not known which one. */
 export function companyKeyOf(raw: unknown): CompanyKey | 'MAT' | 'OTHER' | null {
   const s = normName(String(raw ?? ''));
@@ -293,13 +296,13 @@ export function buildMaster(files: ParsedSalaryFile[], employees: Employee[], ch
   files.forEach(f => { const s = r2(f.rows.reduce((a, r) => a + r.total, 0)); if (f.sheetTotal !== null && !near(s, f.sheetTotal, 0.05)) issues.push({ level: 'pay', type: 'Wrong TOTAL in sheet', name: f.file, detail: `Its TOTAL cell shows ${r2(f.sheetTotal)}, but the rows add up to ${s}. The rows are used.`, diff: r2(s - f.sheetTotal) }); });
 
   // ── company in the sheet against the Directory ──
-  const byId = new Map<string, string[]>(); employees.forEach(e => byId.set(e.id, [...(byId.get(e.id) || []), e.name]));
+  const byId = new Map<string, string[]>(); employees.forEach(e => byId.set(badgeKey(e.id), [...(byId.get(badgeKey(e.id)) || []), e.name]));
   const dupBadges = Array.from(byId.entries()).filter(([, n]) => n.length > 1).map(([id, names]) => ({ id, names }));
   const erpNames = new Map<CompanyKey, string>();       // the spelling most people already have in the Directory
   MASTER_COMPANIES.forEach(c => { const n = new Map<string, number>(); employees.forEach(e => { const v = (e.companyName || '').trim(); if (v && erpCompanyKey(v) === c.key) n.set(v, (n.get(v) || 0) + 1); }); erpNames.set(c.key, Array.from(n.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || c.erp); });
   const checks = lines.map<CompanyCheck>(l => {
     const erpCompany = (l.link.emp?.companyName || '').trim(); const suggest = l.company ? erpNames.get(l.company)! : '';
-    const status: CompanyCheckStatus = !l.link.emp ? 'notfound' : !l.company ? 'unknown' : (!erpCompany || erpCompanyKey(erpCompany) !== l.company) && (byId.get(l.link.emp.id)?.length || 0) > 1 ? 'dupbadge' : !erpCompany ? 'empty' : erpCompanyKey(erpCompany) === l.company ? 'ok' : 'different';
+    const status: CompanyCheckStatus = !l.link.emp ? 'notfound' : !l.company ? 'unknown' : (!erpCompany || erpCompanyKey(erpCompany) !== l.company) && (byId.get(badgeKey(l.link.emp.id))?.length || 0) > 1 ? 'dupbadge' : !erpCompany ? 'empty' : erpCompanyKey(erpCompany) === l.company ? 'ok' : 'different';
     return { line: l, status, erpCompany, suggest };
   });
   const linked = new Set(lines.map(l => l.link.emp).filter(Boolean));

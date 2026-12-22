@@ -3,7 +3,7 @@ import { Upload, FileSpreadsheet, AlertTriangle, CheckCircle2, Building2, X, Tra
 import type { Employee } from '../../types';
 import { useHRCollection, HRProfile, fmtAED, logAudit, monthStr } from '../../lib/hrStore';
 import {
-  MASTER_COMPANIES, companyDef, CompanyKey, ParsedSalaryFile, parseSalaryWorkbook, buildMaster, buildMasterWorkbook, companyLines, lineCost, choiceKey, closest, nextPmoBadge,
+  MASTER_COMPANIES, companyDef, CompanyKey, ParsedSalaryFile, parseSalaryWorkbook, buildMaster, buildMasterWorkbook, companyLines, lineCost, choiceKey, badgeKey, closest, nextPmoBadge,
   DEFAULT_MASTER_SETTINGS, MasterSettings, MasterLine, MasterDoc, SavedMaster, SavedChoicesDoc, SavedChoice, toSaved, fromSaved, CompanyCheckStatus,
 } from '../../lib/masterSalary';
 import { downloadRows } from '../../lib/excelImport';
@@ -22,7 +22,7 @@ const saveFile = (buf: ArrayBuffer, name: string) => {
   const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 };
-const clash = (e: Employee, all: Employee[]) => all.filter(x => x.id === e.id).length > 1;
+const clash = (e: Employee, all: Employee[]) => all.filter(x => badgeKey(x.id) === badgeKey(e.id)).length > 1;
 
 /** Upload the factory salary sheet + the PMO payroll → one master salary Excel, and a check of every employee's company. */
 export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmployees, changeBadge }) => {
@@ -100,12 +100,12 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
   };
 
   const dupBadges = useMemo(() => {     // always checked, also before a sheet is uploaded
-    const m = new Map<string, string[]>(); employees.forEach(e => m.set(e.id, [...(m.get(e.id) || []), e.name]));
-    return Array.from(m.entries()).filter(([, n]) => n.length > 1).map(([id, names]) => ({ id, names }));
+    const m = new Map<string, Employee[]>(); employees.forEach(e => m.set(badgeKey(e.id), [...(m.get(badgeKey(e.id)) || []), e]));
+    return Array.from(m.values()).filter(p => p.length > 1).map(people => ({ id: people[0].id.trim(), people }));
   }, [employees]);
   const newBadge = async (oldId: string, name: string) => {
     if (!changeBadge) return;
-    const other = employees.filter(e => e.id === oldId && e.name !== name).map(e => e.name).join(', '); const id = nextPmoBadge(employees);
+    const other = employees.filter(e => badgeKey(e.id) === badgeKey(oldId) && e.name !== name).map(e => e.name).join(', '); const id = nextPmoBadge(employees);
     if (!(await ask(`Change the badge of ${name} from ${oldId} to ${id}? ${other} keeps ${oldId}, together with the attendance and documents already saved under ${oldId}.`))) return;
     if (await runSave(() => changeBadge(oldId, name, id), `${name} now has badge ${id}`)) logAudit(user, 'Master salary sheet', `Badge of ${name} changed from ${oldId} to ${id}`, id);
   };
@@ -116,7 +116,7 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
     const change = new Map<string, Employee>(); const wrong: string[] = []; let same = 0;
     listText.split(/\r?\n|;/).map(l => l.trim()).filter(Boolean).forEach(l => {
       const m = /^(.+?)\s*[\t,=]\s*(.+)$/.exec(l); if (!m) { wrong.push(`"${l}": write badge, company`); return; }
-      const who = employees.filter(e => e.id.trim().toLowerCase() === m[1].trim().toLowerCase()); const co = names.find(n => n.toLowerCase() === m[2].trim().toLowerCase());
+      const who = employees.filter(e => badgeKey(e.id) === badgeKey(m[1])); const co = names.find(n => n.toLowerCase() === m[2].trim().toLowerCase());
       if (!co) wrong.push(`${m[1]}: company "${m[2]}" is not used in the ERP`);
       else if (who.length === 0) wrong.push(`${m[1]}: badge not found`);
       else if (who.length > 1) wrong.push(`${m[1]}: badge used by ${who.length} people`);
@@ -158,7 +158,7 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
       </div>
 
       {dupBadges.length > 0 && <div className="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><b>Same badge number on two people.</b> Give one of them a new badge. Their company cannot be updated until then.
-              {dupBadges.map(d => <div key={d.id} className="flex flex-wrap items-center gap-2 mt-2"><b>{d.id}</b>{d.names.map(n => changeBadge ? <button key={n} className={btnGhost} onClick={() => newBadge(d.id, n)}>New badge for {n}</button> : <span key={n}>{n}</span>)}</div>)}</div>}
+              {dupBadges.map(d => <div key={d.id} className="flex flex-wrap items-center gap-2 mt-2"><b>{d.id}</b>{d.people.map(p => changeBadge ? <button key={p.id + p.name} className={btnGhost} onClick={() => newBadge(p.id, p.name)}>New badge for {p.name}</button> : <span key={p.id + p.name}>{p.name}</span>)}</div>)}</div>}
 
       <div onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); load(e.dataTransfer.files); }}
         className={`border-2 border-dashed rounded-2xl p-5 text-center ${drag ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300'}`}>

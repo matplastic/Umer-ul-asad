@@ -1673,7 +1673,7 @@ export async function dbChangeEmployeeBadge(oldId: string, name: string, newId: 
   await updateFirestoreDocArray('employees', (arr) => {
     const hits = arr.filter(e => e.id === oldId && e.name === name).length;
     if (hits !== 1) throw new Error(`Expected one employee ${name} with badge ${oldId}, found ${hits}.`);
-    if (arr.some(e => String(e.id).trim().toLowerCase() === newId.trim().toLowerCase())) throw new Error(`Badge ${newId} is already used.`);
+    if (arr.some(e => String(e.id).replace(/\s+/g, '').toLowerCase() === newId.replace(/\s+/g, '').toLowerCase())) throw new Error(`Badge ${newId} is already used.`);
     return arr.map(e => (e.id === oldId && e.name === name ? { ...e, id: newId } : e));
   });
 }
