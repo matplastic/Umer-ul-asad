@@ -40,6 +40,7 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
   const [openCo, setOpenCo] = useState<CompanyKey | null>(null);
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [q, setQ] = useState('');
+  const [listText, setListText] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const { ask, node: confirmNode } = useConfirm();
 
@@ -107,6 +108,28 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
     const other = employees.filter(e => e.id === oldId && e.name !== name).map(e => e.name).join(', '); const id = nextPmoBadge(employees);
     if (!(await ask(`Change the badge of ${name} from ${oldId} to ${id}? ${other} keeps ${oldId}, together with the attendance and documents already saved under ${oldId}.`))) return;
     if (await runSave(() => changeBadge(oldId, name, id), `${name} now has badge ${id}`)) logAudit(user, 'Master salary sheet', `Badge of ${name} changed from ${oldId} to ${id}`, id);
+  };
+
+  // ── set many companies from a pasted list (badge + company), without uploading a sheet ──
+  const list = useMemo(() => {
+    const names = Array.from(new Set(employees.map(e => (e.companyName || '').trim()).filter(Boolean)));
+    const change = new Map<string, Employee>(); const wrong: string[] = []; let same = 0;
+    listText.split(/\r?\n|;/).map(l => l.trim()).filter(Boolean).forEach(l => {
+      const m = /^(.+?)\s*[\t,=]\s*(.+)$/.exec(l); if (!m) { wrong.push(`"${l}": write badge, company`); return; }
+      const who = employees.filter(e => e.id.trim().toLowerCase() === m[1].trim().toLowerCase()); const co = names.find(n => n.toLowerCase() === m[2].trim().toLowerCase());
+      if (!co) wrong.push(`${m[1]}: company "${m[2]}" is not used in the ERP`);
+      else if (who.length === 0) wrong.push(`${m[1]}: badge not found`);
+      else if (who.length > 1) wrong.push(`${m[1]}: badge used by ${who.length} people`);
+      else if ((who[0].companyName || '').trim() === co) same++;
+      else change.set(who[0].id, { ...who[0], companyName: co });
+    });
+    return { change: Array.from(change.values()), wrong, same };
+  }, [listText, employees]);
+  const saveList = async () => {
+    if (!saveEmployees || !list.change.length) return;
+    const over = list.change.filter(e => employees.find(x => x.id === e.id)?.companyName);
+    if (!(await ask(`Set the company of ${list.change.length} employee(s)?${over.length ? ` ${over.length} already have another company: ${over.map(e => `${e.name} (${employees.find(x => x.id === e.id)?.companyName} → ${e.companyName})`).join(', ')}.` : ''}`))) return;
+    if (await runSave(async () => { await saveEmployees(list.change); }, `Company updated for ${list.change.length} employee(s)`)) logAudit(user, 'Master salary sheet', `Set company of ${list.change.length} employee(s) from a list`, list.change.map(e => e.id).join(', '));
   };
 
   const count = (s: CompanyCheckStatus) => res?.checks.filter(c => c.status === s).length || 0;
@@ -220,6 +243,13 @@ export const MasterSalarySheet: React.FC<Props> = ({ employees, user, saveEmploy
               <tbody className="divide-y divide-slate-50">{[...payIssues, ...res.issues.filter(i => i.level === 'info')].map((i, n) => <tr key={n}><td className={th}><Badge tone={i.level === 'pay' ? 'rose' : 'slate'}>{i.type}</Badge></td><td className={th + ' font-semibold text-slate-800'}>{i.name}</td><td className={th + ' text-slate-600'}>{i.detail}</td><td className={thr}>{i.diff !== undefined ? i.diff.toLocaleString('en-US', { minimumFractionDigits: 2 }) : ''}</td></tr>)}</tbody></table></div>}
           </SectionCard></>)}
       </>)}
+
+      {saveEmployees && <SectionCard title="Set companies from a list" right={<button className={btnPrimary} disabled={!list.change.length} onClick={saveList}><CheckCircle2 className="h-4 w-4" />Set {list.change.length} companies</button>}>
+        <p className="text-xs text-slate-500 mb-2">One person per line: badge number, then company. You can paste two columns from Excel.</p>
+        <textarea className={inputCls + ' font-mono'} rows={4} aria-label="Badge and company list" placeholder={'F0001, MAT CASH'} value={listText} onChange={e => setListText(e.target.value)} />
+        {listText.trim() && <div className="text-xs mt-2 text-slate-600">{list.change.length} to change · {list.same} already correct · {list.wrong.length} with a problem</div>}
+        {list.wrong.length > 0 && <ul className="text-xs text-rose-700 mt-1 list-disc pl-5">{list.wrong.map((w, i) => <li key={i}>{w}</li>)}</ul>}
+      </SectionCard>}
 
       {saved.length > 0 && <SectionCard title="Saved months"><div className="divide-y divide-slate-100">{saved.map(s => (
         <div key={s.id} className="flex flex-wrap items-center gap-3 py-2 text-sm"><b>{monthName(s.month)}</b><span className="text-slate-500 text-xs">{s.lines.length} people · {s.files.join(', ')} · {new Date(s.updatedAt).toLocaleString('en-GB')} · {s.updatedBy}</span>
