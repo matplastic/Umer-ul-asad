@@ -6,7 +6,7 @@ import StoreModule from './components/StoreModule';
 import ProcurementPortal from './components/ProcurementPortal';
 import { ScrollButtons } from './components/ScrollButtons';
 import SupervisorPortal from './components/SupervisorPortal';
-import { STAGES, getDualGroupForStage, getDualGroupForIndex, getInitialData, createEmptyHistory, getMaxConcurrentClaims, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage } from './data/mockData';
+import { STAGES, getDualGroupForStage, getDualGroupForIndex, getInitialData, createEmptyHistory, getMaxConcurrentClaims, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage, isClaimFinished } from './data/mockData';
 import { RoleSelector, RoleContextPanel, TopBar } from './components/RoleSelector';
 import { FavoritesBar } from './components/FavoritesBar';
 import { requestFavoriteTab } from './lib/favorites';
@@ -33,6 +33,8 @@ import { QCDefect } from './components/QCDefectPanel';
 import { SiteDeliveryTracker } from './components/SiteDeliveryTracker';
 import { WarehouseRegister, WAREHOUSE_NAME } from './components/WarehouseRegister';
 import { StageMergeGate } from './components/StageMergeGate';
+import { MatAssistant, type BatchResult } from './components/MatAssistant';
+import { assistantAvailable, PORTAL_ACTIONS, stillValid, type AssistantAction } from './lib/assistantTools';
 import { needsStageMerge } from './lib/stageMerge';
 import { Info, RotateCcw, AlertCircle, HelpCircle, Wifi, WifiOff, RefreshCw, ShieldAlert, CheckCircle2, X, Camera, HardHat } from 'lucide-react';
 import { initAuth, googleSignIn, googleSignInRedirect, googleSignOut, checkRedirectResult } from './lib/googleDrive';
@@ -138,15 +140,28 @@ const addClaimedPool = (team: Team, poolId: string): { activePoolId: string; ext
 // is still holding ANY claimed pool afterward (for status IDLE/BUSY).
 const removeClaimedPool = (team: Team, poolId: string): { activePoolId: string | null; extraPoolIds: string[]; stillClaimed: boolean } => {
   let activePoolId = team.activePoolId || null;
-  let extraPoolIds = team.extraPoolIds || [];
+  // Remove EVERY copy of this pool. Old records can hold the same pool twice; removing only one
+  // moved the second copy up and left the team stuck on a pool that QC had already passed.
+  let extraPoolIds = (team.extraPoolIds || []).filter((id) => id !== poolId);
   if (activePoolId === poolId) {
     const [promoted, ...rest] = extraPoolIds;
     activePoolId = promoted || null;
     extraPoolIds = rest;
-  } else {
-    extraPoolIds = extraPoolIds.filter((id) => id !== poolId);
   }
   return { activePoolId, extraPoolIds, stillClaimed: !!activePoolId || extraPoolIds.length > 0 };
+};
+
+// Drops pools that are already passed (or no longer exist) from a team's held list.
+const releaseFinishedClaims = (team: Team, pools: Pool[], stageId: StageId): Team => {
+  const finished = [team.activePoolId, ...(team.extraPoolIds || [])].filter((id): id is string => {
+    if (!id) return false;
+    const held = pools.find(p => p.id === id);
+    return !held || isClaimFinished(held, stageId);
+  });
+  return finished.reduce((t, id) => {
+    const { activePoolId, extraPoolIds } = removeClaimedPool(t, id);
+    return { ...t, activePoolId, extraPoolIds };
+  }, team);
 };
 
 export default function App() {
@@ -170,6 +185,13 @@ export default function App() {
   // Latest revision this device stamped on each pool (stale-overwrite guard, see saveState).
   const lastStampedPoolRev = useRef<Record<string, number>>({});
   useEffect(() => { teamsRef.current = teams; }, [teams]);
+  // Same reason as poolsRef / teamsRef: when several pools are decided in one go, each step must see
+  // the activity log entries of the steps before it, or only the last entry survives.
+  const logsRef = useRef<ActivityLog[]>(logs);
+  useEffect(() => { logsRef.current = logs; }, [logs]);
+  // While true, saveState only remembers that something changed; handleAssistantBatch saves once at the end.
+  const batchingRef = useRef(false);
+  const newLogId = () => `log_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
   const [inspectors, setInspectors] = useState<{ id: string; name: string; title: string }[]>([]);
   const [engineers, setEngineers] = useState<{ id: string; name: string; title: string }[]>([]);
@@ -200,6 +222,8 @@ export default function App() {
     }
     return [];
   });
+  const plannedPoolsRef = useRef<PlannedPool[]>(plannedPools);
+  useEffect(() => { plannedPoolsRef.current = plannedPools; }, [plannedPools]);
   const [employees, setEmployees] = useState<Employee[]>(() => {
     const raw = localStorage.getItem('apex_employees');
     if (raw) {
@@ -1243,6 +1267,7 @@ export default function App() {
     updatedMonthlyTargets = monthlyTargets,
     updatedEmployees = employees
   ) => {
+    if (batchingRef.current) return; // handleAssistantBatch saves everything together at the end
     // Safety: never wipe existing data with empty arrays from stale closures
     const safePools = updatedPools.length > 0 ? updatedPools : (pools.length > 0 ? pools : updatedPools);
     const safePlanned = updatedPlannedPools.length > 0 ? updatedPlannedPools : (plannedPools.length > 0 ? plannedPools : updatedPlannedPools);
@@ -1554,9 +1579,12 @@ export default function App() {
   // State update dispatchers for dynamically changing names
   // ── QC Defect handlers ────────────────────────────────────────────────────
   const handleLogDefect = (defect: QCDefect) => {
-    const updated = [defect, ...qcDefects];
-    setQcDefects(updated);
-    localStorage.setItem('apex_qc_defects', JSON.stringify(updated));
+    // From `prev`, not `qcDefects`: several defects logged one after another must all stay on screen.
+    setQcDefects(prev => {
+      const updated = [defect, ...prev];
+      localStorage.setItem('apex_qc_defects', JSON.stringify(updated));
+      return updated;
+    });
     dbSaveQcDefect(defect).catch(console.error);
   };
 
@@ -3332,8 +3360,11 @@ export default function App() {
     // job. Most stages cap this at 1 (matching the old activePoolId-only
     // gate); Mosaic (door_cutting) allows up to 3 concurrent, since glue
     // drying time means a team can start a new pool instead of sitting idle.
-    const team = teamsRef.current.find(t => t.id === teamId);
-    if (!team) return;
+    const storedTeam = teamsRef.current.find(t => t.id === teamId);
+    if (!storedTeam) return;
+    // SELF-HEAL: a pool QC already passed must not use up this team's slot. The cleaned team record
+    // is saved together with the new claim below.
+    const team = releaseFinishedClaims(storedTeam, poolsRef.current, stageId);
     let maxClaims = getMaxConcurrentClaims(stageId);
     // Steel Fabrication through Lamination: allow exactly one extra claim,
     // but only once the team's currently-held pool at this same stage has
@@ -3377,7 +3408,7 @@ export default function App() {
     // into extraPoolIds for stages that allow more than 1 concurrent claim)
     const updatedTeams = teamsRef.current.map(t => {
       if (t.id === teamId) {
-        return { ...t, status: 'BUSY' as const, ...addClaimedPool(t, poolId) };
+        return { ...team, status: 'BUSY' as const, ...addClaimedPool(team, poolId) };
       }
       return t;
     });
@@ -3424,7 +3455,7 @@ export default function App() {
     updatedPools[poolIndex] = pool;
 
     const newLog: ActivityLog = {
-      id: `log_${Date.now()}`,
+      id: newLogId(),
       timestamp: new Date().toISOString(),
       poolId: pool.id,
       poolNo: pool.poolNo,
@@ -3435,11 +3466,12 @@ export default function App() {
       operatorName: inspectorName,
       notes: `QC HOLD placed on pool at [${currentStage}]${reason ? ` — Reason: ${reason}` : ''}. Pool cannot be claimed until released.`,
     };
-    const updatedLogs = [...logs, newLog];
+    const updatedLogs = [...logsRef.current, newLog];
 
     setPools(updatedPools);
     poolsRef.current = updatedPools;
     setLogs(updatedLogs);
+    logsRef.current = updatedLogs;
     saveState(updatedPools, teams, updatedLogs);
   };
 
@@ -3469,7 +3501,7 @@ export default function App() {
     updatedPools[poolIndex] = pool;
 
     const newLog: ActivityLog = {
-      id: `log_${Date.now()}`,
+      id: newLogId(),
       timestamp: new Date().toISOString(),
       poolId: pool.id,
       poolNo: pool.poolNo,
@@ -3480,11 +3512,12 @@ export default function App() {
       operatorName: inspectorName,
       notes: `QC HOLD released. Pool is available to be claimed again.`,
     };
-    const updatedLogs = [...logs, newLog];
+    const updatedLogs = [...logsRef.current, newLog];
 
     setPools(updatedPools);
     poolsRef.current = updatedPools;
     setLogs(updatedLogs);
+    logsRef.current = updatedLogs;
     saveState(updatedPools, teams, updatedLogs);
   };
 
@@ -3871,7 +3904,7 @@ export default function App() {
     });
 
     const stageIndex = STAGES.findIndex(s => s.id === stageId);
-    let updatedPlans = [...plannedPools];
+    let updatedPlans = [...plannedPoolsRef.current];
     let unlockedStageName = 'Final Completion Shipment';
     let advanced = false;
 
@@ -3893,10 +3926,11 @@ export default function App() {
           unlockedStageName = nextIndex < STAGES.length ? STAGES[nextIndex].name : 'Final Completion Shipment';
           if (nextIndex >= STAGES.length) {
             pool.completedAt = new Date().toISOString();
-            updatedPlans = plannedPools.map(pp =>
+            updatedPlans = plannedPoolsRef.current.map(pp =>
               pp.releasedPoolId === pool.id ? { ...pp, status: 'COMPLETED' as const } : pp
             );
             setPlannedPools(updatedPlans);
+            plannedPoolsRef.current = updatedPlans;
           }
         }
       }
@@ -3911,10 +3945,11 @@ export default function App() {
         // If advanced past all stages, stamp completedAt and update corresponding PlannedPool
         if (nextIndex >= STAGES.length) {
           pool.completedAt = new Date().toISOString();
-          updatedPlans = plannedPools.map(pp => 
+          updatedPlans = plannedPoolsRef.current.map(pp => 
             pp.releasedPoolId === pool.id ? { ...pp, status: 'COMPLETED' as const } : pp
           );
           setPlannedPools(updatedPlans);
+          plannedPoolsRef.current = updatedPlans;
         }
       }
     }
@@ -3930,7 +3965,7 @@ export default function App() {
     })();
 
     const newLog: ActivityLog = {
-      id: `log_${Date.now()}`,
+      id: newLogId(),
       timestamp: new Date().toISOString(),
       poolId: pool.id,
       poolNo: pool.poolNo,
@@ -3944,13 +3979,14 @@ export default function App() {
       inspectorPicture
     };
 
-    const updatedLogs = [...logs, newLog];
+    const updatedLogs = [...logsRef.current, newLog];
 
     setPools(updatedPools);
     poolsRef.current = updatedPools; // keep ref in sync for any immediately-following action
     setTeams(updatedTeams);
     teamsRef.current = updatedTeams; // keep ref in sync for any immediately-following action
     setLogs(updatedLogs);
+    logsRef.current = updatedLogs;
     saveState(updatedPools, updatedTeams, updatedLogs, inspectors, engineers, updatedPlans);
   };
 
@@ -4008,7 +4044,7 @@ export default function App() {
     });
 
     const newLog: ActivityLog = {
-      id: `log_${Date.now()}`,
+      id: newLogId(),
       timestamp: new Date().toISOString(),
       poolId: pool.id,
       poolNo: pool.poolNo,
@@ -4022,13 +4058,14 @@ export default function App() {
       inspectorPicture
     };
 
-    const updatedLogs = [...logs, newLog];
+    const updatedLogs = [...logsRef.current, newLog];
 
     setPools(updatedPools);
     poolsRef.current = updatedPools; // keep ref in sync for any immediately-following action
     setTeams(updatedTeams);
     teamsRef.current = updatedTeams; // keep ref in sync for any immediately-following action
     setLogs(updatedLogs);
+    logsRef.current = updatedLogs;
     saveState(updatedPools, updatedTeams, updatedLogs);
   };
 
@@ -4251,23 +4288,24 @@ export default function App() {
 
     // Advance pool to the next stage index
     const stageIndex = STAGES.findIndex(s => s.id === stageId);
-    let updatedPlans = [...plannedPools];
+    let updatedPlans = [...plannedPoolsRef.current];
     const nextIndex = stageIndex + 1;
     if (stageIndex === pool.currentStageIndex) {
       pool.currentStageIndex = nextIndex;
 
       if (nextIndex >= STAGES.length) {
         pool.completedAt = new Date().toISOString();
-        updatedPlans = plannedPools.map(pp => 
+        updatedPlans = plannedPoolsRef.current.map(pp => 
           pp.releasedPoolId === pool.id ? { ...pp, status: 'COMPLETED' as const } : pp
         );
         setPlannedPools(updatedPlans);
+        plannedPoolsRef.current = updatedPlans;
       }
     }
 
     const labelStr = option === 'SKIPPED' ? 'SKIPPED FOR NOW' : 'WILL BE CARRY ON SITE';
     const newLog: ActivityLog = {
-      id: `log_${Date.now()}`,
+      id: newLogId(),
       timestamp: new Date().toISOString(),
       poolId: pool.id,
       poolNo: pool.poolNo,
@@ -4278,14 +4316,82 @@ export default function App() {
       notes: `STAGE DISPATCH ACTION: Marked as ${labelStr}. Advanced and unlocked next stage: ${nextIndex < STAGES.length ? STAGES[nextIndex].name : 'Finished Shipment'}`
     };
 
-    const updatedLogs = [...logs, newLog];
+    const updatedLogs = [...logsRef.current, newLog];
 
     setPools(updatedPools);
     poolsRef.current = updatedPools; // keep ref in sync for any immediately-following action
     setTeams(updatedTeams);
     teamsRef.current = updatedTeams; // keep ref in sync for any immediately-following action
     setLogs(updatedLogs);
+    logsRef.current = updatedLogs;
     saveState(updatedPools, updatedTeams, updatedLogs, inspectors, engineers, updatedPlans);
+  };
+
+  // ── MAT Assistant: run an approved card ─────────────────────────────────────
+  // Uses the same handlers as the normal buttons, so every rule (parallel stages, team release,
+  // rework, activity log) is identical. All pool / team / log changes are saved together, once:
+  // saving after each pool would make this device collide with its own previous save and show
+  // "changed by someone else". All defects are saved together as well.
+  const handleAssistantBatch = (actions: AssistantAction[], checklists: Record<string, ChecklistResult>): BatchResult => {
+    const allowed = PORTAL_ACTIONS[currentRole] || [];
+    const by = loggedInUser?.displayName || '';
+    if (!by) return { done: [], skipped: [], error: 'Your session has expired. Please log out and sign in again.' };
+    if (!cloudHydratedRef.current) return { done: [], skipped: [], error: 'The latest data has not loaded from the cloud yet. Nothing was changed. Please wait a moment and try again.' };
+    // Defects first, so a pool's defect is on record before the pool moves on.
+    const order: AssistantAction['type'][] = ['log_defect', 'release_defect', 'reject', 'approve', 'release_hold', 'hold', 'skip_stage', 'carry_on_site'];
+    const queue = [...actions].sort((x, y) => order.indexOf(x.type) - order.indexOf(y.type));
+    const before = { pools: poolsRef.current, teams: teamsRef.current, logs: logsRef.current, plans: plannedPoolsRef.current };
+    const done: AssistantAction[] = [];
+    const skipped: BatchResult['skipped'] = [];
+    let defects = qcDefects;
+    const defectIds: string[] = [];
+    const now = new Date().toISOString();
+    const addDefect = (x: AssistantAction) => {
+      const id = `defect_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+      defects = [{
+        id, stageId: x.stageId, stageName: x.stageName, poolId: x.poolId, poolNo: x.poolNo, projectName: x.projectName, defectType: x.defectType!, severity: x.severity || 'minor',
+        status: x.defectOnHold ? 'on_hold' : 'open', loggedBy: by, loggedAt: now, notes: x.text || undefined,
+      }, ...defects];
+      defectIds.push(id);
+    };
+    batchingRef.current = true;
+    try {
+      for (const x of queue) {
+        const why = allowed.includes(x.type) ? stillValid(x, poolsRef.current, defects) : 'not allowed in this portal';
+        if (why) { skipped.push({ action: x, why }); continue; }
+        if (x.type === 'approve') handleApproveStage(x.poolId, x.stageId, by, x.text || 'Cleared with MAT Assistant', undefined, checklists[x.stageId]);
+        else if (x.type === 'reject') { handleRejectStage(x.poolId, x.stageId, by, x.text); if (x.defectType) addDefect(x); }
+        else if (x.type === 'hold') handleHoldPool(x.poolId, by, x.text || undefined);
+        else if (x.type === 'release_hold') handleReleaseHold(x.poolId, by);
+        else if (x.type === 'skip_stage') handleSkipOrCarryOnSite(x.poolId, x.stageId, 'SKIPPED', by);
+        else if (x.type === 'carry_on_site') handleSkipOrCarryOnSite(x.poolId, x.stageId, 'CARRIED_ON_SITE', by);
+        else if (x.type === 'log_defect') addDefect(x);
+        else if (x.type === 'release_defect') {
+          defects = defects.map(q => (q.id === x.defectId ? { ...q, status: 'released' as const, releasedBy: by, releasedAt: now } : q));
+          defectIds.push(x.defectId!);
+        }
+        done.push(x);
+      }
+    } finally {
+      batchingRef.current = false;
+    }
+    if (poolsRef.current !== before.pools || teamsRef.current !== before.teams || logsRef.current !== before.logs) {
+      saveState(
+        poolsRef.current,
+        teamsRef.current !== before.teams ? teamsRef.current : teams,
+        logsRef.current,
+        inspectors, engineers,
+        plannedPoolsRef.current !== before.plans ? plannedPoolsRef.current : plannedPools,
+      );
+    }
+    if (defectIds.length > 0) {
+      setQcDefects(defects);
+      try { localStorage.setItem('apex_qc_defects', JSON.stringify(defects)); } catch { /* storage full or blocked */ }
+      saveChangedCollectionsToFirestore({ qcDefects: defects }, { qcDefects: defectIds })
+        .then((result) => { if (result?.queued) setPendingWriteCount(getPendingWriteCount()); })
+        .catch((err: any) => { console.error('Defect save error:', err); setFirebaseStatus('error'); setFirebaseError(err?.message || String(err)); });
+    }
+    return { done, skipped };
   };
 
   // ── Reverse a "Skip For Now" / "Will Carry on Site" mark ─────────────────────
@@ -5085,6 +5191,20 @@ export default function App() {
           />
         )}
         </Fragment>
+        {/* Chat assistant. Look-ups use only what this portal already has; changes need the Approve button. */}
+        {loggedInUser && !stationLock.isLocked && assistantAvailable(currentRole) && (currentRole !== 'section_supervisor' || !!checkedInSupervisor) && (
+          <MatAssistant
+            role={currentRole}
+            userName={currentRole === 'section_supervisor' ? checkedInSupervisor!.name : loggedInUser.displayName}
+            pools={pools}
+            teams={teams}
+            logs={logs}
+            qcDefects={qcDefects}
+            employees={employees}
+            employeePunches={employeePunches}
+            onApprove={PORTAL_ACTIONS[currentRole] ? handleAssistantBatch : undefined}
+          />
+        )}
         </>)}
 
       </main>

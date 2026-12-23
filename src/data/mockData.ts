@@ -131,6 +131,15 @@ export const allowsExtraClaimWhileAwaitingQC = (stageId: StageId): boolean =>
 export const isPoolAwaitingQcAtStage = (pool: { stageHistory: Record<string, { status?: string } | undefined> } | undefined, stageId: StageId): boolean =>
   !!pool && pool.stageHistory[stageId]?.status === 'PENDING_INSPECTION';
 
+// True when a pool a team still "holds" is really finished at that team's stage. The team record and
+// the pool record are saved separately, so a weak connection or a second device can leave the passed
+// pool on the team. Such a pool must never count as work or block the team's next claim.
+// (SKIPPED is not included: a skipped stage can be claimed again later and keeps that status until work starts.)
+export const isClaimFinished = (pool: { stageHistory: Record<string, { status?: string } | undefined> } | undefined, stageId: string): boolean => {
+  const status = pool?.stageHistory?.[canonicalStageId(stageId)]?.status;
+  return status === 'APPROVED' || status === 'CARRIED_ON_SITE';
+};
+
 // Generate teams based on STAGES
 export const generateDefaultTeams = (): Team[] => {
   const teams: Team[] = [];

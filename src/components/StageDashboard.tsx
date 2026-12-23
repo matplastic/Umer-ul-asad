@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pool, StageId, Team, StageDefinition } from '../types';
-import { STAGES, DUAL_STAGE_IDS, getDualGroupForIndex, getMaxConcurrentClaims, UNLIMITED_CLAIMS, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage } from '../data/mockData';
+import { STAGES, DUAL_STAGE_IDS, getDualGroupForIndex, getMaxConcurrentClaims, UNLIMITED_CLAIMS, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage, isClaimFinished } from '../data/mockData';
 import { Play, CheckSquare, Users, AlertTriangle, Clock, ChevronRight, Compass, Printer, X, Cloud, Loader2, CheckCircle2, Eye, RefreshCw, PauseCircle } from 'lucide-react';
 import { uploadToGoogleDrive } from '../lib/googleDrive';
 import { QCDefectBadge, QCDefect } from './QCDefectPanel';
@@ -209,7 +209,12 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
   // whichever in-progress pool in this stage actually lists this team as its
   // stageHistory.teamId, so the workstation card can't show "Ready for New
   // Work" while the team is clearly mid-task elsewhere.
-  const claimedIds = activeTeam ? [activeTeam.activePoolId, ...(activeTeam.extraPoolIds || [])].filter(Boolean) as string[] : [];
+  // Pools QC already passed are ignored (see isClaimFinished): they used to stay on this card with a
+  // "Pass" badge and lock the Claim button. The claim handler removes them from the team for good.
+  const claimedIds = activeTeam
+    ? Array.from(new Set([activeTeam.activePoolId, ...(activeTeam.extraPoolIds || [])].filter(Boolean) as string[]))
+        .filter((id) => !isClaimFinished(pools.find((p) => p.id === id), stage.id))
+    : [];
   const myClaimedPools = claimedIds.length > 0
     ? claimedIds.map((id) => pools.find((p) => p.id === id)).filter((p): p is Pool => Boolean(p))
     : (activeTeam
@@ -248,6 +253,9 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
           return st === 'IN_PROGRESS' || st === 'REJECTED' || st === 'PENDING_INSPECTION';
         })
     : [];
+
+  // The stored status can lag behind in the same way, so a team with nothing in hand is shown as ready.
+  const teamIsIdle = !!activeTeam && (activeTeam.status === 'IDLE' || (myClaimedPools.length === 0 && myReworkPools.length === 0));
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -400,10 +408,10 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                   <div>
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Current Status</span>
                     <span className={`text-xs font-semibold inline-flex items-center gap-1 mt-0.5 ${
-                      activeTeam.status === 'IDLE' ? 'text-emerald-600' : 'text-amber-600'
+                      teamIsIdle ? 'text-emerald-600' : 'text-amber-600'
                     }`}>
-                      <span className={`h-1.5 w-1.5 rounded-full ${activeTeam.status === 'IDLE' ? 'bg-emerald-500' : 'bg-amber-500 animate-ping'}`} />
-                      {activeTeam.status === 'IDLE' ? 'Ready for New Work' : 'Currently Active'}
+                      <span className={`h-1.5 w-1.5 rounded-full ${teamIsIdle ? 'bg-emerald-500' : 'bg-amber-500 animate-ping'}`} />
+                      {teamIsIdle ? 'Ready for New Work' : 'Currently Active'}
                     </span>
                   </div>
                   <span className="font-mono text-[10px] bg-slate-200/55 px-2 py-0.5 rounded font-black text-slate-500">
