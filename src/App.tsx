@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Fragment } from 'react';
+import { useState, useEffect, useMemo, useRef, Fragment } from 'react';
 import { Pool, StageId, Team, ActivityLog, ViewRole, PoolOrientation, PlannedPool, ProjectSummary, MonthlyTarget, Employee, TrolleyProduction, RecycleBinItem, EmployeePunch, COMPANIES, ChecklistResult, StageHistory, MosaicSectionKey } from './types';
 import { getUnpublishBlocker } from './lib/unpublish';
 import { getMosaicSections, getMosaicSectionDef, isMosaicRework, allSectionsDone, isSectionLocked, mosaicSectionFor, MOSAIC_SECTION_KEYS } from './lib/mosaicSections';
@@ -6,7 +6,7 @@ import StoreModule from './components/StoreModule';
 import ProcurementPortal from './components/ProcurementPortal';
 import { ScrollButtons } from './components/ScrollButtons';
 import SupervisorPortal from './components/SupervisorPortal';
-import { STAGES, getDualGroupForStage, getDualGroupForIndex, getInitialData, createEmptyHistory, getMaxConcurrentClaims, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage, isClaimFinished } from './data/mockData';
+import { STAGES, getDualGroupForStage, getDualGroupForIndex, getInitialData, createEmptyHistory, getMaxConcurrentClaims, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage, isClaimFinished, releaseFinishedPools } from './data/mockData';
 import { RoleSelector, RoleContextPanel, TopBar } from './components/RoleSelector';
 import { FavoritesBar } from './components/FavoritesBar';
 import { requestFavoriteTab } from './lib/favorites';
@@ -52,6 +52,7 @@ import {
   dbDeleteEmployee,
   dbSaveCompanies,
   dbSyncTeams,
+  dbReleaseFinishedTeamPools,
   reconcileTeamsForRestore,
   flushPendingWrites,
   getPendingWriteCount,
@@ -1050,6 +1051,27 @@ export default function App() {
       }
     };
   }, [loggedInUser?.id]);
+
+  // SELF-HEAL for "pool passed by QC but the old team is still stuck on it": the pool and the team are
+  // saved separately, so a weak connection or an old tablet can leave the passed pool on the team.
+  // Any open ERP screen repairs the cloud record itself. The few seconds' wait lets a normal save arrive
+  // first; the repair re-checks the live records and is tried again each minute until it succeeds.
+  const stuckTeamIds = useMemo(() => {
+    const byId = new Map<string, Pool>(pools.map(p => [p.id, p] as [string, Pool]));
+    return teams.filter(t => releaseFinishedPools(t, id => byId.get(id)) !== t).map(t => t.id).sort().join('|');
+  }, [teams, pools]);
+  useEffect(() => {
+    if (!loggedInUser || !stuckTeamIds) return;
+    const repair = () => {
+      if (!cloudHydratedRef.current || !teamsVerifiedRef.current) return;
+      stuckTeamIds.split('|').forEach(id => {
+        dbReleaseFinishedTeamPools(id).catch(err => console.warn(`[stuck team repair] ${id} will be tried again:`, err));
+      });
+    };
+    const first = setTimeout(repair, 5000 + Math.random() * 5000);
+    const again = setInterval(repair, 60000);
+    return () => { clearTimeout(first); clearInterval(again); };
+  }, [stuckTeamIds, loggedInUser?.id]);
 
   // SELF-HEAL for the "same pool number, same project, twice" bug: a plan
   // still marked PLANNED although a live pool with that exact project +

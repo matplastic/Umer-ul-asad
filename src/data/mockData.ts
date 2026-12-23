@@ -140,6 +140,17 @@ export const isClaimFinished = (pool: { stageHistory: Record<string, { status?: 
   return status === 'APPROVED' || status === 'CARRIED_ON_SITE';
 };
 
+// Takes every pool that is finished at the team's stage off the team record. Returns the SAME object
+// when there is nothing to clean, otherwise a cleaned copy (free again when nothing is left in hand).
+export const releaseFinishedPools = (team: Team, getPool: (id: string) => Parameters<typeof isClaimFinished>[0]): Team => {
+  const done = (id?: string | null) => !!id && isClaimFinished(getPool(id), team.stageId);
+  const held = [team.activePoolId, ...(team.extraPoolIds || [])];
+  const rework = team.reworkPoolIds || [];
+  if (!held.some(done) && !rework.some(done)) return team;
+  const [activePoolId = null, ...extraPoolIds] = Array.from(new Set(held.filter((id): id is string => !!id && !done(id))));
+  return { ...team, activePoolId, extraPoolIds, reworkPoolIds: rework.filter((id) => !done(id)), status: activePoolId ? team.status : 'IDLE' };
+};
+
 // Generate teams based on STAGES
 export const generateDefaultTeams = (): Team[] => {
   const teams: Team[] = [];

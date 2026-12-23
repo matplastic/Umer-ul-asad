@@ -9,6 +9,7 @@ import { shardCountFor, shardDocNamesFor, splitIntoShards, mergeLegacy } from '.
 import { BACKUP_DOC_IDS, runRestore, chunkByBytes, RestoreMode, RestoreReportRow } from './backupSets';
 import { Pool, Team, ActivityLog, PlannedPool, ProjectSummary, MonthlyTarget, Employee, TrolleyProduction, RecycleBinItem, EmployeePunch, Material, BOMItem, MaterialRequest, FloorStock, StockAdjustment, Supplier, SECTION_DEFINITIONS, SUPERVISOR_SECTIONS, MaterialReturn, CompanyAsset, InventoryDeletionLog, ChecklistTemplate } from '../types';
 import { scheduleStockAlertCheck } from './stockAlerts';
+import { releaseFinishedPools } from '../data/mockData';
 // NOTE: clientDb now comes from googleDrive.ts, which is the ONLY place
 // Firestore is initialized (via initializeFirestore with long-polling
 // forced on). Do NOT call getFirestore(app) here — see googleDrive.ts.
@@ -1346,9 +1347,20 @@ function savePendingWrites(queue: PendingWrite[]) {
 }
 
 function queuePendingWrite(docName: string, data: any[], ids?: string[]) {
-  // Collapse to one pending entry per collection — the newest attempt
-  // already contains everything the older queued one was trying to save.
-  const queue = loadPendingWrites().filter((pw) => pw.docName !== docName);
+  // One pending entry per collection. The newest attempt does NOT contain what an older one was
+  // saving: each entry only sends its own `ids`. Dropping the older entry lost its records for good —
+  // e.g. pass pool A, then pool B on a weak connection: team A was never released in the cloud and
+  // stayed stuck on a passed pool. So the ids of both are kept, each with its latest queued record.
+  const all = loadPendingWrites();
+  const older = all.find((pw) => pw.docName === docName);
+  const queue = all.filter((pw) => pw.docName !== docName);
+  if (older?.ids && ids && docName !== 'logs') {
+    const newer = new Set(ids);
+    const carried = older.ids.filter((id) => !newer.has(id));
+    const carriedSet = new Set(carried);
+    data = [...data.filter((r: any) => !carriedSet.has(r?.id)), ...older.data.filter((r: any) => carriedSet.has(r?.id))];
+    ids = [...ids, ...carried];
+  }
   queue.push({ docName, data, ids, queuedAt: Date.now() });
   savePendingWrites(queue);
 }
@@ -1525,6 +1537,30 @@ export function getPendingWriteCount(): number {
 // Retries every queued write. Safe to call repeatedly (e.g. on a timer or
 // on the 'online' event) — entries that still fail simply stay queued for
 // the next attempt, entries that succeed are removed.
+// AUTOMATIC REPAIR: takes pools that QC already passed off a team's record in the cloud, so nobody has
+// to edit Firebase by hand. Runs in a transaction on the LIVE team and pool records: a pool that is
+// still being worked on is never touched, and several devices doing this at once cannot clash.
+// Returns true when something was repaired.
+export async function dbReleaseFinishedTeamPools(teamId: string): Promise<boolean> {
+  if (apiBase() || !isCollectionBacked('teams') || !isCollectionBacked('pools')) return false;
+  return runTransaction(clientDb, async (transaction) => {
+    const ref = doc(clientDb, 'teams', String(teamId));
+    const snap = await transaction.get(ref);
+    if (!snap.exists()) return false;
+    const team = snap.data() as Team;
+    const ids = Array.from(new Set([team.activePoolId, ...(team.extraPoolIds || []), ...(team.reworkPoolIds || [])].filter((id): id is string => !!id)));
+    const pools = new Map<string, any>();
+    for (const id of ids) {
+      const p = await transaction.get(doc(clientDb, 'pools', id));
+      if (p.exists()) pools.set(id, p.data());
+    }
+    const clean = releaseFinishedPools(team, (id) => pools.get(id));
+    if (clean === team) return false;
+    transaction.update(ref, { status: clean.status, activePoolId: clean.activePoolId ?? null, extraPoolIds: clean.extraPoolIds || [], reworkPoolIds: clean.reworkPoolIds || [] });
+    return true;
+  });
+}
+
 export async function flushPendingWrites(): Promise<{
   flushed: number;
   remaining: number;
