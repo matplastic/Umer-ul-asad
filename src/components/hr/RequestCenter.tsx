@@ -162,7 +162,7 @@ export const RequestCenter: React.FC<Props> = ({ employees, user, onGoLetters })
           {otRows.length === 0 ? <Empty text="No approved overtime for this month." /> : (
             <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="text-left text-[11px] uppercase text-slate-400 border-b border-slate-100"><th className="px-4 py-2">Employee</th><th className="px-4 py-2 text-right">Normal OT (×1.22)</th><th className="px-4 py-2 text-right">Sunday OT (×1.50)</th><th className="px-4 py-2 text-right">Requests</th></tr></thead>
+                <thead><tr className="text-left text-[11px] uppercase text-slate-400 border-b border-slate-100"><th className="px-4 py-2">Employee</th><th className="px-4 py-2 text-right">Normal OT (×1.25)</th><th className="px-4 py-2 text-right">Sunday OT (×1.50)</th><th className="px-4 py-2 text-right">Requests</th></tr></thead>
                 <tbody className="divide-y divide-slate-50">
                   {otRows.map(r => <tr key={r.name}><td className="px-4 py-2 font-semibold text-slate-800">{r.name}</td><td className="px-4 py-2 text-right">{r.normal}</td><td className="px-4 py-2 text-right">{r.sunday}</td><td className="px-4 py-2 text-right text-slate-400">{r.n}</td></tr>)}
                 </tbody>

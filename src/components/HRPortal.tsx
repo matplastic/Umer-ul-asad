@@ -67,7 +67,7 @@ import { NameUpdateModal } from './hr/NameUpdateByCode';
 import { DuplicateNamesModal } from './hr/DuplicateNames';
 import { EmployeeSearchSelect } from './hr/EmployeeSearchSelect';
 import { HRSandboxProvider, DemoRecords } from './hr/HRDemo';
-import { useHRCollection, HRRequest, HRHoliday, loanDueIn, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions, logAudit } from '../lib/hrStore';
+import { useHRCollection, HRRequest, HRHoliday, loanDueIn, NORMAL_OT_RATE, normalOtRateOf, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions, logAudit } from '../lib/hrStore';
 import { composeLetter, exportLetterPdf } from '../lib/hrPdf';
 import {
   listUserAccounts, createUserAccount, updateUserAccount,
@@ -119,9 +119,10 @@ interface PayrollRecord {
   allowances: number;
   // Overtime hours worked, split by rate. Pay for both is computed off the
   // basic salary's hourly rate (basic / 30 / 8), not off an arbitrary rate
-  // typed in each time — normal OT is always basic-hourly × 1.22, Sunday OT
+  // typed in each time — normal OT is basic-hourly × normalOtRate, Sunday OT
   // is always basic-hourly × 1.50.
   normalOtHours: number;
+  normalOtRate?: number; // missing on entries saved at the old 1.22 rate
   sundayOtHours: number;
   deductions: number;
   netSalary: number;
@@ -133,7 +134,6 @@ interface PayrollRecord {
   overtimeRate?: number;
 }
 
-const NORMAL_OT_MULTIPLIER = 1.22;
 const SUNDAY_OT_MULTIPLIER = 1.50;
 
 // Standard basic-salary-based hourly rate: monthly basic / 30 days / 8 hours.
@@ -146,7 +146,7 @@ function computePayrollNet(p: {
   normalOtHours?: number; sundayOtHours?: number; deductions?: number;
 }): { normalOtPay: number; sundayOtPay: number; net: number } {
   const hourly = hourlyRateFromBasic(p.baseSalary || 0);
-  const normalOtPay = (p.normalOtHours || 0) * hourly * NORMAL_OT_MULTIPLIER;
+  const normalOtPay = (p.normalOtHours || 0) * hourly * NORMAL_OT_RATE;
   const sundayOtPay = (p.sundayOtHours || 0) * hourly * SUNDAY_OT_MULTIPLIER;
   const net = (p.baseSalary || 0) + (p.allowances || 0) + normalOtPay + sundayOtPay - (p.deductions || 0);
   return { normalOtPay, sundayOtPay, net };
@@ -2701,6 +2701,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         baseSalary: form.baseSalary || 0,
         allowances: form.allowances || 0,
         normalOtHours: form.normalOtHours || 0,
+        normalOtRate: NORMAL_OT_RATE,
         sundayOtHours: form.sundayOtHours || 0,
         deductions: form.deductions || 0,
         netSalary: net,
@@ -2786,7 +2787,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                 {[
                   { label: 'Base Salary (AED) *', key: 'baseSalary' },
                   { label: 'Allowances (AED)', key: 'allowances' },
-                  { label: 'Normal Overtime Hours (× 1.22)', key: 'normalOtHours' },
+                  { label: 'Normal Overtime Hours (× 1.25)', key: 'normalOtHours' },
                   { label: 'Sunday Overtime Hours (× 1.50)', key: 'sundayOtHours' },
                   { label: 'Deductions (AED)', key: 'deductions' },
                 ].map(f => (
@@ -2838,7 +2839,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               ) : filtered.map(p => {
                 const hourly = hourlyRateFromBasic(p.baseSalary);
                 const hasSplitOt = p.normalOtHours !== undefined || p.sundayOtHours !== undefined;
-                const normalOtPay = hasSplitOt ? (p.normalOtHours || 0) * hourly * NORMAL_OT_MULTIPLIER : (p.overtimeHours || 0) * (p.overtimeRate || 0);
+                const normalOtPay = hasSplitOt ? (p.normalOtHours || 0) * hourly * normalOtRateOf(p) : (p.overtimeHours || 0) * (p.overtimeRate || 0);
                 const sundayOtPay = hasSplitOt ? (p.sundayOtHours || 0) * hourly * SUNDAY_OT_MULTIPLIER : 0;
                 return (
                 <tr key={p.id} className="hover:bg-slate-50">

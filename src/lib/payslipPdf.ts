@@ -1,12 +1,12 @@
 // ───────────────────────────────────────────────────────────
 // MAT-ERP — Payslip PDF (one page per employee; many employees → one PDF).
-// Same overtime rules as the Payroll tab: normal OT = basic ÷ 30 ÷ 8 × 1.22, Sunday OT × 1.50.
+// Same overtime rules as the Payroll tab: normal OT = basic ÷ 30 ÷ 8 × the rate saved on the entry, Sunday OT × 1.50.
 // ───────────────────────────────────────────────────────────
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { PDF_COLORS, loadLogo } from './pdfTheme';
 import { amountInWords } from './wps';
-import { fmtD } from './hrStore';
+import { fmtD, normalOtRateOf } from './hrStore';
 
 export interface PayslipData {
   companyName: string;
@@ -15,25 +15,27 @@ export interface PayslipData {
   employee: { id: string; name: string; department?: string; designation?: string; joiningDate?: string; paymentMode?: string; bankName?: string; iban?: string };
   base: number; allowances: number;
   normalOtHours: number; sundayOtHours: number;
+  normalOtRate?: number;
   deductions: number;
   net: number;
   status?: string; paidAt?: string;
   unpaidLeaveDays?: number;
 }
 
-const NORMAL = 1.22, SUNDAY = 1.5;
+const SUNDAY = 1.5;
 const aed = (n: number) => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const monthLabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
 export function payslipLines(d: PayslipData) {
   const hourly = d.base / 30 / 8;
-  const normalPay = Math.round(d.normalOtHours * hourly * NORMAL * 100) / 100;
+  const normalRate = normalOtRateOf(d);
+  const normalPay = Math.round(d.normalOtHours * hourly * normalRate * 100) / 100;
   const sundayPay = Math.round(d.sundayOtHours * hourly * SUNDAY * 100) / 100;
   const computed = Math.round((d.base + d.allowances + normalPay + sundayPay - d.deductions) * 100) / 100;
   const adjustment = Math.round((d.net - computed) * 100) / 100;   // only non-zero for old/edited records
   const earnings = d.base + d.allowances + normalPay + sundayPay + (adjustment > 0 ? adjustment : 0);
   const deductions = d.deductions + (adjustment < 0 ? -adjustment : 0);
-  return { hourly, normalPay, sundayPay, adjustment, earnings, deductions };
+  return { hourly, normalRate, normalPay, sundayPay, adjustment, earnings, deductions };
 }
 
 function drawPage(doc: jsPDF, d: PayslipData, logo: Awaited<ReturnType<typeof loadLogo>>) {
@@ -65,7 +67,7 @@ function drawPage(doc: jsPDF, d: PayslipData, logo: Awaited<ReturnType<typeof lo
 
   // earnings
   const earn: (string | number)[][] = [['Basic salary', '', aed(d.base)], ['Allowances', '', aed(d.allowances)]];
-  if (d.normalOtHours) earn.push([`Overtime (normal ×${NORMAL})`, `${d.normalOtHours} h × ${aed(L.hourly * NORMAL)}`, aed(L.normalPay)]);
+  if (d.normalOtHours) earn.push([`Overtime (normal ×${L.normalRate})`, `${d.normalOtHours} h × ${aed(L.hourly * L.normalRate)}`, aed(L.normalPay)]);
   if (d.sundayOtHours) earn.push([`Overtime (Sunday ×${SUNDAY})`, `${d.sundayOtHours} h × ${aed(L.hourly * SUNDAY)}`, aed(L.sundayPay)]);
   if (L.adjustment > 0) earn.push(['Adjustment', '', aed(L.adjustment)]);
   earn.push(['TOTAL EARNINGS', '', aed(L.earnings)]);

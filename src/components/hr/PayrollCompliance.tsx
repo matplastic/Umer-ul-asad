@@ -53,7 +53,7 @@ export const PayrollCompliance: React.FC<Props> = ({ employees, payroll, leaves,
     return {
       companyName: settings.companyName, companyAddress: settings.address, month: r.month,
       employee: { id: r.employeeId, name: e?.name || r.employeeName || '', department: e?.department, designation: p?.designation || e?.role || undefined, joiningDate: p?.joiningDate, paymentMode: p?.paymentMode, bankName: p?.bankName, iban: p?.iban },
-      base: r.baseSalary || 0, allowances: r.allowances || 0, normalOtHours: r.normalOtHours || 0, sundayOtHours: r.sundayOtHours || 0, deductions: r.deductions || 0, net: r.netSalary || 0,
+      base: r.baseSalary || 0, allowances: r.allowances || 0, normalOtHours: r.normalOtHours || 0, normalOtRate: r.normalOtRate, sundayOtHours: r.sundayOtHours || 0, deductions: r.deductions || 0, net: r.netSalary || 0,
       status: r.status, paidAt: r.paidAt, unpaidLeaveDays: unpaidLeaveDays(r.employeeId, r.month, leaves),
     };
   };
