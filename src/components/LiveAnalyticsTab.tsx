@@ -629,7 +629,7 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
   // ── project progress ──────────────────────────────────────────────────────
   const projectRows = useMemo(() => {
     const contract = new Map<string, number>();
-    projectsSummary.forEach(s => contract.set((s.projectName || '').trim().toLowerCase(), s.totalPools));
+    projectsSummary.forEach(s => contract.set((s.projectName || '').trim().toLowerCase(), s.contractPools ?? s.totalPools));
     const map = new Map<string, { project: string; total: number; active: number; ready: number; delivered: number; rejections: number; onHold: number; overdue: number }>();
     scoped.forEach(p => {
       const name = (p.projectName || 'Unassigned').trim();

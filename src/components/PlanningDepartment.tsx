@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useFavoriteNav } from '../lib/favorites';
 import { useTabReset } from '../hooks/useTabReset';
 import * as XLSX from 'xlsx';
+import { projectKey } from '../lib/projectRows';
 import { PlannedPool, Pool, PoolOrientation, ViewRole, ProjectSummary, MonthlyTarget, InventoryDeletionLog } from '../types';
 import { STAGES } from '../data/mockData';
 import { verifyCredentials } from '../lib/authClient';
@@ -3047,7 +3048,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     alert('Please enter a valid project name.');
                     return;
                   }
-                  const summaryId = projectsSummary.find(p => p.projectName.toLowerCase() === newProjName.trim().toLowerCase())?.id || 'prj-' + Date.now();
+                  const summaryId = projectsSummary.find(p => projectKey(p.projectName) === projectKey(newProjName))?.id || 'prj-' + Date.now();
                   const remaining = Math.max(0, newProjTotal - newProjDelivered);
                   
                   if (onSaveProjectSummary) {
@@ -3057,6 +3058,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       orientation: newProjOrientation,
                       poolType: newProjType,
                       totalPools: newProjTotal,
+                      contractPools: newProjTotal,
                       deliveredPools: newProjDelivered,
                       producedPools: newProjProduced,
                       remainingPools: remaining,
@@ -3162,7 +3164,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                             <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-md font-bold uppercase shrink-0 mr-1.5">{proj.poolType || 'Type 3'}</span>
                             <span className={`px-2 py-0.5 rounded-md font-bold uppercase shrink-0 ${proj.orientation === 'Mirror' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700'}`}>{proj.orientation}</span>
                           </td>
-                          <td className="py-3 px-3 text-center font-bold text-slate-800">{proj.totalPools}</td>
+                          <td className="py-3 px-3 text-center font-bold text-slate-800">
+                            {proj.totalPools}
+                            {proj.contractPools !== undefined && (
+                              <span className="block text-[9px] text-slate-400 font-normal">Contract {proj.contractPools}</span>
+                            )}
+                          </td>
                           <td className="py-3 px-3 text-center text-emerald-700 font-semibold bg-emerald-50/10">
                             {proj.deliveredPools}
                             <span className="block text-[9px] text-slate-400 font-normal">{percentDelivered}%</span>
@@ -3181,7 +3188,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                   setNewProjName(proj.projectName);
                                   setNewProjOrientation(proj.orientation as PoolOrientation);
                                   setNewProjType(proj.poolType || 'Type 3');
-                                  setNewProjTotal(proj.totalPools);
+                                  setNewProjTotal(proj.contractPools ?? proj.totalPools);
                                   setNewProjDelivered(proj.deliveredPools);
                                   setNewProjProduced(proj.producedPools);
                                   setNewProjNotes(proj.notes || '');

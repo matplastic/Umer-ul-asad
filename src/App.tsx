@@ -36,6 +36,7 @@ import { StageMergeGate } from './components/StageMergeGate';
 import { MatAssistant, type BatchResult } from './components/MatAssistant';
 import { assistantAvailable, PORTAL_ACTIONS, stillValid, type AssistantAction } from './lib/assistantTools';
 import { needsStageMerge } from './lib/stageMerge';
+import { buildProjectRows, countProjectPools, projectKey } from './lib/projectRows';
 import { Info, RotateCcw, AlertCircle, HelpCircle, Wifi, WifiOff, RefreshCw, ShieldAlert, CheckCircle2, X, Camera, HardHat } from 'lucide-react';
 import { initAuth, googleSignIn, googleSignInRedirect, googleSignOut, checkRedirectResult } from './lib/googleDrive';
 import { 
@@ -1128,6 +1129,12 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [pools, plannedPools]);
 
+  // What every project list shows: one row per project, counted from the real pools.
+  const projectRows = useMemo(
+    () => buildProjectRows(projectsSummary, pools, plannedPools),
+    [projectsSummary, pools, plannedPools]
+  );
+
   // ONE-TIME BACKFILL: projects that were created before the projectsSummary
   // sync existed on handleCreatePool/handleCreatePoolBatch (e.g. Tiger,
   // Skyros, Miami) have pools in `pools`/`plannedPools` but no row in
@@ -1140,12 +1147,9 @@ export default function App() {
     if (!cloudHydratedRef.current) return;
     if (pools.length === 0 && plannedPools.length === 0) return;
 
-    const allProjNames = Array.from(new Set([
-      ...pools.map(p => p.projectName.toLowerCase()),
-      ...plannedPools.map(p => p.projectName.toLowerCase())
-    ]));
-    const missingProjNames = allProjNames.filter(
-      proj => !projectsSummary.some(s => s.projectName.toLowerCase() === proj)
+    const counts = countProjectPools(pools, plannedPools);
+    const missingProjNames = Array.from(counts.keys()).filter(
+      proj => proj && !projectsSummary.some(s => projectKey(s.projectName) === proj)
     );
 
     if (missingProjNames.length === 0) {
@@ -1155,15 +1159,14 @@ export default function App() {
 
     const updatedProjects = [...projectsSummary];
     missingProjNames.forEach(proj => {
-      const projectPools = pools.filter(p => p.projectName.toLowerCase() === proj);
-      const totalPlanned = plannedPools.filter(p => p.projectName.toLowerCase() === proj).length;
-      const producedCount = projectPools.filter(p => p.currentStageIndex >= STAGES.length).length;
-      const deliveredCount = projectPools.filter(p => p.isDelivered).length;
-      const totalCount = Math.max(1, projectPools.length + totalPlanned);
-      const samplePool = projectPools[0] || plannedPools.find(p => p.projectName.toLowerCase() === proj);
+      const { total: totalCount, produced: producedCount, delivered: deliveredCount } = counts.get(proj)!;
+      // Same id on every device, so two devices doing this at once save one record, not two.
+      const sharedId = 'proj-' + encodeURIComponent(proj);
+      const idTaken = projectsSummary.some(s => s.id === sharedId);
+      const samplePool = pools.find(p => projectKey(p.projectName) === proj) || plannedPools.find(p => projectKey(p.projectName) === proj);
 
       const newProjRec: ProjectSummary = {
-        id: 'proj-' + Date.now() + '_' + Math.random().toString(36).substring(2, 5),
+        id: idTaken ? 'proj-' + Date.now() : sharedId,
         projectName: samplePool?.projectName || proj,
         orientation: (samplePool as any)?.orientation || 'Normal',
         poolType: (samplePool as any)?.poolType || 'Type 3',
@@ -1729,12 +1732,23 @@ export default function App() {
   const handleRenameProject = (oldName: string, newName: string) => {
     if (!newName.trim() || oldName === newName) return;
     
-    const updatedPools = pools.map(p => p.projectName === oldName ? { ...p, projectName: newName.trim() } : p);
-    const updatedLogs = logs.map(l => l.projectName === oldName ? { ...l, projectName: newName.trim() } : l);
-    
+    const cleanName = newName.trim();
+    const oldKey = projectKey(oldName);
+    const rename = <T extends { projectName: string }>(items: T[]): T[] =>
+      items.map(item => projectKey(item.projectName) === oldKey ? { ...item, projectName: cleanName } : item);
+
+    // Plans and the project record must be renamed too, or the old name stays
+    // in the Projects list as a second project.
+    const updatedPools = rename<Pool>(pools);
+    const updatedLogs = rename<ActivityLog>(logs);
+    const updatedPlans = rename<PlannedPool>(plannedPools);
+    const updatedProjects = rename<ProjectSummary>(projectsSummary);
+
     setPools(updatedPools);
     setLogs(updatedLogs);
-    saveState(updatedPools, teams, updatedLogs, inspectors, engineers);
+    setPlannedPools(updatedPlans);
+    setProjectsSummary(updatedProjects);
+    saveState(updatedPools, teams, updatedLogs, inspectors, engineers, updatedPlans, updatedProjects);
   };
 
   const handleDirectOverridePool = (
@@ -1864,7 +1878,7 @@ export default function App() {
 
     // Keep project summaries in dynamic recalculation sync!
     const projectPools = updatedPools.filter(p => p.projectName.toLowerCase() === pool.projectName.toLowerCase());
-    const existingProjectIndex = projectsSummary.findIndex(p => p.projectName.toLowerCase() === pool.projectName.toLowerCase());
+    const existingProjectIndex = projectsSummary.findIndex(p => projectKey(p.projectName) === projectKey(pool.projectName));
     const updatedProjects = [...projectsSummary];
 
     const totalCount = existingProjectIndex >= 0 
@@ -2110,12 +2124,12 @@ export default function App() {
 
     allProjNames.forEach(proj => {
       const projectPools = updatedPools.filter(p => p.projectName.toLowerCase() === proj);
-      const totalPlanned = updatedPlannedPools.filter(p => p.projectName.toLowerCase() === proj).length;
+      const totalPlanned = updatedPlannedPools.filter(p => p.projectName.toLowerCase() === proj && p.status === 'PLANNED').length;
       const producedCount = projectPools.filter(p => p.currentStageIndex >= STAGES.length).length;
       const deliveredCount = projectPools.filter(p => p.isDelivered).length;
 
       const totalCount = projectPools.length + totalPlanned;
-      const existingProjectIndex = updatedProjects.findIndex(p => p.projectName.toLowerCase() === proj);
+      const existingProjectIndex = updatedProjects.findIndex(p => projectKey(p.projectName) === projectKey(proj));
 
       if (existingProjectIndex >= 0) {
         const existingProject = updatedProjects[existingProjectIndex];
@@ -2182,20 +2196,21 @@ export default function App() {
   };
 
   const handleDeleteProjectSummary = async (id: string) => {
-    const targetProj = projectsSummary.find(p => p.id === id);
-    if (targetProj) {
+    // A project saved twice is shown as one row, so delete every record behind it.
+    const ids = new Set<string>(projectRows.find(r => r.recordIds.includes(id))?.recordIds || [id]);
+    for (const targetProj of projectsSummary.filter(p => ids.has(p.id))) {
       const trashItem: RecycleBinItem = {
-        id: `project_trash_${id}_${Date.now()}`,
+        id: `project_trash_${targetProj.id}_${Date.now()}`,
         dataType: 'project_summary',
         deletedAt: new Date().toISOString(),
         payload: targetProj
       };
       await dbAddRecycleBin(trashItem).catch(console.error);
     }
-    const updated = projectsSummary.filter(p => p.id !== id);
+    const updated = projectsSummary.filter(p => !ids.has(p.id));
     setProjectsSummary(updated);
     saveState(pools, teams, logs, inspectors, engineers, plannedPools, updated, monthlyTargets);
-    await dbDeleteProjectSummary(id).catch(console.error);
+    for (const recordId of ids) await dbDeleteProjectSummary(recordId).catch(console.error);
 
     // Refresh recycle bin state
     const cloudData = await getEntireStateFromFirestore().catch(() => null);
@@ -2641,7 +2656,7 @@ export default function App() {
     // (as opposed to the Direct Override admin tool) never show up in
     // that portal, since it reads exclusively from projectsSummary.
     const projectPools = updatedPools.filter(p => p.projectName.toLowerCase() === newPool.projectName.toLowerCase());
-    const existingProjectIndex = projectsSummary.findIndex(p => p.projectName.toLowerCase() === newPool.projectName.toLowerCase());
+    const existingProjectIndex = projectsSummary.findIndex(p => projectKey(p.projectName) === projectKey(newPool.projectName));
     const updatedProjects = [...projectsSummary];
     const producedCount = projectPools.filter(p => p.currentStageIndex >= STAGES.length).length;
     const deliveredCount = projectPools.filter(p => p.isDelivered).length;
@@ -2735,7 +2750,7 @@ export default function App() {
     // Keep the "All Projects Portal" registry (projectsSummary) in sync —
     // same reasoning as handleCreatePool above.
     const projectPools = updatedPools.filter(p => p.projectName.toLowerCase() === projectName.toLowerCase());
-    const existingProjectIndex = projectsSummary.findIndex(p => p.projectName.toLowerCase() === projectName.toLowerCase());
+    const existingProjectIndex = projectsSummary.findIndex(p => projectKey(p.projectName) === projectKey(projectName));
     const updatedProjects = [...projectsSummary];
     const producedCount = projectPools.filter(p => p.currentStageIndex >= STAGES.length).length;
     const deliveredCount = projectPools.filter(p => p.isDelivered).length;
@@ -4779,7 +4794,7 @@ export default function App() {
             onDeleteInspector={handleDeleteInspector}
             onSaveEngineer={handleSaveEngineer}
             onDeleteEngineer={handleDeleteEngineer}
-            projectsSummary={projectsSummary}
+            projectsSummary={projectRows}
             onSaveProjectSummary={handleSaveProjectSummary}
             onDeleteProjectSummary={handleDeleteProjectSummary}
             monthlyTargets={monthlyTargets}
@@ -4988,6 +5003,7 @@ export default function App() {
             onRestoreRecycleBinItem={handleRestoreRecycleBinItem}
             onDeleteRecycleBinItem={handleDeleteRecycleBinItem}
             projectsSummary={projectsSummary}
+            projectRows={projectRows}
             monthlyTargets={monthlyTargets}
             employees={employees}
             plannedPools={plannedPools}
@@ -5199,7 +5215,7 @@ export default function App() {
           <ReportsAndAnalytics
             pools={pools}
             plannedPools={plannedPools}
-            projectsSummary={projectsSummary}
+            projectsSummary={projectRows}
             monthlyTargets={monthlyTargets}
             employees={employees}
             logs={logs}

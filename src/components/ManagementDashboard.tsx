@@ -24,6 +24,7 @@ import { OnlineUsersPanel } from './OnlineUsersPanel';
 import ScrapManagement from './ScrapManagement';
 import { StageDashboard } from './StageDashboard';
 import { StageReportsTab } from './StageReportsTab';
+import { ProjectRow } from '../lib/projectRows';
 import { ProjectProgressReport } from './ProjectProgressReport';
 import { PoolStartReport } from './PoolStartReport';
 import { StageTimelineReport } from './StageTimelineReport';
@@ -92,6 +93,8 @@ interface ManagementDashboardProps {
   onRestoreRecycleBinItem?: (id: string) => void;
   onDeleteRecycleBinItem?: (id: string) => void;
   projectsSummary?: ProjectSummary[];
+  /** One row per project for display; projectsSummary stays the raw records for backups. */
+  projectRows?: ProjectRow[];
   monthlyTargets?: MonthlyTarget[];
   employees?: Employee[];
   plannedPools?: PlannedPool[];
@@ -161,6 +164,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
   onRestoreRecycleBinItem,
   onDeleteRecycleBinItem,
   projectsSummary = [],
+  projectRows = [],
   monthlyTargets = [],
   employees = [],
   plannedPools = [],
@@ -4705,7 +4709,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs text-slate-800">
-                  {projectsSummary
+                  {projectRows
                     .filter(proj => {
                       if (summaryFilterOrientation !== 'all' && proj.orientation !== summaryFilterOrientation) {
                         return false;
@@ -4728,7 +4732,12 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-md font-bold uppercase shrink-0 mr-1.5">{proj.poolType || 'Type 3'}</span>
                             <span className={`px-2 py-0.5 rounded-md font-bold uppercase shrink-0 ${proj.orientation === 'Mirror' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700'}`}>{proj.orientation}</span>
                           </td>
-                          <td className="py-3 px-3 text-center font-bold text-slate-800">{proj.totalPools}</td>
+                          <td className="py-3 px-3 text-center font-bold text-slate-800">
+                            {proj.totalPools}
+                            {proj.contractPools !== undefined && (
+                              <span className="block text-[9px] text-slate-400 font-normal">Contract {proj.contractPools}</span>
+                            )}
+                          </td>
                           <td className="py-3 px-3 text-center text-emerald-700 font-semibold bg-emerald-50/10">
                             {proj.deliveredPools}
                             <span className="block text-[9px] text-slate-400 font-normal">{percentDelivered}%</span>
@@ -4765,7 +4774,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         </tr>
                       );
                     })}
-                  {projectsSummary.length === 0 && (
+                  {projectRows.length === 0 && (
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-slate-400 font-mono text-[11px]">
                         No legacy or active projects logged in Cloud database. Set them up inside the Planning Department portal.

@@ -324,6 +324,8 @@ export interface ProjectSummary {
   deliveredPools: number;
   producedPools: number;
   remainingPools: number;
+  // Contract size typed in Planning, when it is more than the pools entered so far.
+  contractPools?: number;
   notes?: string | null;
   createdAt: string;
 }
