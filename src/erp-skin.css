@@ -79,21 +79,6 @@ html:not(.dark) .erp-ui tr.bg-rose-950\/30 { background: #fff5e6; border-left-co
 html:not(.dark) .erp-ui tr.bg-rose-950\/70:hover { background: #fbe0de; }
 html:not(.dark) .erp-ui tr.bg-rose-950\/30:hover { background: #ffedd1; }
 
-/* ---- Tabs: underline tabs in one scrollable row ---- */
-.erp-ui div:has(> [data-testid^="tab-"]) {
-  flex-wrap: nowrap; gap: 0; overflow-x: auto;
-  border-bottom: 1px solid var(--erp-line); margin-bottom: 14px;
-}
-.erp-ui [data-testid^="tab-"] {
-  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none;
-  margin-bottom: -1px; padding: 9px 14px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
-  color: var(--erp-muted);
-}
-.erp-ui [data-testid^="tab-"]:hover { background: var(--erp-hover); color: var(--erp-ink); }
-.erp-ui [data-testid^="tab-"].bg-primary-600 {
-  background: transparent; color: var(--erp-accent-text); border-bottom-color: var(--color-primary-600);
-}
-
 /* ---- Procurement navigation: flat list with an accent edge ---- */
 .erp-ui [data-testid^="proc-tab-"] {
   border-radius: 0; border-left: 3px solid transparent; padding: 7px 10px;
@@ -112,10 +97,6 @@ html:not(.dark) .erp-ui tr.bg-rose-950\/30:hover { background: #ffedd1; }
 }
 .erp-ui [data-testid^="export-"]:hover,
 .erp-ui [data-testid$="-export"]:hover { background: var(--erp-hover); }
-
-/* Tabs: text only (icons add noise in a 12-tab row) and room for count badges */
-.erp-ui div:has(> [data-testid^="tab-"]) { padding-top: 8px; }
-.erp-ui [data-testid^="tab-"] > svg { display: none; }
 
 /* Status chips written for the dark theme read as muddy on the light page */
 html:not(.dark) .erp-ui [class*="bg-rose-900/"],

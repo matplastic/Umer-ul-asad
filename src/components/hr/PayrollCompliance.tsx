@@ -222,7 +222,7 @@ const SettingsForm: React.FC<{ settings: HRPayrollSettings; user?: string; save:
         <div className="flex flex-wrap gap-2 mt-3">
           <button className={btnPrimary} onClick={() => onNavigate('grid')}><Table2 className="h-4 w-4" />Type them in Quick Entry → Bank & WPS</button>
           <ImportButton employees={employees} user={user} saveEmployees={saveEmployees} types={['profile']} initialType="profile" label="Import from Excel" />
-          <button className={btnGhost} onClick={() => onNavigate('health')}><Save className="h-3.5 w-3.5" />Data Health (download a pre-filled sheet)</button>
+          <button className={btnGhost} onClick={() => onNavigate('health')}><Save className="h-3.5 w-3.5" />Missing information (download a pre-filled sheet)</button>
         </div>
         <p className="text-[11px] text-slate-400 mt-2">Set "Salary Paid By" to <b>Cash</b> for anyone not paid through WPS — they are left out of the file.</p>
       </SectionCard>

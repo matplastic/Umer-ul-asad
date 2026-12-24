@@ -46,10 +46,10 @@ type Tab = 'dashboard' | 'requisitions' | 'rfq' | 'stf' | 'po' | 'payments' | 't
 // The sidebar follows the life of a purchase: ask → approve (STF) → order → pay. Nothing is ordered without an approved STF.
 const NAV: { group: string; items: { id: Tab; label: string; icon: React.ElementType }[] }[] = [
   { group: '', items: [{ id: 'dashboard', label: 'Overview', icon: LayoutDashboard }] },
-  { group: '1 · Source', items: [{ id: 'requisitions', label: 'Requisitions', icon: ClipboardList }, { id: 'rfq', label: 'Quotations', icon: Scale }] },
-  { group: '2 · Approve', items: [{ id: 'stf', label: 'STF approval', icon: ClipboardCheck }] },
-  { group: '3 · Order', items: [{ id: 'po', label: 'Purchase orders', icon: ShoppingCart }] },
-  { group: '4 · Pay', items: [{ id: 'payments', label: 'Payments', icon: Wallet }, { id: 'tf', label: 'Trade finance', icon: Landmark }] },
+  { group: '1. Ask and compare', items: [{ id: 'requisitions', label: 'Requisitions', icon: ClipboardList }, { id: 'rfq', label: 'Quotations', icon: Scale }] },
+  { group: '2. Approve', items: [{ id: 'stf', label: 'STF approval', icon: ClipboardCheck }] },
+  { group: '3. Order', items: [{ id: 'po', label: 'Purchase orders', icon: ShoppingCart }] },
+  { group: '4. Pay', items: [{ id: 'payments', label: 'Payments', icon: Wallet }, { id: 'tf', label: 'Trade finance', icon: Landmark }] },
   { group: 'Records', items: [{ id: 'register', label: 'Register', icon: Table }, { id: 'suppliers', label: 'Suppliers', icon: Building2 }] },
 ];
 
@@ -261,10 +261,15 @@ const ProcurementPortal: React.FC<Props> = ({ currentUserName, canApprove }) => 
         <button onClick={() => setConvert({})} className={`${btn.soft} w-full justify-center ${readyForPo.length ? 'ring-1 ring-emerald-300 bg-emerald-50 text-emerald-800' : ''}`} data-testid="convert-open">
           <ArrowRight className="h-3.5 w-3.5" /> Convert STF to PO{readyForPo.length > 0 && <span className="ml-1 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">{readyForPo.length}</span>}
         </button>
-        <nav className="flex lg:block gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+        {/* Phones and tablets: one list, so no page is hidden off screen. */}
+        <select value={tab} onChange={e => selectTab(e.target.value as Tab)} aria-label="Procurement pages"
+          className="lg:hidden w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800">
+          {NAV.map(g => g.items.map(t => <option key={t.id} value={t.id}>{t.label}{navBadge(t.id) > 0 ? ` (${navBadge(t.id)})` : ''}</option>))}
+        </select>
+        <nav className="hidden lg:block">
           {NAV.map(g => (
-            <div key={g.group || 'top'} className="lg:mb-2 flex lg:block gap-1 shrink-0">
-              {g.group && <div className="hidden lg:block px-2 pb-1 text-[10px] font-black uppercase tracking-wide text-slate-400">{g.group}</div>}
+            <div key={g.group || 'top'} className="mb-2">
+              {g.group && <div className="px-2 pb-1 text-[10px] font-black uppercase tracking-wide text-slate-400">{g.group}</div>}
               {g.items.map(t => {
                 const n = navBadge(t.id); const on = tab === t.id;
                 return (
@@ -399,7 +404,7 @@ const ProcurementPortal: React.FC<Props> = ({ currentUserName, canApprove }) => 
         {tab === 'rfq' && (
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <div className="text-xs text-slate-500">One RFQ number, several suppliers. Compare the quotations side by side, then award — the STF is raised for you and the PO follows once it is approved.</div>
+              <div className="text-xs text-slate-500">Ask several suppliers for a price, compare them, then choose one. The STF is made for you.</div>
               <button onClick={() => setRfqEditor({})} className={`${btn.primary} ml-auto shrink-0`} data-testid="rfq-new"><Plus className="h-3.5 w-3.5" /> New RFQ</button>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
@@ -544,7 +549,7 @@ const RequisitionsTab: React.FC<{
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="text-xs text-slate-500">Requests already approved by the manager. Tick what to buy together, then compare quotes or go straight to an STF for approval.</div>
+        <div className="text-xs text-slate-500">Requests the manager has approved. Tick what to buy, then compare prices or create an STF.</div>
         <div className="ml-auto flex gap-2">
           <button disabled={sel.length === 0} onClick={() => onRfq(sel)} className={btn.soft} data-testid="req-rfq"><Scale className="h-3.5 w-3.5" /> Compare quotes</button>
           <button disabled={sel.length === 0} onClick={() => onStf(sel)} className={btn.primary} data-testid="req-stf"><ClipboardCheck className="h-3.5 w-3.5" /> Create STF</button>
@@ -599,7 +604,7 @@ const PoList: React.FC<{ rows: Row[]; readyForPo: Stf[]; onOpen: (id: string) =>
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search PO number, supplier or item…" className={`${inputCls} pl-8`} data-testid="po-search" />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search PO number, supplier or item" className={`${inputCls} pl-8`} data-testid="po-search" />
         </div>
         <button onClick={onExport} className={btn.green}><Download className="h-3.5 w-3.5" /> Excel</button>
         <button onClick={onConvert} className={btn.primary} data-testid="po-new"><ArrowRight className="h-3.5 w-3.5" /> Convert STF to PO</button>
@@ -770,7 +775,7 @@ const TradeFinanceTab: React.FC<{ tfs: TradeFinance[]; onOpen: (id: string) => v
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="text-xs text-slate-500 flex-1 min-w-[260px]">Structured Trade Finance (bank-financed purchases): the bank pays the supplier (LC, trust receipt, import loan…) and you repay the bank at maturity.</div>
+        <div className="text-xs text-slate-500 flex-1 min-w-[260px]">Purchases paid by the bank. You pay the bank back later.</div>
         <button onClick={exportStf} className={btn.green}><Download className="h-3.5 w-3.5" /> Excel</button>
         <button onClick={onNew} className={btn.primary} data-testid="tf-new"><Plus className="h-3.5 w-3.5" /> New facility</button>
       </div>
@@ -855,7 +860,7 @@ const StfBoard: React.FC<{ stfs: Stf[]; settings: ProcurementSettings; me: strin
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[220px]"><Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search STF number, description, supplier, project…" className={`${inputCls} pl-8`} data-testid="stf-search" /></div>
+        <div className="relative flex-1 min-w-[220px]"><Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search STF number, supplier or project" className={`${inputCls} pl-8`} data-testid="stf-search" /></div>
         <button onClick={() => setMineOnly(v => !v)} className={`px-3 py-2 rounded-lg text-xs font-bold border cursor-pointer ${mineOnly ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-600'}`}>Waiting for me{mineCount ? ` (${mineCount})` : ''}</button>
         <button onClick={onNew} className={btn.primary} data-testid="stf-new"><Plus className="h-3.5 w-3.5" /> New STF</button>
       </div>
@@ -898,7 +903,7 @@ const RegisterTab: React.FC<{ rows: ReturnType<typeof buildRegister>; onOpenStf:
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="text-xs text-slate-500 flex-1 min-w-[260px]">The same columns as the company’s STF-PO-PAYMENT sheet — filled in automatically. Click a row for its items.</div>
+        <div className="text-xs text-slate-500 flex-1 min-w-[260px]">The same columns as your STF-PO-PAYMENT sheet, filled in for you. Click a row to see its items.</div>
         <div className="relative min-w-[220px]"><Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search…" className={`${inputCls} pl-8`} data-testid="register-search" /></div>
         <select value={pay} onChange={e => setPay(e.target.value)} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900"><option value="all">All payment statuses</option>{['WAITING', 'READY', 'PARTIAL PAID', 'PAID'].map(s => <option key={s} value={s}>{s}</option>)}</select>
         <button onClick={onExport} className={btn.green} data-testid="register-export"><Download className="h-3.5 w-3.5" /> Excel (sheet layout)</button>

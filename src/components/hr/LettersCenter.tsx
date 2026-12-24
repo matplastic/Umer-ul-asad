@@ -88,8 +88,8 @@ export const LettersCenter: React.FC<Props> = ({ employees, user, payroll }) => 
   }) : null, [kind, person, f, terms]);
 
   const missing: string[] = [];
-  if (person && (kind === 'Experience Certificate') && !person.joiningDate) missing.push('joining date (Employee 360 → Overview)');
-  if (person && (kind === 'Experience Certificate' || kind === 'Salary Certificate') && !person.designation) missing.push('designation (Employee 360 → Overview)');
+  if (person && (kind === 'Experience Certificate') && !person.joiningDate) missing.push('joining date (Employee file, Overview)');
+  if (person && (kind === 'Experience Certificate' || kind === 'Salary Certificate') && !person.designation) missing.push('designation (Employee file, Overview)');
 
 
   const generate = async () => {

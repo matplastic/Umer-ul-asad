@@ -20,8 +20,8 @@ export const HR_NAV: HRNavGroup[] = [
     { id: 'reminders', label: 'Expiry Reminders', icon: BellRing, desc: 'Automatic e-mails before passports, visas and cards expire.' },
   ] },
   { id: 'people', label: 'People', items: [
-    { id: 'directory', label: 'Directory', icon: Users, desc: 'All employees: add, edit, search and export.' },
-    { id: 'emp360', label: 'Employee 360', icon: UserSquare2, desc: 'The complete file of one employee on one page.' },
+    { id: 'directory', label: 'Employees', icon: Users, desc: 'All employees: add, edit, search and export.' },
+    { id: 'emp360', label: 'Employee file', icon: UserSquare2, desc: 'The complete file of one employee on one page.' },
     { id: 'docs', label: 'Documents', icon: FolderOpen, desc: 'Scans, numbers and expiry dates of employee documents.' },
     { id: 'passports', label: 'Passports', icon: FileText, desc: 'Passport details, issue and expiry dates.' },
     { id: 'recruit', label: 'Recruitment', icon: UserPlus, desc: 'Vacancies and candidates.' },
@@ -54,15 +54,15 @@ export const HR_NAV: HRNavGroup[] = [
     { id: 'medical', label: 'Medical', icon: Stethoscope, desc: 'Employee medical records.' },
   ] },
   { id: 'fleet', label: 'Transport', items: [
-    { id: 'fleet', label: 'Fleet', icon: Car, desc: 'Vehicles, drivers, fuel, service and fines.' },
+    { id: 'fleet', label: 'Vehicles', icon: Car, desc: 'Vehicles, drivers, fuel, service and fines.' },
   ] },
   { id: 'admin', label: 'Reports & Setup', items: [
     { id: 'reports', label: 'Reports', icon: BarChart2, desc: 'HR reports for printing and export.' },
-    { id: 'health', label: 'Data Health', icon: ClipboardCheck, desc: 'Missing or wrong employee information.' },
-    { id: 'grid', label: 'Quick Entry', icon: Table2, desc: 'Edit many employees at once, Excel style.' },
+    { id: 'health', label: 'Missing information', icon: ClipboardCheck, desc: 'Missing or wrong employee information.' },
+    { id: 'grid', label: 'Edit many employees', icon: Table2, desc: 'Edit many employees at once, Excel style.' },
     { id: 'import', label: 'Excel Import', icon: FileSpreadsheet, desc: 'Upload HR data, matched by badge number.' },
     { id: 'accounts', label: 'Accounts', icon: KeyRound, desc: 'Login accounts and portal access.' },
-    { id: 'audit', label: 'Audit Trail', icon: History, desc: 'Who changed what, and when.' },
+    { id: 'audit', label: 'Change history', icon: History, desc: 'Who changed what, and when.' },
   ] },
 ];
 

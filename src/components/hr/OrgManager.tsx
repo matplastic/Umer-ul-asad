@@ -130,7 +130,7 @@ export const OrgManagerModal: React.FC<ModalProps> = ({ employees, companies, de
     <Modal title="Companies & Departments" onClose={onClose} footer={<button className={btnPrimary} onClick={onClose}>Done</button>}>
       <p className="text-xs text-slate-500">
         Create your companies and departments once (for example <b>Factory</b>, <b>Office</b>, <b>PMO</b>, <b>Dubai Office</b>, <b>Umm Al Quwain Office</b>), then pick them for each employee.
-        They appear as dropdowns and filters in Directory, Employee 360, Quick Entry and the reports, and sync to every device.
+        They appear as dropdowns and filters in Employees, Employee file, Edit many employees and the reports, and sync to every device.
       </p>
 
       <div className="flex gap-1">

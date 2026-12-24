@@ -49,7 +49,7 @@ export const FinalSettlement: React.FC<Props> = ({ employees, user }) => {
 
   const record = (): HRSettlement | null => {
     if (!emp) { hrToast('Choose an employee', 'err'); return null; }
-    if (!f.joining) { hrToast('Joining date is required (set it in Employee 360)', 'err'); return null; }
+    if (!f.joining) { hrToast('Joining date is required (set it in Employee file)', 'err'); return null; }
     if (!(basic > 0)) { hrToast('Enter the last basic salary', 'err'); return null; }
     return {
       id: newId('set'), refNo: nextRef('FS', setC.items.map(s => s.refNo)), employeeId: emp.id, employeeName: emp.name,
