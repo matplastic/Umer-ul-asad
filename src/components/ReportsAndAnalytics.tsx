@@ -6,6 +6,7 @@ import { QCDefect } from './QCDefectPanel';
 import { AllReportsTab } from './AllReportsTab';
 import { SupervisorPurchaseReport } from './SupervisorPurchaseReport';
 import { LiveAnalyticsTab } from './LiveAnalyticsTab';
+import { FactoryChartsTab } from './FactoryChartsTab';
 import { STAGES, canonicalStageId } from '../data/mockData';
 import {
   BarChart3, FileText, Download, Printer, TrendingUp, AlertTriangle,
@@ -32,7 +33,7 @@ interface ReportsAndAnalyticsProps {
   qcDefects?: QCDefect[];
 }
 
-type TabId = 'analytics' | 'reports' | 'exports' | 'all' | 'purchases';
+type TabId = 'analytics' | 'charts' | 'reports' | 'exports' | 'all' | 'purchases';
 
 export const ReportsAndAnalytics: React.FC<ReportsAndAnalyticsProps> = ({
   pools, plannedPools, projectsSummary, monthlyTargets, employees, logs, teams, employeePunches = [], qcDefects = []
@@ -54,6 +55,7 @@ export const ReportsAndAnalytics: React.FC<ReportsAndAnalyticsProps> = ({
           onChange={id => selectTab(id as TabId)}
           tabs={[
             { id: 'analytics', label: 'Live numbers' },
+            { id: 'charts', label: 'Charts' },
             { id: 'all', label: 'All reports' },
             { id: 'purchases', label: 'Purchase requests' },
             { id: 'reports', label: 'PDF reports' },
@@ -63,6 +65,9 @@ export const ReportsAndAnalytics: React.FC<ReportsAndAnalyticsProps> = ({
       </div>
 
       <React.Fragment key={tabResetKey}>
+      {tab === 'charts' && (
+        <FactoryChartsTab pools={pools} plannedPools={plannedPools} projectsSummary={projectsSummary} />
+      )}
       {tab === 'all' && (
         <AllReportsTab pools={pools} logs={logs} employees={employees} employeePunches={employeePunches} />
       )}
