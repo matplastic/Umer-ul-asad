@@ -4,13 +4,16 @@
 //   Taken      working days of approved ANNUAL leave; other types are listed but take nothing off
 //   Remaining  earned until today − everything taken
 // White collar works Monday to Friday, blue collar Monday to Saturday. Public holidays are not charged.
+// White collar staff at the factory have their own Excel with another rule: months are days ÷ 30 (not rounded down),
+// and every calendar day of the leave is charged, weekends and holidays included.
 // ───────────────────────────────────────────────────────────
 import type { HRHoliday, HRProfile, LeaveLite } from './hrStore';
 import { holidayDateSet } from './leaveBalance';
 import { addDaysToDate } from './localDate';
 import { matchEmployee, normName, PersonLike } from './excelImport';
 
-export type Collar = 'White' | 'Blue';
+export type Collar = 'White' | 'Factory' | 'Blue';
+export const COLLAR_LABEL: Record<Collar, string> = { White: 'White collar', Factory: 'White collar, factory', Blue: 'Blue collar' };
 export const DEFAULT_DAYS_PER_MONTH = 2.5;
 /** Annual leave may be used after this many months of service (leave policy, section 2). */
 export const MIN_SERVICE_MONTHS = 6;
@@ -39,9 +42,11 @@ export const isIsoDate = (s?: string | null): s is string => !!s && /^\d{4}-\d{2
 export const calendarDays = (from: string, to: string) => Math.max(0, Math.round((at(to).getTime() - at(from).getTime()) / DAY) + 1);
 
 const isWorkDay = (d: string, collar: Collar, holidays: Set<string>) => {
+  if (collar === 'Factory') return true;
   const dow = at(d).getDay();
   return dow !== 0 && !(collar === 'White' && dow === 6) && !holidays.has(d);
 };
+/** Days a leave takes off the balance: working days, or every day for factory white collar. */
 export function workingDays(from: string, to: string, collar: Collar, holidays: Set<string>): number {
   let n = 0;
   for (let d = from; d <= to; d = addDaysToDate(d, 1)) if (isWorkDay(d, collar, holidays)) n++;
@@ -58,6 +63,9 @@ export function completedMonths(from: string, to: string): number {
   const a = at(from), b = at(to);
   return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0));
 }
+/** Months the leave is earned for: completed months, or days ÷ 30 for factory white collar. */
+const monthsOfService = (from: string, to: string, collar: Collar) =>
+  collar === 'Factory' ? Math.max(0, calendarDays(from, to) - 1) / 30 : completedMonths(from, to);
 
 // ─── One employee ───
 export const chargedDaysOf = (l: LeaveLite, collar: Collar, holidays: Set<string>): number =>
@@ -70,19 +78,19 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export interface TrackerLine {
   leave: LeaveLite;
   recordedOn: string;
-  months: number; accrued: number;   // up to the 1st of the month the leave was recorded in
+  months: number; accrued: number;   // up to the 1st of the month the leave was recorded in (factory: up to the approval date)
   days: number;                      // days asked for
   taken: number;                     // days taken off the balance (0 unless annual leave)
   before: number; after: number;     // balance before and after this leave
 }
 export interface TrackerRow {
-  id: string; name: string; designation: string; collar: Collar; joining: string; rate: number;
+  id: string; name: string; designation: string; sponsor: string; collar: Collar; joining: string; rate: number;
   lines: TrackerLine[];              // approved leaves, oldest first
   waiting: LeaveLite[];
   months: number; earned: number; taken: number;
   remaining: number | null;          // null = joining date missing
 }
-interface Person { id: string; name: string; role?: string | null }
+interface Person { id: string; name: string; role?: string | null; companyName?: string | null }
 
 export function buildTrackerRow(e: Person, profile: HRProfile | undefined, mine: LeaveLite[], holidays: Set<string>, today: string, showDesignation = true): TrackerRow {
   const collar = collarOf(e.id, profile);
@@ -91,19 +99,20 @@ export function buildTrackerRow(e: Person, profile: HRProfile | undefined, mine:
   let taken = 0;
   const lines = mine.filter(l => l.status === 'Approved').sort((a, b) => a.fromDate.localeCompare(b.fromDate)).map(leave => {
     const recordedOn = recordedOnOf(leave);
-    const months = joining ? completedMonths(joining, monthStart(recordedOn)) : 0;
+    const months = joining ? monthsOfService(joining, collar === 'Factory' ? recordedOn : monthStart(recordedOn), collar) : 0;
     const accrued = round2(months * rate);
     const days = chargedDaysOf(leave, collar, holidays);
     const charge = leave.leaveType === 'Annual' ? days : 0;
     const before = round2(accrued - taken);
     taken = round2(taken + charge);
-    return { leave, recordedOn, months, accrued, days, taken: charge, before, after: round2(before - charge) };
+    return { leave, recordedOn, months: round2(months), accrued, days, taken: charge, before, after: round2(before - charge) };
   });
-  const months = joining ? completedMonths(joining, today) : 0;
+  const months = joining ? monthsOfService(joining, today, collar) : 0;
   const earned = round2(months * rate);
   return {
-    id: e.id, name: e.name, designation: showDesignation ? profile?.designation || e.role || '' : '', collar, joining, rate, lines,
-    waiting: mine.filter(l => l.status === 'Pending'), months, earned, taken, remaining: joining ? round2(earned - taken) : null,
+    id: e.id, name: e.name, designation: showDesignation ? profile?.designation || e.role || '' : '',
+    sponsor: showDesignation ? e.companyName || profile?.sponsor || '' : '', collar, joining, rate, lines,
+    waiting: mine.filter(l => l.status === 'Pending'), months: round2(months), earned, taken, remaining: joining ? round2(earned - taken) : null,
   };
 }
 
@@ -121,6 +130,7 @@ export interface FormReading {
 export interface LeaveDraft {
   employeeId: string; formType: string; fromDate: string; toDate: string; days: string;
   status: 'Approved' | 'Pending'; ticketType: string; remarks: string;
+  approvedOn?: string;   // factory white collar only: the Approval Date column
 }
 export interface FormDecision { draft: LeaveDraft; problems: string[]; duplicate?: LeaveLite; updates?: LeaveLite; candidates: string[] }
 
@@ -154,7 +164,7 @@ export function decideForm(
       const end = isLastDay ? r.returnDate : back;
       const count = workingDays(r.startDate, end, collar, holidays);
       if (days === null) { days = count; problems.push('The number of days is not written. It was counted from the dates.'); }
-      else if (count !== Math.ceil(days)) problems.push(`The form says ${days} day(s), but the dates give ${count} working day(s).`);
+      else if (count !== Math.ceil(days)) problems.push(`The form says ${days} day(s), but the dates give ${count} ${collar === 'Factory' ? 'calendar' : 'working'} day(s).`);
       toDate = end;
       while (toDate > r.startDate && !isWorkDay(toDate, collar, holidays)) toDate = addDaysToDate(toDate, -1);
     } else {
@@ -201,7 +211,7 @@ export function leaveFromDraft(d: LeaveDraft, employeeName: string, id: string, 
     id: old?.id || id, employeeId: d.employeeId, employeeName, leaveType: leaveTypeOf(d.formType), formType: d.formType,
     fromDate: d.fromDate, toDate: d.toDate, days: calendarDays(d.fromDate, d.toDate), chargedDays: Number(d.days),
     status: d.status, ticketType: d.ticketType.trim() || 'N/A', remarks: d.remarks.trim() || undefined,
-    recordedOn: moved ? undefined : old?.recordedOn, periodText: moved ? undefined : old?.periodText,
+    recordedOn: d.approvedOn !== undefined ? d.approvedOn || undefined : moved ? undefined : old?.recordedOn, periodText: moved ? undefined : old?.periodText,
   };
 }
 export type TrackerLeave = ReturnType<typeof leaveFromDraft> & LeaveLite;

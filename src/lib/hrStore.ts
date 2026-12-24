@@ -74,7 +74,8 @@ export interface HRProfile {
   designation?: string;
   employmentType?: 'Permanent' | 'Contract' | 'Probation' | 'Daily Wage';
   joiningDate?: string;
-  collar?: 'White' | 'Blue';      // Leave Tracker list; empty = decided from the badge number
+  collar?: 'White' | 'Factory' | 'Blue';   // Leave Tracker list (Factory = white collar at the factory); empty = decided from the badge number
+  sponsor?: string;               // from the factory leave Excel; used while the Directory has no company
   leaveDaysPerMonth?: number;     // annual leave earned per completed month (empty = 2.5)
   probationEndDate?: string;
   contractEndDate?: string;
