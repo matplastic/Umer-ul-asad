@@ -7,7 +7,7 @@
 // Management -> Google Drive Backups -> "Back up now"):
 //   * every document in system_state (materials, requests, ledgers, HR, QC …)
 //     except the app's own safety copies and the recycle bin
-//   * the pools, teams and plannedPools collections
+//   * the collections listed in COLLECTIONS below (pools, teams, HR Suite, scrap …)
 //
 // WHERE IT GOES
 // Firestore collection `system_backups`:
@@ -25,7 +25,16 @@
 //    snapshot of each of the last 6 months. Older ones are deleted.
 
 const BACKUP_COLLECTION = 'system_backups';
-const COLLECTIONS = ['pools', 'teams', 'plannedPools'];          // stored one record per document
+const COLLECTIONS = [                                             // stored one record per document
+  'pools', 'teams', 'plannedPools',
+  // HR Suite — keep in step with HR_SUITE_DOCS in src/lib/hrStore.ts
+  'hrProfiles', 'hrDocuments', 'hrLifecycle', 'hrCases', 'hrRequests', 'hrTraining', 'hrPPE', 'hrAccidentCases',
+  'hrReviews', 'hrLetters', 'hrAudit', 'hrVacancies', 'hrCandidates', 'hrSettlements', 'hrNotices', 'hrGrievances',
+  'hrVehicles', 'hrFuelLogs', 'hrVehicleService', 'hrVehicleFines', 'hrHolidays', 'hrLeavePolicy', 'hrLeaveAdjust',
+  'hrPayrollSettings', 'hrExpenses', 'hrPettyCash', 'hrExpenseBudgets', 'hrOvertimeRules', 'hrSalaryRuns', 'hrMasterSalary',
+  // Scrap Management
+  'scrapMaterials', 'scrapEntries', 'scrapSales',
+];
 const EXCLUDED_PREFIXES = ['stageMergeBackup_', 'preRestore_'];  // the app's own safety copies
 const EXCLUDED_IDS = new Set(['recycleBin']);
 const CHUNK_CHARS = 300000;      // x up to 3 bytes (UTF-8) stays under 1 MiB
@@ -196,4 +205,4 @@ async function runBackup({ trigger = 'scheduled', now = new Date(), deps = {} } 
   }
 }
 
-module.exports = { runBackup, selectKeep, splitJson, shouldExclude, chunkDocId, BACKUP_COLLECTION };
+module.exports = { runBackup, COLLECTIONS, selectKeep, splitJson, shouldExclude, chunkDocId, BACKUP_COLLECTION };

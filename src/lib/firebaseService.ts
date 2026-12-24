@@ -9,6 +9,8 @@ import { shardCountFor, shardDocNamesFor, splitIntoShards, mergeLegacy } from '.
 import { BACKUP_DOC_IDS, runRestore, chunkByBytes, RestoreMode, RestoreReportRow } from './backupSets';
 import { Pool, Team, ActivityLog, PlannedPool, ProjectSummary, MonthlyTarget, Employee, TrolleyProduction, RecycleBinItem, EmployeePunch, Material, BOMItem, MaterialRequest, FloorStock, StockAdjustment, Supplier, SECTION_DEFINITIONS, SUPERVISOR_SECTIONS, MaterialReturn, CompanyAsset, InventoryDeletionLog, ChecklistTemplate } from '../types';
 import { scheduleStockAlertCheck } from './stockAlerts';
+import { applyListChanges } from './listMerge';
+import { localDateStr } from './localDate';
 import { releaseFinishedPools } from '../data/mockData';
 // NOTE: clientDb now comes from googleDrive.ts, which is the ONLY place
 // Firestore is initialized (via initializeFirestore with long-polling
@@ -155,6 +157,11 @@ const COLLECTION_BACKED: Record<string, boolean> = {
   hrExpenseBudgets: true,
   hrOvertimeRules: true,
   hrMasterSalary: true,
+  hrSalaryRuns: true,
+  // Scrap Management keeps its records in collections of their own.
+  scrapMaterials: true,
+  scrapEntries: true,
+  scrapSales: true,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -395,6 +402,7 @@ export function subscribeToLiveState(
     'supervisorPurchaseRequests',
     'qcDefects',
     'companies',
+    'undoClaimRequests',
   ];
 
   const unsubs: Unsubscribe[] = [];
@@ -694,6 +702,14 @@ async function getFirestoreDocArrayStrict(docName: string): Promise<any[]> {
     return Array.isArray(resp?.data) ? resp.data : [];
   }
   return [];
+}
+
+// Saves what one user changed in a shared list (prev -> next) onto the newest
+// copy in the database, inside a transaction. Other people's records are kept.
+// Needs a connection: it throws when offline, so callers must tell the user.
+async function saveListChanges(docName: string, prev: any[], next: any[]): Promise<void> {
+  // allowEmpty: deleting the last remaining record is a real user action.
+  await updateFirestoreDocArray(docName, (current) => applyListChanges(current, prev, next), true);
 }
 
 // Recursively removes undefined values — Firestore rejects them
@@ -1717,8 +1733,9 @@ export async function dbChangeEmployeeBadge(oldId: string, name: string, newId: 
 // 2.1b Company list (visa sponsor companies) — a simple string array stored
 // as its own Firestore doc so it stays in sync across every device and can
 // be edited from the Directory tab without ever touching code.
-export async function dbSaveCompanies(list: string[]) {
-  await setFirestoreDocArray('companies', list as any[], true);
+export async function dbSaveCompanies(prev: string[], list: string[]) {
+  // Nothing stored yet: the screen was showing the built-in names, so keep them all.
+  await updateFirestoreDocArray('companies', (current) => (current.length === 0 ? list : applyListChanges(current, prev, list)), true);
   return { success: true, companies: list };
 }
 
@@ -3429,7 +3446,7 @@ export async function dbConfirmMaterialDeliveryBatch(
     // dated today and attributed to the receiving section.
     consumptionLogs: (arr) => {
       if (failure) return arr;
-      const day = now.slice(0, 10);
+      const day = localDateStr(new Date(now));
       for (const d of confirmed) {
         const qty = Number(d.qtyDelivered);
         if (!d.awaitingDelivery || qty <= 0) continue;
@@ -3927,8 +3944,13 @@ export async function dbDecideIncomingQc(
     let materialId: string | null = null;
     let passedQtyThisDecision = 0;
     let resultRecord: IncomingMaterial | null = null;
-    await updateFirestoreDocArray('incomingMaterials', (arr) =>
-      arr.map((i) => {
+    // The QC result and the stock increase are one transaction, so a dropped
+    // connection can't leave material passed but missing from stock.
+    await updateFirestoreDocArrays({ incomingMaterials: (arr) => {
+      // May run again if the write is retried — always start clean.
+      materialId = null;
+      passedQtyThisDecision = 0;
+      return arr.map((i) => {
         if (i.id !== id) return i;
         const totalQty = Number(i.qty || 0);
         let passed = Number(i.qtyPassed || 0);
@@ -3978,13 +4000,10 @@ export async function dbDecideIncomingQc(
           qcDecisions: decisions,
         };
         return resultRecord;
-      })
-    );
-    if (passedQtyThisDecision > 0 && materialId) {
-      await updateFirestoreDocArray('materials', (arr) =>
-        arr.map((m) => (m.id === materialId ? { ...m, currentStock: (m.currentStock || 0) + passedQtyThisDecision } : m))
-      );
-    }
+      });
+    }, materials: (arr) => (passedQtyThisDecision > 0 && materialId
+      ? arr.map((m) => (m.id === materialId ? { ...m, currentStock: Number(m.currentStock || 0) + passedQtyThisDecision } : m))
+      : arr) });
     return { success: true, item: resultRecord };
   }
   const headers = await getHeaders();
@@ -4926,43 +4945,40 @@ export async function dbFetchConsumptionAnalytics(): Promise<any> {
 export async function dbFetchHRLeaves(): Promise<any[]> {
   return getFirestoreDocArray('hrLeaves');
 }
-export async function dbSaveHRLeaves(leaves: any[]): Promise<void> {
-  // allowEmpty=true: the caller (HRPortal) always passes the full intended
-  // list, including the legitimate case of deleting the last remaining
-  // record — that's a real user action, not an accidental empty write.
-  await setFirestoreDocArray('hrLeaves', leaves, true);
+export async function dbSaveHRLeaves(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('hrLeaves', prev, next);
 }
 
 // --- HR: Warnings ---
 export async function dbFetchHRWarnings(): Promise<any[]> {
   return getFirestoreDocArray('hrWarnings');
 }
-export async function dbSaveHRWarnings(warnings: any[]): Promise<void> {
-  await setFirestoreDocArray('hrWarnings', warnings, true);
+export async function dbSaveHRWarnings(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('hrWarnings', prev, next);
 }
 
 // --- HR: Payroll ---
 export async function dbFetchHRPayroll(): Promise<any[]> {
   return getFirestoreDocArray('hrPayroll');
 }
-export async function dbSaveHRPayroll(payroll: any[]): Promise<void> {
-  await setFirestoreDocArray('hrPayroll', payroll, true);
+export async function dbSaveHRPayroll(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('hrPayroll', prev, next);
 }
 
 // --- HR: Accident Reports ---
 export async function dbFetchHRAccidents(): Promise<any[]> {
   return getFirestoreDocArray('hrAccidents');
 }
-export async function dbSaveHRAccidents(accidents: any[]): Promise<void> {
-  await setFirestoreDocArray('hrAccidents', accidents, true);
+export async function dbSaveHRAccidents(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('hrAccidents', prev, next);
 }
 
 // --- HR: Medical Records ---
 export async function dbFetchHRMedicals(): Promise<any[]> {
   return getFirestoreDocArray('hrMedicals');
 }
-export async function dbSaveHRMedicals(medicals: any[]): Promise<void> {
-  await setFirestoreDocArray('hrMedicals', medicals, true);
+export async function dbSaveHRMedicals(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('hrMedicals', prev, next);
 }
 
 // --- HR: Site/Factory Deployed Staff ---
@@ -4974,8 +4990,8 @@ export async function dbSaveHRMedicals(medicals: any[]): Promise<void> {
 export async function dbFetchHRSiteDeployed(): Promise<any[]> {
   return getFirestoreDocArray('hrSiteDeployed');
 }
-export async function dbSaveHRSiteDeployed(deployed: any[]): Promise<void> {
-  await setFirestoreDocArray('hrSiteDeployed', deployed, true);
+export async function dbSaveHRSiteDeployed(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('hrSiteDeployed', prev, next);
 }
 
 // --- HR: Purchase Requests (office / accommodation items) ---
@@ -4986,8 +5002,8 @@ export async function dbSaveHRSiteDeployed(deployed: any[]): Promise<void> {
 export async function dbFetchHRPurchaseRequests(): Promise<any[]> {
   return getFirestoreDocArray('hrPurchaseRequests');
 }
-export async function dbSaveHRPurchaseRequests(requests: any[]): Promise<void> {
-  await setFirestoreDocArray('hrPurchaseRequests', requests, true);
+export async function dbSaveHRPurchaseRequests(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('hrPurchaseRequests', prev, next);
 }
 
 // Fire-and-forget call to the Netlify Function that emails the manager
@@ -5017,8 +5033,8 @@ export async function dbSendHRPurchaseRequestEmail(batch: {
 export async function dbFetchSupervisorPurchaseRequests(): Promise<any[]> {
   return getFirestoreDocArray('supervisorPurchaseRequests');
 }
-export async function dbSaveSupervisorPurchaseRequests(requests: any[]): Promise<void> {
-  await setFirestoreDocArray('supervisorPurchaseRequests', requests, true);
+export async function dbSaveSupervisorPurchaseRequests(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('supervisorPurchaseRequests', prev, next);
 }
 
 // Fire-and-forget call to the Netlify Function that emails the manager about
@@ -5078,6 +5094,27 @@ export async function dbSendQcInspectionEmail(payload: {
 export async function dbFetchSiteDeliveries(): Promise<any[]> {
   return getFirestoreDocArray('siteDeliveries');
 }
-export async function dbSaveSiteDeliveries(deliveries: any[]): Promise<void> {
-  await setFirestoreDocArray('siteDeliveries', deliveries, true);
+export async function dbSaveSiteDeliveries(prev: any[], next: any[]): Promise<void> {
+  await saveListChanges('siteDeliveries', prev, next);
+}
+// New dispatch. The delivery number is worked out inside the write from the
+// numbers already on file, so two dispatches can never share one.
+export async function dbAddSiteDelivery<T extends { id: string; deliveryNo: string }>(delivery: T, nextNo: (existing: T[]) => string): Promise<T> {
+  let saved = delivery;
+  await updateFirestoreDocArray('siteDeliveries', (current) => {
+    saved = { ...delivery, deliveryNo: nextNo(current as T[]) };
+    return [saved, ...current];
+  });
+  return saved;
+}
+
+// --- "Undo claim" requests (shop floor asks QC to release a wrongly claimed pool) ---
+// Kept in the database so QC sees them on every device, not only the one the
+// worker used. One open request per pool and stage.
+export async function dbAddUndoClaimRequest(request: { id: string; poolId: string; stageId: string }): Promise<void> {
+  await updateFirestoreDocArray('undoClaimRequests', (current) =>
+    [request, ...current.filter((r) => !(r.poolId === request.poolId && r.stageId === request.stageId))]);
+}
+export async function dbRemoveUndoClaimRequest(id: string): Promise<void> {
+  await updateFirestoreDocArray('undoClaimRequests', (current) => current.filter((r) => r.id !== id), true);
 }

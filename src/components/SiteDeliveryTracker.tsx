@@ -3,13 +3,15 @@ import {
   Truck, Plus, Trash2, Printer, CheckCircle2, Clock, PackageCheck, AlertTriangle,
   Filter, Download, RefreshCw, X, Save, ClipboardList, CalendarDays, Search, Send,
 } from 'lucide-react';
-import { dbFetchSiteDeliveries, dbSaveSiteDeliveries } from '../lib/firebaseService';
+import { dbAddSiteDelivery, dbFetchSiteDeliveries, dbSaveSiteDeliveries } from '../lib/firebaseService';
+import { applyListChanges } from '../lib/listMerge';
+import { localDateStr } from '../lib/localDate';
 import { SiteDelivery, SiteDeliveryItem } from '../types';
 import { exportToExcel, exportTablePdf } from '../lib/exportUtils';
 import { useTabReset } from '../hooks/useTabReset';
 
 const uid = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => localDateStr();
 const nowTimeStr = () => new Date().toTimeString().slice(0, 5);
 const fmtDate = (s?: string | null) => { if (!s) return '—'; try { return new Date(s).toLocaleDateString('en-GB'); } catch { return s; } };
 const fmtDateTime = (s?: string | null) => { if (!s) return '—'; try { return new Date(s).toLocaleString('en-GB'); } catch { return s; } };
@@ -89,10 +91,15 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
   }, [mode, tab]);
 
   const persist = (next: SiteDelivery[]) => {
+    const prev = deliveries;
     setDeliveries(next);
     setSyncing(true);
-    dbSaveSiteDeliveries(next)
-      .catch(err => console.error('[SiteDeliveryTracker] Failed to sync deliveries to Firestore:', err))
+    dbSaveSiteDeliveries(prev, next)
+      .catch(err => {
+        console.error('[SiteDeliveryTracker] Failed to sync deliveries to Firestore:', err);
+        setDeliveries(cur => applyListChanges(cur, next, prev)); // take back only this change
+        alert('Your change to the site deliveries was NOT saved. Please check the connection and try again.');
+      })
       .finally(() => setSyncing(false));
   };
 
@@ -122,8 +129,8 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
 
   const canSubmitDispatch = form.siteName.trim() && form.items.some(it => it.description.trim() && it.qty > 0);
 
-  const submitDispatch = () => {
-    if (!canSubmitDispatch) return;
+  const submitDispatch = async () => {
+    if (!canSubmitDispatch || syncing) return;
     const cleanItems = form.items
       .filter(it => it.description.trim() && it.qty > 0)
       .map(it => ({ ...it, description: it.description.trim(), category: it.category?.trim() || null }));
@@ -142,9 +149,20 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
       status: 'DISPATCHED',
       createdAt: new Date().toISOString(),
     };
-    persist([newDelivery, ...deliveries]);
-    setPrintDelivery(newDelivery);
-    resetForm();
+    // The number is given out while saving, so two people dispatching at the
+    // same time can't get the same one. The note is printed only once it is saved.
+    setSyncing(true);
+    try {
+      const saved = await dbAddSiteDelivery(newDelivery, nextDeliveryNo);
+      setDeliveries(cur => [saved, ...cur.filter(d => d.id !== saved.id)]);
+      setPrintDelivery(saved);
+      resetForm();
+    } catch (err) {
+      console.error('[SiteDeliveryTracker] Failed to save dispatch:', err);
+      alert('The dispatch was NOT saved. Please check the connection and try again — the form is still filled in.');
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const deleteDelivery = (id: string) => {
@@ -214,17 +232,17 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
       const dayNum = (anchor.getDay() + 6) % 7;
       const monday = new Date(anchor); monday.setDate(anchor.getDate() - dayNum);
       const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
-      return { rangeStart: monday.toISOString().slice(0, 10), rangeEnd: sunday.toISOString().slice(0, 10), rangeLabel: `Week ${wk}` };
+      return { rangeStart: localDateStr(monday), rangeEnd: localDateStr(sunday), rangeLabel: `Week ${wk}` };
     }
     if (rangeMode === 'month') {
       const start = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
       const end = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
-      return { rangeStart: start.toISOString().slice(0, 10), rangeEnd: end.toISOString().slice(0, 10), rangeLabel: start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) };
+      return { rangeStart: localDateStr(start), rangeEnd: localDateStr(end), rangeLabel: start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) };
     }
     if (rangeMode === 'year') {
       const start = new Date(anchor.getFullYear(), 0, 1);
       const end = new Date(anchor.getFullYear(), 11, 31);
-      return { rangeStart: start.toISOString().slice(0, 10), rangeEnd: end.toISOString().slice(0, 10), rangeLabel: String(anchor.getFullYear()) };
+      return { rangeStart: localDateStr(start), rangeEnd: localDateStr(end), rangeLabel: String(anchor.getFullYear()) };
     }
     return { rangeStart: customStart, rangeEnd: customEnd, rangeLabel: `${fmtDate(customStart)} – ${fmtDate(customEnd)}` };
   }, [rangeMode, rangeAnchor, customStart, customEnd]);

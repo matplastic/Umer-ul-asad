@@ -232,6 +232,8 @@ export interface EmployeeMonth {
   daysWorked: number; missingPunchDays: number; absentDays: number; unpaidLeaveDays: number; paidLeaveDays: number; offDaysWorked: number;
   normalOtHours: number; offHours: number; hourly: number;
   normalOtAmount: number; offAmount: number; otTotal: number;
+  /** calendar days of the salary period before joining / after leaving, and the pay taken off for them */
+  notEmployedDays: number; notEmployedDeduction: number;
   absenceDeduction: number; gross: number; net: number;
 }
 
@@ -260,6 +262,15 @@ export function calcEmployeeMonth(i: {
   // The salary period is the SAME window as the overtime period (e.g. 16 Nov → 15 Dec for December); with no window given it is the calendar month.
   const from = i.otFrom || `${i.month}-01`;
   const to = i.otTo || `${i.month}-${pad(monthDays(i.month))}`;
+  // Joined or left inside the period: only the employed share of the salary is paid (calendar days ÷ days in the period).
+  let periodDays = 0, notEmployed = 0;
+  for (let t = new Date(from + 'T12:00:00'); ; t.setDate(t.getDate() + 1)) {
+    const date = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+    if (date > to) break;
+    periodDays++;
+    if ((i.employedFrom && date < i.employedFrom) || (i.employedUntil && date > i.employedUntil)) notEmployed++;
+  }
+  const notEmployedDeduction = periodDays ? r2((i.basic + i.allowances) * notEmployed / periodDays) : 0;
   let absent = 0, unpaid = 0, paid = 0;
   for (let t = new Date(from + 'T12:00:00'); ; t.setDate(t.getDate() + 1)) {
     const date = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
@@ -288,11 +299,11 @@ export function calcEmployeeMonth(i: {
   const otTotal = r2(normalOtAmount + offAmount);
   const dailyRate = (i.basic + i.allowances) / i.rules.hourlyDaysDivisor;
   const absenceDeduction = i.rules.deductAbsence ? r2((absent + unpaid) * dailyRate) : 0;
-  const gross = r2(i.basic + i.allowances + otTotal);
+  const gross = r2(i.basic + i.allowances - notEmployedDeduction + otTotal);
   const net = r2(gross - i.deductions - absenceDeduction);
   return {
     days: calc, daysWorked: worked.length, missingPunchDays: calc.filter(c => c.status === 'MISSING_PUNCH').length, absentDays: absent, unpaidLeaveDays: unpaid, paidLeaveDays: paid,
-    offDaysWorked: worked.filter(c => c.offDay).length, normalOtHours, offHours, hourly: r2(hourly * 10000) / 10000, normalOtAmount, offAmount, otTotal, absenceDeduction, gross, net,
+    offDaysWorked: worked.filter(c => c.offDay).length, normalOtHours, offHours, hourly: r2(hourly * 10000) / 10000, normalOtAmount, offAmount, otTotal, notEmployedDays: notEmployed, notEmployedDeduction, absenceDeduction, gross, net,
   };
 }
 

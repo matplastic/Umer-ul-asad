@@ -68,6 +68,24 @@ export const getDualGroupForIndex = (currentStageIndex: number): StageId[] | und
   return hit?.group;
 };
 
+// A stage the pool no longer has to wait for: passed by QC, skipped for now, or
+// to be carried out on site.
+export const isStageClosed = (status?: string): boolean =>
+  status === 'APPROVED' || status === 'SKIPPED' || status === 'CARRIED_ON_SITE';
+
+// Where a pool moves after `stageId` was closed, or null if it stays where it
+// is. Parallel stages let the pool move on only once every one of them is closed.
+export const nextIndexAfterClosing = (pool: Pool, stageId: StageId): number | null => {
+  const group = getDualGroupForStage(stageId);
+  if (group) {
+    if (getDualGroupForIndex(pool.currentStageIndex) !== group) return null;
+    if (!group.every((id) => isStageClosed(pool.stageHistory[id]?.status))) return null;
+    return STAGES.findIndex((s) => s.id === group[0]) + group.length;
+  }
+  const index = STAGES.findIndex((s) => s.id === stageId);
+  return index === pool.currentStageIndex ? index + 1 : null;
+};
+
 // True if a pool's currentStageIndex falls anywhere within ANY dual-stage
 // pair's shared gate range.
 export const isAtDualStageGate = (currentStageIndex: number): boolean =>

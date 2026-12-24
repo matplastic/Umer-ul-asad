@@ -19,6 +19,7 @@ import { exportTablePdf } from '../lib/exportUtils';
 import { SearchableSelect, SearchableOption } from './SearchableSelect';
 import { matchesAllTokens } from '../lib/searchUtils';
 import { useTabReset } from '../hooks/useTabReset';
+import { applyListChanges } from '../lib/listMerge';
 import ScrapManagement from './ScrapManagement';
 
 const uid = () => `sup_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -362,8 +363,14 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
   const [pView, setPView] = useState<'list' | 'spending'>('list');
 
   const savePurchaseRequests = (list: SupervisorPurchaseRequest[]) => {
+    const prev = purchaseRequests;
     setPurchaseRequests(list);
-    dbSaveSupervisorPurchaseRequests(list).catch(err => console.error('[SupervisorPortal] Failed to sync purchase requests to Firestore:', err));
+    return dbSaveSupervisorPurchaseRequests(prev, list).then(() => true).catch(err => {
+      console.error('[SupervisorPortal] Failed to sync purchase requests to Firestore:', err);
+      setPurchaseRequests(cur => applyListChanges(cur, list, prev)); // take back only this change
+      alert('The purchase request change was NOT saved. Please check the connection and try again.');
+      return false;
+    });
   };
 
   const purchaseFiltered = purchaseRequests
@@ -421,7 +428,8 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
       approvalToken,
     }));
 
-    savePurchaseRequests([...records, ...purchaseRequests]);
+    // Save first: the manager's approve link only works on a saved request.
+    if (!(await savePurchaseRequests([...records, ...purchaseRequests]))) { setPSending(false); return; }
     try {
       await dbSendSupervisorPurchaseRequestEmail({
         ...(batchId ? { batchId } : { id: records[0].id }),

@@ -1,4 +1,5 @@
 // Structured Trade Finance rules — what a bank-financed purchase costs, what is owed, when it matures.
+import { addDaysToDate, localDateStr } from './localDate';
 import type { TfRepayment, TfStatus, TfType, TradeFinance } from '../types';
 import { round2 } from './procurement';
 
@@ -62,16 +63,14 @@ export function tfAmounts(t: TfTerms) {
   return { invoiceAed, marginAed, financedAed, interest, commission, fees, totalDue, cost, costPctPa };
 }
 
-export const addDays = (iso: string, days: number) => {
-  const d = new Date(iso.slice(0, 10) + 'T00:00:00'); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10);
-};
+export const addDays = addDaysToDate;
 
 export function tfPosition(tf: TradeFinance, today = new Date()) {
   const a = tfAmounts(tf);
   const repaid = round2(tf.repayments.filter(r => !r.voided).reduce((t, r) => t + r.amount, 0));
   const outstanding = Math.max(0, round2(a.totalDue - repaid));
   const maturity = tf.maturityDate || (tf.drawDate ? addDays(tf.drawDate, tf.tenorDays) : null);
-  const t0 = new Date(today.toISOString().slice(0, 10) + 'T00:00:00').getTime();
+  const t0 = new Date(localDateStr(today) + 'T00:00:00').getTime();
   const daysToMaturity = maturity ? Math.round((new Date(maturity + 'T00:00:00').getTime() - t0) / 86400000) : null;
   const live = tf.status === 'drawn' && outstanding > 0.005;
   return { ...a, repaid, outstanding, maturity, daysToMaturity, live, overdue: live && daysToMaturity != null && daysToMaturity < 0, dueSoon: live && daysToMaturity != null && daysToMaturity >= 0 && daysToMaturity <= 30 };

@@ -3,6 +3,7 @@
 // ~30 seconds, a full backup can take longer, hence the hand-off.
 // Scheduled functions only run on the published production deploy.
 const { runBackup } = require('./lib/backupCore.cjs');
+const { internalKey } = require('./lib/callerAuth.cjs');
 
 exports.handler = async () => {
   const base = process.env.URL || process.env.APP_BASE_URL || '';
@@ -10,7 +11,7 @@ exports.handler = async () => {
     try {
       const res = await fetch(`${base.replace(/\/$/, '')}/.netlify/functions/daily-backup-background`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-internal-job': internalKey() },
         body: JSON.stringify({ trigger: 'scheduled' }),
       });
       console.log('[daily-backup-scheduled] started background backup, HTTP', res.status);

@@ -1,6 +1,7 @@
 // Procurement rules in one place — shared by the Procurement portal and the Store's
 // "receive against PO" panel, so both always agree on what is ordered, received,
 // still owed and payable.
+import { addDaysToDate, localDateStr } from './localDate';
 import type {
   IncomingMaterial, PoLine, ProcurementSettings, PurchaseOrder, Rfq, RfqQuote, Stf, SupplierInvoice, SupplierPayment,
 } from '../types';
@@ -168,13 +169,11 @@ export function termsDays(terms?: string | null): number | null {
   return /pdc/i.test(terms) ? 30 : null;
 }
 export function dueDateFor(invoiceDate: string, terms?: string | null): string {
-  const d = new Date(invoiceDate + 'T00:00:00');
-  d.setDate(d.getDate() + (termsDays(terms) ?? 0));
-  return d.toISOString().slice(0, 10);
+  return addDaysToDate(invoiceDate, termsDays(terms) ?? 0);
 }
 export const daysUntil = (dueDate: string, today = new Date()): number => {
   const a = new Date(dueDate + 'T00:00:00').getTime();
-  const b = new Date(today.toISOString().slice(0, 10) + 'T00:00:00').getTime();
+  const b = new Date(localDateStr(today) + 'T00:00:00').getTime();
   return Math.round((a - b) / 86400000);
 };
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Calendar } from 'lucide-react';
+import { localDateStr } from '../lib/localDate';
 
 export interface DateRange {
   startDate: string; // YYYY-MM-DD
@@ -11,9 +12,7 @@ interface DateRangeFilterProps {
   onChange: (range: DateRange) => void;
 }
 
-function fmt(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
+const fmt = localDateStr;
 
 function getPresetRange(preset: string): DateRange {
   const today = new Date();

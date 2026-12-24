@@ -31,6 +31,7 @@
 //   (or STORE_STAFF_EMAIL_1 + STORE_STAFF_EMAIL_2 as two separate vars —
 //   either works, PO_STORE_EMAILS wins if both are set)
 
+const { saveDecisions } = require('./lib/purchaseDecision.cjs');
 const { purchaseUsage, readPurchaseLists, usageHtml } = require('./lib/dailyRequestUsage.cjs');
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
@@ -340,8 +341,8 @@ exports.handler = async (event) => {
     }
 
     const decidedAt = new Date().toISOString();
-    const approvedItems = [];
-    const rejectedItems = [];
+    let approvedItems = [];
+    let rejectedItems = [];
 
     for (const i of pendingIndices) {
       const item = arr[i];
@@ -374,7 +375,12 @@ exports.handler = async (event) => {
       if (choice === 'approve') approvedItems.push(decided); else rejectedItems.push(decided);
     }
 
-    await ref.set({ data: arr });
+    const applied = await saveDecisions(db, ref, [...approvedItems, ...rejectedItems]);
+    approvedItems = approvedItems.filter((it) => applied.has(it.id));
+    rejectedItems = rejectedItems.filter((it) => applied.has(it.id));
+    if (applied.size === 0) {
+      return html('Already Decided', 'Every item in this request was already decided.', true);
+    }
 
     if (approvedItems.length > 0) {
       // Fire-and-forget-ish, but awaited so Netlify doesn't freeze the

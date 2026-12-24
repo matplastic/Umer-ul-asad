@@ -6,8 +6,13 @@
 // It only ever WRITES to the system_backups collection, never to app data,
 // and ignores a request if a backup already started in the last 15 minutes.
 const { runBackup } = require('./lib/backupCore.cjs');
+const { isAllowedCaller } = require('./lib/callerAuth.cjs');
 
 exports.handler = async (event) => {
+  if (!(await isAllowedCaller(event))) {
+    console.warn('[daily-backup-background] refused: caller is not signed in');
+    return { statusCode: 401 };
+  }
   let trigger = 'manual';
   try { trigger = (JSON.parse((event && event.body) || '{}').trigger) === 'scheduled' ? 'scheduled' : 'manual'; } catch (_) { /* default */ }
   try {

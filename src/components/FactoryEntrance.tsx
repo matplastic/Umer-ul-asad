@@ -30,8 +30,9 @@ export const FactoryEntrance: React.FC<FactoryEntranceProps> = ({ pools }) => {
     return true;
   });
 
-  const activePools = dateFilteredPools.filter(p => p.currentStageIndex < 7);
-  const completedPoolsCount = dateFilteredPools.filter(p => p.currentStageIndex >= 7).length;
+  const isFinished = (p: Pool) => !!p.isDelivered || p.currentStageIndex >= STAGES.length;
+  const activePools = dateFilteredPools.filter(p => !isFinished(p));
+  const completedPoolsCount = dateFilteredPools.length - activePools.length;
 
   const getStageStatusColor = (pool: Pool, stageId: string) => {
     const hist = pool.stageHistory[stageId];
@@ -157,7 +158,7 @@ export const FactoryEntrance: React.FC<FactoryEntranceProps> = ({ pools }) => {
                 <div key={stage.id} className="bg-white rounded-2xl p-4 border border-slate-200 flex flex-col min-h-[380px]">
                   {/* Column Header */}
                   <div className="border-b border-slate-805 border-slate-200 pb-2 mb-3">
-                    <span className="font-mono text-[10px] font-bold text-slate-500 block tracking-widest uppercase">STAGE 0{idx + 1}</span>
+                    <span className="font-mono text-[10px] font-bold text-slate-500 block tracking-widest uppercase">STAGE {String(idx + 1).padStart(2, '0')}</span>
                     <h4 className="text-sm font-black text-slate-900 flex items-center gap-1.5 truncate" title={stage.name}>
                       <span className="h-2 w-2 rounded-full inline-block" style={{ backgroundColor: stage.color }} />
                       {stage.name}

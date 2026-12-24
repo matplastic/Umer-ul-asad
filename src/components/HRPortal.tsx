@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { exportTablePdf } from '../lib/exportUtils';
 import { dbGetEmployeePunchesInRange } from '../lib/firebaseService';
+import { localDateStr, localDayOf } from '../lib/localDate';
+import { applyListChanges } from '../lib/listMerge';
 import { chartTokens, chartAxisDefaults } from '../lib/chartTokens';
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
@@ -21,8 +23,6 @@ import {
 // of UTC (UAE is UTC+4) during local early-morning hours, and was also the
 // cause of Sundays landing on the wrong bar/tick in the attendance trend
 // charts. Always use these instead of toISOString() for "just the date".
-const localDateStr = (d: Date = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const localMonthStr = (d: Date = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
@@ -273,10 +273,10 @@ interface SiteDeployedEntry {
 // only the date portion is compared so the deployment day itself and the
 // return day itself both count correctly.
 const isDeployedOnDate = (entry: SiteDeployedEntry, dateStr: string) => {
-  const startDate = entry.deployedAt.slice(0, 10);
+  const startDate = localDayOf(entry.deployedAt);
   if (dateStr < startDate) return false;
   if (entry.returnedAt) {
-    const endDate = entry.returnedAt.slice(0, 10);
+    const endDate = localDayOf(entry.returnedAt);
     // The return day itself is back-at-factory, so it no longer counts as
     // deployed — exclude dates on/after the return date.
     if (dateStr >= endDate) return false;
@@ -1078,14 +1078,30 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   // the source of truth once it answers.
   // ─────────────────────────────────────────────────────────────────────────
 
+  // Saves only what was changed here (prev -> next), so entries other people
+  // saved in the meantime are kept. If the save fails, the change is taken back
+  // on screen and the user is told, instead of it looking saved.
+  const saveSharedList = <T,>(
+    prev: T[], next: T[], setter: React.Dispatch<React.SetStateAction<T[]>>, cacheKey: string,
+    save: (prev: T[], next: T[]) => Promise<void>, label: string,
+  ): Promise<boolean> => {
+    const cache = (list: T[]) => { try { localStorage.setItem(cacheKey, JSON.stringify(list)); } catch {} };
+    setter(next);
+    cache(next);
+    return save(prev, next).then(() => true).catch(err => {
+      console.error(`[HRPortal] Failed to save ${label}:`, err);
+      setter(cur => { const undone = applyListChanges(cur, next, prev) as T[]; cache(undone); return undone; });
+      hrToast(`The ${label} change was NOT saved — check your connection and try again`, 'err');
+      return false;
+    });
+  };
+
   // ── Site/Factory Deployed staff (excluded from absent list) ──
   const [siteDeployed, setSiteDeployed] = useState<SiteDeployedEntry[]>(() => {
     try { return JSON.parse(localStorage.getItem('hr_site_deployed') || '[]'); } catch { return []; }
   });
   const saveSiteDeployed = (list: SiteDeployedEntry[]) => {
-    setSiteDeployed(list);
-    try { localStorage.setItem('hr_site_deployed', JSON.stringify(list)); } catch {}
-    dbSaveHRSiteDeployed(list).catch(err => console.error('[HRPortal] Failed to sync site-deployed list to Firestore:', err));
+    return saveSharedList(siteDeployed, list, setSiteDeployed, 'hr_site_deployed', dbSaveHRSiteDeployed, 'site deployment');
   };
 
   // ── Purchase Requests (office / accommodation items) ──
@@ -1093,9 +1109,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     try { return JSON.parse(localStorage.getItem('hr_purchase_requests') || '[]'); } catch { return []; }
   });
   const savePurchaseRequests = (list: HRPurchaseRequest[]) => {
-    setPurchaseRequests(list);
-    try { localStorage.setItem('hr_purchase_requests', JSON.stringify(list)); } catch {}
-    dbSaveHRPurchaseRequests(list).catch(err => console.error('[HRPortal] Failed to sync purchase requests to Firestore:', err));
+    return saveSharedList(purchaseRequests, list, setPurchaseRequests, 'hr_purchase_requests', dbSaveHRPurchaseRequests, 'purchase request');
   };
 
   // ── Leave state ──
@@ -1103,9 +1117,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     try { return JSON.parse(localStorage.getItem('hr_leaves') || '[]'); } catch { return []; }
   });
   const saveLeaves = (l: LeaveRequest[]) => {
-    setLeaves(l);
-    try { localStorage.setItem('hr_leaves', JSON.stringify(l)); } catch {}
-    dbSaveHRLeaves(l).catch(err => console.error('[HRPortal] Failed to sync leave data to Firestore:', err));
+    return saveSharedList(leaves, l, setLeaves, 'hr_leaves', dbSaveHRLeaves, 'leave');
   };
 
   // ── Warnings state ──
@@ -1113,9 +1125,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     try { return JSON.parse(localStorage.getItem('hr_warnings') || '[]'); } catch { return []; }
   });
   const saveWarnings = (w: Warning[]) => {
-    setWarnings(w);
-    try { localStorage.setItem('hr_warnings', JSON.stringify(w)); } catch {}
-    dbSaveHRWarnings(w).catch(err => console.error('[HRPortal] Failed to sync warnings to Firestore:', err));
+    return saveSharedList(warnings, w, setWarnings, 'hr_warnings', dbSaveHRWarnings, 'warning');
   };
 
   // ── Payroll state ──
@@ -1123,9 +1133,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     try { return JSON.parse(localStorage.getItem('hr_payroll') || '[]'); } catch { return []; }
   });
   const savePayroll = (p: PayrollRecord[]) => {
-    setPayroll(p);
-    try { localStorage.setItem('hr_payroll', JSON.stringify(p)); } catch {}
-    dbSaveHRPayroll(p).catch(err => console.error('[HRPortal] Failed to sync payroll to Firestore:', err));
+    return saveSharedList(payroll, p, setPayroll, 'hr_payroll', dbSaveHRPayroll, 'payroll');
   };
 
   // ── Accident state ──
@@ -1133,9 +1141,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     try { return JSON.parse(localStorage.getItem('hr_accidents') || '[]'); } catch { return []; }
   });
   const saveAccidents = (a: AccidentReport[]) => {
-    setAccidents(a);
-    try { localStorage.setItem('hr_accidents', JSON.stringify(a)); } catch {}
-    dbSaveHRAccidents(a).catch(err => console.error('[HRPortal] Failed to sync accident reports to Firestore:', err));
+    return saveSharedList(accidents, a, setAccidents, 'hr_accidents', dbSaveHRAccidents, 'accident report');
   };
 
   // ── Medical state ──
@@ -1143,9 +1149,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     try { return JSON.parse(localStorage.getItem('hr_medicals') || '[]'); } catch { return []; }
   });
   const saveMedicals = (m: MedicalRecord[]) => {
-    setMedicals(m);
-    try { localStorage.setItem('hr_medicals', JSON.stringify(m)); } catch {}
-    dbSaveHRMedicals(m).catch(err => console.error('[HRPortal] Failed to sync medical records to Firestore:', err));
+    return saveSharedList(medicals, m, setMedicals, 'hr_medicals', dbSaveHRMedicals, 'medical record');
   };
 
   // ── Load HR data from Firestore on mount, then stay live-synced ──
@@ -2706,13 +2710,15 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       const updated = existing >= 0
         ? payroll.map((p, i) => i === existing ? record : p)
         : [record, ...payroll];
-      savePayroll(updated);
+      const saved = savePayroll(updated);
       // Record the loan/advance installments that were applied to this entry.
       const stillDue = new Set((suiteAdjust?.loans || []).map(x => x.r.id));
-      appliedLoanIds.filter(id => stillDue.has(id)).forEach(id => {
+      const loanIds = appliedLoanIds.filter(id => stillDue.has(id));
+      // Only once the payroll entry itself is saved, so a failed save can't mark a loan month as deducted.
+      saved.then(ok => ok && loanIds.forEach(id => {
         hrReqC.patch(id, cur => (cur.deductedMonths || []).includes(monthFilter) ? cur : { ...cur, deductedMonths: [...(cur.deductedMonths || []), monthFilter] })
           .catch(err => console.error('[HRPortal] Could not record loan deduction:', err));
-      });
+      }));
       setAppliedLoanIds([]);
       setShowForm(false);
       setForm({});
@@ -3747,7 +3753,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         approvalToken,
       }));
 
-      savePurchaseRequests([...records, ...purchaseRequests]);
+      // Save first: the manager's approve link only works on a saved request.
+      if (!(await savePurchaseRequests([...records, ...purchaseRequests]))) { setSending(false); return; }
       try {
         await dbSendHRPurchaseRequestEmail({
           // Single item: identify it by its own id (its stored batchId is
