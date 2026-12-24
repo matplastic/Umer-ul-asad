@@ -14,6 +14,7 @@
 // A level of 0 (or empty) means "that level is switched off".
 
 import type { Material } from '../types';
+import { auth } from './googleDrive.ts';
 
 export type StockStatus = 'ok' | 'reorder' | 'urgent';
 
@@ -57,10 +58,14 @@ let alertTimer: ReturnType<typeof setTimeout> | null = null;
 export function scheduleStockAlertCheck(delayMs = 4000): void {
   if (typeof window === 'undefined') return;
   if (alertTimer) clearTimeout(alertTimer);
-  alertTimer = setTimeout(() => {
+  alertTimer = setTimeout(async () => {
     alertTimer = null;
-    fetch('/.netlify/functions/stock-alert-check', { method: 'POST' }).catch(() => {
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) return; // not signed in — the scheduled check will catch it
+      await fetch('/.netlify/functions/stock-alert-check', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    } catch {
       /* offline / local dev without Netlify — the scheduled check will catch it */
-    });
+    }
   }, delayMs);
 }

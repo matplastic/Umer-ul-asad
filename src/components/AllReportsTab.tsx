@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { exportToExcel, exportTablePdf } from '../lib/exportUtils';
 import { DateRangeFilter, DateRange } from './DateRangeFilter';
+import { localDateStr, localDayOf } from '../lib/localDate';
 import { EmployeeAttendanceReport } from './EmployeeAttendanceReport';
 import {
   dbFetchHRLeaves, dbFetchHRWarnings, dbFetchHRAccidents, dbFetchHRMedicals,
@@ -57,7 +58,7 @@ const COLOR_MAP: Record<string, string> = {
 
 function inRange(dateStr: string | undefined | null, start: string, end: string): boolean {
   if (!dateStr) return false;
-  const d = dateStr.slice(0, 10);
+  const d = localDayOf(dateStr);
   return d >= start && d <= end;
 }
 
@@ -70,7 +71,7 @@ function fmtCell(v: any): string {
 function getDefaultRange(): DateRange {
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), 1);
-  return { startDate: start.toISOString().slice(0, 10), endDate: today.toISOString().slice(0, 10) };
+  return { startDate: localDateStr(start), endDate: localDateStr(today) };
 }
 
 export const AllReportsTab: React.FC<AllReportsTabProps> = ({ pools, logs, employees, employeePunches }) => {

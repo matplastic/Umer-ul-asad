@@ -3,6 +3,7 @@ import { Layers, Printer, Download, Filter, X } from 'lucide-react';
 import { Pool, StageId, PoolOrientation } from '../types';
 import { STAGES } from '../data/mockData';
 import { DateRangeFilter, DateRange } from './DateRangeFilter';
+import { localDateStr, localDayOf } from '../lib/localDate';
 import { exportToExcel, exportTablePdf } from '../lib/exportUtils';
 
 interface StageReportsTabProps {
@@ -19,14 +20,14 @@ function fmtDate(d?: string | null): string {
 
 function inDateRange(dateStr: string | undefined | null, start: string, end: string): boolean {
   if (!dateStr) return false;
-  const d = dateStr.slice(0, 10);
+  const d = localDayOf(dateStr);
   return d >= start && d <= end;
 }
 
 function getDefaultRange(): DateRange {
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), 1);
-  return { startDate: start.toISOString().slice(0, 10), endDate: today.toISOString().slice(0, 10) };
+  return { startDate: localDateStr(start), endDate: localDateStr(today) };
 }
 
 /**

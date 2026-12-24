@@ -7,6 +7,7 @@ import { STAGES, DUAL_STAGE_IDS, isAtDualStageGate, getDualGroupForIndex, canoni
 import { useRejectionData } from '../lib/useRejectionData';
 import { useFavoriteNav } from '../lib/favorites';
 import { WarehouseRegister, WarehouseSummaryStrip } from './WarehouseRegister';
+import { localDateStr } from '../lib/localDate';
 import { dbSyncBioCloudPunches, dbGetPins, dbUpdatePin, getApiUrl, dbFetchHRSiteDeployed, dbFetchHRLeaves, dbFetchHRMedicals, subscribeToLiveState, dbFetchActivityLogsInRange, dbExportBackupDocs, dbRestoreBackupDocs } from '../lib/firebaseService';
 import { AutoBackupsPanel } from './AutoBackupsPanel';
 import { StoreRestoreDialog } from './StoreRestoreDialog';
@@ -1823,20 +1824,20 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
     const day = d.getDay(); // 0=Sun..6=Sat
     const diff = day === 0 ? -6 : 1 - day; // back up to Monday
     d.setDate(d.getDate() + diff);
-    return d.toISOString().slice(0, 10);
+    return localDateStr(d);
   });
   const [perfYear, setPerfYear] = useState<string>(todayStr.slice(0, 4));
 
   const perfWeekEnd = React.useMemo(() => {
     const d = new Date(perfWeekStart + 'T00:00:00');
     d.setDate(d.getDate() + 6);
-    return d.toISOString().slice(0, 10);
+    return localDateStr(d);
   }, [perfWeekStart]);
 
   const shiftPerfWeek = (deltaWeeks: number) => {
     const d = new Date(perfWeekStart + 'T00:00:00');
     d.setDate(d.getDate() + deltaWeeks * 7);
-    setPerfWeekStart(d.toISOString().slice(0, 10));
+    setPerfWeekStart(localDateStr(d));
   };
 
   // The date range the current perf view needs, so we know how far back to
@@ -5891,7 +5892,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         const day = d.getDay();
                         const diff = day === 0 ? -6 : 1 - day;
                         d.setDate(d.getDate() + diff);
-                        setPerfWeekStart(d.toISOString().slice(0, 10));
+                        setPerfWeekStart(localDateStr(d));
                       }}
                       className="text-xs border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-400"
                       title="Pick any date — snaps to that week's Monday"
@@ -5909,7 +5910,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         const day = d.getDay();
                         const diff = day === 0 ? -6 : 1 - day;
                         d.setDate(d.getDate() + diff);
-                        setPerfWeekStart(d.toISOString().slice(0, 10));
+                        setPerfWeekStart(localDateStr(d));
                       }}
                       className="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer"
                     >

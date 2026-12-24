@@ -51,6 +51,9 @@ export const BACKUP_DOCS: BackupDocDef[] = [
   { id: 'companyAssets', label: 'Company assets', group: 'store' },
   { id: 'siteDeliveries', label: 'Site deliveries', group: 'store' },
   { id: 'suppliers', label: 'Suppliers', group: 'store' },
+  { id: 'scrapMaterials', label: 'Scrap materials', group: 'store' },
+  { id: 'scrapEntries', label: 'Scrap entries', group: 'store' },
+  { id: 'scrapSales', label: 'Scrap sales', group: 'store' },
   // Production & QC
   { id: 'productionLogs', label: 'Production logs', group: 'production' },
   { id: 'trolleys', label: 'Trolley production', group: 'production' },
@@ -97,6 +100,7 @@ export const BACKUP_DOCS: BackupDocDef[] = [
   { id: 'hrExpenseBudgets', label: 'Expense budgets', group: 'hr' },
   { id: 'hrOvertimeRules', label: 'Overtime rules', group: 'hr' },
   { id: 'hrMasterSalary', label: 'Master salary sheets (factory + PMO)', group: 'hr' },
+  { id: 'hrSalaryRuns', label: 'Saved monthly salary sheets (per company)', group: 'hr' },
 ];
 
 export const BACKUP_DOC_IDS: string[] = BACKUP_DOCS.map(d => d.id);
@@ -200,10 +204,18 @@ export function reassembleChunks(chunks: BackupChunk[]): Record<string, any> {
 }
 
 // Pull the restorable lists out of a reassembled snapshot. A list's content is
-// the Firestore document `{ data: [...] }`.
+// the Firestore document `{ data: [...] }`, or the records of a collection.
 export function extractBackupDocs(parsed: Record<string, any>): Record<string, any[]> {
   const docs: Record<string, any[]> = {};
   for (const id of BACKUP_DOC_IDS) {
+    // Lists kept as one document per record are saved as `col__<id>`: an array of
+    // records that also carry their database id. They win over an old single
+    // document of the same name, which is only a leftover from before the move.
+    const rows = parsed[`col__${id}`];
+    if (Array.isArray(rows)) {
+      docs[id] = rows.map(({ __id, ...record }) => (record.id ? record : { ...record, id: __id }));
+      continue;
+    }
     const payload = parsed[id];
     const legacy: any[] | null = payload && Array.isArray(payload.data) ? payload.data : null;
     if ((SHARD_COUNTS[id] || 1) > 1) {

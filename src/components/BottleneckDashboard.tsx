@@ -3,17 +3,18 @@ import { Pool, StageId, MonthlyTarget } from '../types';
 import { STAGES, getDualGroupForIndex } from '../data/mockData';
 import { Clock, AlertTriangle, Layers } from 'lucide-react';
 import { DateRangeFilter, DateRange } from './DateRangeFilter';
+import { localDateStr, localDayOf } from '../lib/localDate';
 
 function inDateRange(dateStr: string | undefined | null, start: string, end: string): boolean {
   if (!dateStr) return false;
-  const d = dateStr.slice(0, 10);
+  const d = localDayOf(dateStr);
   return d >= start && d <= end;
 }
 
 function getDefaultRange(): DateRange {
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), 1);
-  return { startDate: start.toISOString().slice(0, 10), endDate: today.toISOString().slice(0, 10) };
+  return { startDate: localDateStr(start), endDate: localDateStr(today) };
 }
 
 interface BottleneckDashboardProps {

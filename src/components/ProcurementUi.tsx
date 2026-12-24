@@ -1,3 +1,4 @@
+import { localDateStr } from '../lib/localDate';
 import React from 'react';
 import { X } from 'lucide-react';
 import { STAGE_META, type PoStage } from '../lib/procurement';
@@ -78,4 +79,4 @@ export const QC_LABEL: Record<string, { label: string; cls: string }> = {
   mixed: { label: 'Passed / rejected', cls: 'text-violet-700' },
 };
 
-export const todayStr = () => new Date().toISOString().slice(0, 10);
+export const todayStr = () => localDateStr();

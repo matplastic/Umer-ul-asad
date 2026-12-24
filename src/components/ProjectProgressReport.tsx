@@ -3,6 +3,7 @@ import { Boxes, Printer, Download, Filter, X, ClipboardList, CheckCircle2, Chevr
 import { Pool, PlannedPool, StageId } from '../types';
 import { STAGES, getDualGroupForIndex } from '../data/mockData';
 import { DateRangeFilter, DateRange } from './DateRangeFilter';
+import { localDateStr, localDayOf } from '../lib/localDate';
 import { exportToExcel, exportTablePdf } from '../lib/exportUtils';
 
 interface ProjectProgressReportProps {
@@ -20,7 +21,7 @@ interface DrillDownState {
 
 function inDateRange(dateStr: string | undefined | null, start: string, end: string): boolean {
   if (!dateStr) return false;
-  const d = dateStr.slice(0, 10);
+  const d = localDayOf(dateStr);
   return d >= start && d <= end;
 }
 
@@ -55,7 +56,7 @@ function yearRange(year: number): DateRange {
 function getDefaultRange(): DateRange {
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), 1);
-  return { startDate: start.toISOString().slice(0, 10), endDate: today.toISOString().slice(0, 10) };
+  return { startDate: localDateStr(start), endDate: localDateStr(today) };
 }
 
 /**

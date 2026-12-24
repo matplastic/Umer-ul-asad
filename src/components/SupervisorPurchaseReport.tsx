@@ -3,6 +3,7 @@ import { ShoppingCart, Download, Printer, RefreshCw, X } from 'lucide-react';
 import { SupervisorPurchaseRequest } from '../types';
 import { dbFetchSupervisorPurchaseRequests } from '../lib/firebaseService';
 import { DateRangeFilter, DateRange } from './DateRangeFilter';
+import { localDateStr, localDayOf } from '../lib/localDate';
 import { exportToExcel, exportTablePdf } from '../lib/exportUtils';
 
 /**
@@ -46,10 +47,10 @@ function yearRange(year: number): DateRange {
 function getDefaultRange(): DateRange {
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), 1);
-  return { startDate: start.toISOString().slice(0, 10), endDate: today.toISOString().slice(0, 10) };
+  return { startDate: localDateStr(start), endDate: localDateStr(today) };
 }
 
-const dayOf = (r: SupervisorPurchaseRequest) => (r.requestedAt || '').slice(0, 10);
+const dayOf = (r: SupervisorPurchaseRequest) => localDayOf(r.requestedAt);
 
 const approvedQtyOf = (r: SupervisorPurchaseRequest): number =>
   r.status === 'Approved' ? (r.qtyApproved != null ? r.qtyApproved : r.qty) : 0;

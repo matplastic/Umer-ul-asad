@@ -4,6 +4,7 @@ import { UserCheck, UserX, CalendarClock, Printer, Download, HeartPulse, MapPin,
 import { exportToExcel, exportTablePdf } from '../lib/exportUtils';
 import { Employee, EmployeePunch } from '../types';
 import { dbGetEmployeePunchesInRange } from '../lib/firebaseService';
+import { localDateStr, localDayOf } from '../lib/localDate';
 
 // Loosely typed so this component works whether it's fed HR's local
 // LeaveRequest/MedicalRecord/SiteDeployedEntry shapes or the plain Firestore
@@ -18,10 +19,10 @@ interface DeployedLike { employeeId: string; deployedAt: string; returnedAt?: st
 // keeps a past trip correctly marked "Deployed" for its dates even after the
 // person has since been marked returned (the record is history, not deleted).
 function isDeployedOnDate(entry: DeployedLike, dateStr: string): boolean {
-  const startDate = entry.deployedAt.slice(0, 10);
+  const startDate = localDayOf(entry.deployedAt);
   if (dateStr < startDate) return false;
   if (entry.returnedAt) {
-    const endDate = entry.returnedAt.slice(0, 10);
+    const endDate = localDayOf(entry.returnedAt);
     if (dateStr >= endDate) return false;
   }
   return true;
@@ -55,9 +56,7 @@ const STATUS_STYLE: Record<DayStatus, string> = {
   Holiday: 'bg-slate-100 text-slate-500 border-slate-200',
 };
 
-function fmt(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
+const fmt = localDateStr;
 
 function getPresetRange(preset: string): { startDate: string; endDate: string } {
   const today = new Date();

@@ -13,6 +13,7 @@
 // ───────────────────────────────────────────────────────────
 import type { ActivityLog, ChecklistTemplate, Employee, EmployeePunch, Pool, StageId, Team, ViewRole } from '../types';
 import { STAGES, canonicalStageId, getDualGroupForIndex } from '../data/mockData';
+import { localDayOf } from './localDate';
 import { DEFECT_TYPES, WORKSHOP_DEFECT_CATALOG, type QCDefect } from '../components/QCDefectPanel';
 import type { HRDocument, HRHoliday, HRProfile } from './hrStore';
 import type { SalaryLine, SalaryRun } from './salaryRuns';
@@ -462,7 +463,7 @@ async function attendance(d: AssistantData, a: any): Promise<ToolOutcome> {
   const inOn = new Set(punches.filter((p) => p.punchType === 'IN').map((p) => `${p.employeeId}|${p.date}`));
   const sheetDays = new Set(punches.map((p) => p.date));
   const away = (id: string, day: string) => {
-    if (deployed.some((x) => x.employeeId === id && day >= str(x.deployedAt).slice(0, 10) && (!x.returnedAt || day < str(x.returnedAt).slice(0, 10)))) return 'on site';
+    if (deployed.some((x) => x.employeeId === id && day >= localDayOf(str(x.deployedAt)) && (!x.returnedAt || day < localDayOf(str(x.returnedAt))))) return 'on site';
     if (leaves.some((l) => l.employeeId === id && l.status === 'Approved' && day >= l.fromDate && day <= l.toDate)) return 'leave';
     if (medicals.some((m) => m.employeeId === id && m.date === day)) return 'medical';
     return '';

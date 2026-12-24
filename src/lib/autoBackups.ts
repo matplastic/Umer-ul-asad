@@ -3,7 +3,7 @@
 //   system_backups/<id>                 summary
 //   system_backups/<id>/chunks/<part>   the data in pieces
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
-import { clientDb } from './googleDrive';
+import { auth, clientDb } from './googleDrive';
 import { getApiUrl } from './firebaseService';
 import { AutoBackupMeta, BackupChunk, extractBackupDocs, reassembleChunks } from './backupSets';
 
@@ -25,9 +25,11 @@ export async function loadAutoBackupDocs(id: string): Promise<Record<string, any
 // 15 minutes), so this returns as soon as the request is accepted — the panel
 // then watches for the new snapshot to appear.
 export async function requestBackupNow(): Promise<void> {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('Please sign in again, then start the backup.');
   const res = await fetch(getApiUrl('/.netlify/functions/daily-backup-background'), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ trigger: 'manual' }),
   });
   if (!res.ok && res.status !== 202) throw new Error(`The server did not accept the backup request (HTTP ${res.status}).`);

@@ -6,7 +6,7 @@ import StoreModule from './components/StoreModule';
 import ProcurementPortal from './components/ProcurementPortal';
 import { ScrollButtons } from './components/ScrollButtons';
 import SupervisorPortal from './components/SupervisorPortal';
-import { STAGES, getDualGroupForStage, getDualGroupForIndex, getInitialData, createEmptyHistory, getMaxConcurrentClaims, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage, isClaimFinished, releaseFinishedPools } from './data/mockData';
+import { STAGES, getDualGroupForStage, isStageClosed, nextIndexAfterClosing, getInitialData, createEmptyHistory, getMaxConcurrentClaims, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage, isClaimFinished, releaseFinishedPools } from './data/mockData';
 import { RoleSelector, RoleContextPanel, TopBar } from './components/RoleSelector';
 import { FavoritesBar } from './components/FavoritesBar';
 import { requestFavoriteTab } from './lib/favorites';
@@ -51,6 +51,8 @@ import {
   dbSaveEmployee,
   dbDeleteEmployee,
   dbSaveCompanies,
+  dbAddUndoClaimRequest,
+  dbRemoveUndoClaimRequest,
   dbSyncTeams,
   dbReleaseFinishedTeamPools,
   reconcileTeamsForRestore,
@@ -276,9 +278,7 @@ export default function App() {
     teamName: string;
     reason: string;
     requestedAt: string;
-  }[]>(() => {
-    try { return JSON.parse(localStorage.getItem('pending_undo_requests') || '[]'); } catch { return []; }
-  });
+  }[]>([]);
 
   // Employee machine punch records storage
   const [employeePunches, setEmployeePunches] = useState<EmployeePunch[]>(() => {
@@ -1036,6 +1036,7 @@ export default function App() {
         case 'employeePunches':  safeUpdate(setEmployeePunches, data as EmployeePunch[]); break;
         case 'qcDefects':        safeUpdate(setQcDefects, data as QCDefect[]); break;
         case 'companies':        safeUpdate(setCompanyList, data as string[]); break;
+        case 'undoClaimRequests': setPendingUndoRequests(data as any); return; // an empty list is normal here
       }
       // Keep localStorage hot-cache in sync so offline reload starts with fresh data
       const lsKey = 'apex_' + collection.replace(/[A-Z]/g, m => '_' + m.toLowerCase());
@@ -1050,6 +1051,19 @@ export default function App() {
         liveUnsub();
       }
     };
+  }, [loggedInUser?.id]);
+
+  // Undo-claim requests used to be kept only on the device they were made on.
+  // Send any that are still waiting here to the database, once, then drop the old copy.
+  useEffect(() => {
+    if (!loggedInUser) return;
+    let waiting: any[] = [];
+    try { waiting = JSON.parse(localStorage.getItem('pending_undo_requests') || '[]'); } catch { /* unreadable: nothing to send */ }
+    if (!Array.isArray(waiting) || waiting.length === 0) return;
+    (async () => {
+      for (const request of waiting) await dbAddUndoClaimRequest(request);
+      localStorage.removeItem('pending_undo_requests');
+    })().catch(err => console.warn('Old undo-claim requests will be sent later:', err));
   }, [loggedInUser?.id]);
 
   // SELF-HEAL for "pool passed by QC but the old team is still stuck on it": the pool and the team are
@@ -1441,9 +1455,10 @@ export default function App() {
   // Keeps existing employees' companyName untouched even if removed from
   // the list (their badge simply becomes a "legacy" value still shown).
   const handleSaveCompanies = (list: string[]) => {
+    const prev = companyList;
     setCompanyList(list);
     try { localStorage.setItem('apex_companies', JSON.stringify(list)); } catch {}
-    dbSaveCompanies(list).catch(console.error);
+    dbSaveCompanies(prev, list).catch(console.error);
   };
 
   // New badge for one of two people who share a badge number. Cloud first; the screen changes only after it is saved.
@@ -3925,61 +3940,33 @@ export default function App() {
       return t;
     });
 
-    const stageIndex = STAGES.findIndex(s => s.id === stageId);
     let updatedPlans = [...plannedPoolsRef.current];
     let unlockedStageName = 'Final Completion Shipment';
-    let advanced = false;
-
     const dualGroup = getDualGroupForStage(stageId);
-    if (dualGroup) {
-      // This stage's group (e.g. Skimmer Fitting & Lamination, or Mechanical
-      // Fitting / Skimmer Test / Mosaic) runs in parallel off the same gate
-      // index. Only move the pool forward once EVERY stage in the group is
-      // QC-approved — not just one other sibling, since a group can now
-      // have more than two members.
-      const gateIdx = STAGES.findIndex(s => s.id === dualGroup[0]);
-      if (getDualGroupForIndex(pool.currentStageIndex) === dualGroup) {
-        const otherIds = dualGroup.filter(id => id !== stageId);
-        const allSiblingsApproved = otherIds.every(id => pool.stageHistory[id]?.status === 'APPROVED');
-        if (allSiblingsApproved) {
-          const nextIndex = gateIdx + dualGroup.length; // past every stage in this group
-          pool.currentStageIndex = nextIndex;
-          advanced = true;
-          unlockedStageName = nextIndex < STAGES.length ? STAGES[nextIndex].name : 'Final Completion Shipment';
-          if (nextIndex >= STAGES.length) {
-            pool.completedAt = new Date().toISOString();
-            updatedPlans = plannedPoolsRef.current.map(pp =>
-              pp.releasedPoolId === pool.id ? { ...pp, status: 'COMPLETED' as const } : pp
-            );
-            setPlannedPools(updatedPlans);
-            plannedPoolsRef.current = updatedPlans;
-          }
-        }
-      }
-    } else {
-      const nextIndex = stageIndex + 1;
-      if (stageIndex === pool.currentStageIndex) {
-        // Advance pool to the next stage index
-        pool.currentStageIndex = nextIndex;
-        advanced = true;
-        unlockedStageName = nextIndex < STAGES.length ? STAGES[nextIndex].name : 'Final Completion Shipment';
 
-        // If advanced past all stages, stamp completedAt and update corresponding PlannedPool
-        if (nextIndex >= STAGES.length) {
-          pool.completedAt = new Date().toISOString();
-          updatedPlans = plannedPoolsRef.current.map(pp => 
-            pp.releasedPoolId === pool.id ? { ...pp, status: 'COMPLETED' as const } : pp
-          );
-          setPlannedPools(updatedPlans);
-          plannedPoolsRef.current = updatedPlans;
-        }
+    // Parallel stages move the pool on together, once each of them is passed,
+    // skipped or marked for site (see nextIndexAfterClosing).
+    const nextIndex = nextIndexAfterClosing(pool, stageId);
+    const advanced = nextIndex !== null;
+    if (nextIndex !== null) {
+      pool.currentStageIndex = nextIndex;
+      if (nextIndex < STAGES.length) {
+        unlockedStageName = STAGES[nextIndex].name;
+      } else {
+        // Past all stages: stamp completedAt and update the matching PlannedPool
+        pool.completedAt = new Date().toISOString();
+        updatedPlans = plannedPoolsRef.current.map(pp =>
+          pp.releasedPoolId === pool.id ? { ...pp, status: 'COMPLETED' as const } : pp
+        );
+        setPlannedPools(updatedPlans);
+        plannedPoolsRef.current = updatedPlans;
       }
     }
 
     const dualWaitingNote = (() => {
       if (!dualGroup || advanced) return '';
       const pendingNames = dualGroup
-        .filter(id => id !== stageId && pool.stageHistory[id]?.status !== 'APPROVED')
+        .filter(id => id !== stageId && !isStageClosed(pool.stageHistory[id]?.status))
         .map(id => STAGES.find(s => s.id === id)?.name)
         .filter(Boolean);
       if (pendingNames.length === 0) return '';
@@ -4104,7 +4091,7 @@ export default function App() {
     const poolIndex = poolsRef.current.findIndex(p => p.id === poolId);
     if (poolIndex === -1) return;
 
-    const pool = { ...pools[poolIndex], stageHistory: { ...pools[poolIndex].stageHistory } };
+    const pool = { ...poolsRef.current[poolIndex], stageHistory: { ...poolsRef.current[poolIndex].stageHistory } };
     const stageHist = { ...pool.stageHistory[stageId] };
     if (stageHist.status !== 'APPROVED') return; // safety: only ever undo a real approval
 
@@ -4193,7 +4180,7 @@ export default function App() {
   };
 
   // ── Request Undo Claim (from Shop Floor worker) ───────────────────────────────
-  const handleRequestUndoClaim = (poolId: string, stageId: StageId, teamName: string, reason: string) => {
+  const handleRequestUndoClaim = async (poolId: string, stageId: StageId, teamName: string, reason: string) => {
     const pool = poolsRef.current.find(p => p.id === poolId);
     if (!pool) return;
     const stage = STAGES.find(s => s.id === stageId);
@@ -4208,16 +4195,30 @@ export default function App() {
       reason,
       requestedAt: new Date().toISOString(),
     };
-    const updated = [newRequest, ...pendingUndoRequests];
-    setPendingUndoRequests(updated);
-    localStorage.setItem('pending_undo_requests', JSON.stringify(updated));
-    alert(`✅ Request sent to QA! They will review and unclaim pool ${pool.poolNo} so you can re-pick it.`);
+    try {
+      await dbAddUndoClaimRequest(newRequest);
+      alert(`✅ Request sent to QA! They will review and unclaim pool ${pool.poolNo} so you can re-pick it.`);
+    } catch (err) {
+      console.error('Undo claim request could not be sent:', err);
+      alert('The request was NOT sent to QA. Please check the connection and try again.');
+    }
+  };
+
+  const removeUndoRequest = (requestId: string) => {
+    setPendingUndoRequests(prev => prev.filter(r => r.id !== requestId));
+    dbRemoveUndoClaimRequest(requestId).catch(err => console.error('Undo claim request could not be removed:', err));
   };
 
   // ── QA Approves Undo (unclaims the pool stage so correct team can pick) ──────
   const handleApproveUndo = (requestId: string, poolId: string, stageId: StageId, inspectorName: string) => {
     const poolIndex = poolsRef.current.findIndex(p => p.id === poolId);
-    if (poolIndex === -1) return;
+    // The request may be older than the pool's current state: never reopen a stage that is already closed or unclaimed.
+    const claim = poolIndex === -1 ? undefined : poolsRef.current[poolIndex].stageHistory[stageId];
+    if (!claim?.teamId || isStageClosed(claim.status)) {
+      alert('This pool is no longer claimed at that stage, so there is nothing to undo. The request was removed.');
+      removeUndoRequest(requestId);
+      return;
+    }
 
     // SYNC FIX: cloning `pool` alone wasn't enough — pool.stageHistory was
     // still the SAME nested object as the original, so writing
@@ -4267,16 +4268,12 @@ export default function App() {
     saveState(updatedPools, updatedTeams, updatedLogs, inspectors, engineers, plannedPools);
 
     // Remove from pending requests
-    const updatedRequests = pendingUndoRequests.filter(r => r.id !== requestId);
-    setPendingUndoRequests(updatedRequests);
-    localStorage.setItem('pending_undo_requests', JSON.stringify(updatedRequests));
+    removeUndoRequest(requestId);
   };
 
   // ── QA Rejects Undo ───────────────────────────────────────────────────────────
   const handleRejectUndo = (requestId: string) => {
-    const updatedRequests = pendingUndoRequests.filter(r => r.id !== requestId);
-    setPendingUndoRequests(updatedRequests);
-    localStorage.setItem('pending_undo_requests', JSON.stringify(updatedRequests));
+    removeUndoRequest(requestId);
   };
 
   const handleSkipOrCarryOnSite = (poolId: string, stageId: StageId, option: 'SKIPPED' | 'CARRIED_ON_SITE', operatorName: string) => {
@@ -4308,11 +4305,10 @@ export default function App() {
       return t;
     });
 
-    // Advance pool to the next stage index
-    const stageIndex = STAGES.findIndex(s => s.id === stageId);
+    // Advance the pool — for parallel stages only once every one of them is closed
     let updatedPlans = [...plannedPoolsRef.current];
-    const nextIndex = stageIndex + 1;
-    if (stageIndex === pool.currentStageIndex) {
+    const nextIndex = nextIndexAfterClosing(pool, stageId);
+    if (nextIndex !== null) {
       pool.currentStageIndex = nextIndex;
 
       if (nextIndex >= STAGES.length) {
@@ -4335,7 +4331,7 @@ export default function App() {
       stageId,
       type: 'APPROVED',
       operatorName,
-      notes: `STAGE DISPATCH ACTION: Marked as ${labelStr}. Advanced and unlocked next stage: ${nextIndex < STAGES.length ? STAGES[nextIndex].name : 'Finished Shipment'}`
+      notes: `STAGE DISPATCH ACTION: Marked as ${labelStr}. ${nextIndex === null ? 'Pool stays at its current stage.' : `Advanced and unlocked next stage: ${nextIndex < STAGES.length ? STAGES[nextIndex].name : 'Finished Shipment'}`}`
     };
 
     const updatedLogs = [...logsRef.current, newLog];
