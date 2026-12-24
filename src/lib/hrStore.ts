@@ -670,7 +670,13 @@ export interface MedicalLite { id: string; date: string; employeeId: string; dis
 export interface PayrollLite {
   id: string; employeeId: string; month: string; baseSalary: number; allowances: number; netSalary: number; status: string;
   employeeName?: string; normalOtHours?: number; sundayOtHours?: number; deductions?: number; paidAt?: string;
+  normalOtRate?: number;
 }
+
+/** Normal overtime rate for new payroll entries, the same as the attendance salary sheet. */
+export const NORMAL_OT_RATE = 1.25;
+/** Entries saved before the rate was stored on them were paid at 1.22, so they keep showing it. */
+export const normalOtRateOf = (p: { normalOtRate?: number }) => p.normalOtRate ?? 1.22;
 
 // ─── Small helpers ──────────────────────────────────────────
 export const newId = (p = 'hr') => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
