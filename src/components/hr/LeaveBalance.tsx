@@ -4,7 +4,8 @@ import { Employee } from '../../types';
 import {
   useHRCollection, HRLeavePolicy, HRLeaveAdjust, HRHoliday, HRProfile, LeaveLite, DEFAULT_LEAVE_POLICY, newId, todayStr, fmtD, logAudit,
 } from '../../lib/hrStore';
-import { computeBalance, requestDays, leaveYearOf, leaveYearLabel, leaveYearRange, Balance } from '../../lib/leaveBalance';
+import { computeBalance, requestDays, leaveYearOf, leaveYearLabel, leaveYearRange, Balance, chargeableDays, holidayDateSet } from '../../lib/leaveBalance';
+import { buildTrackerRow, workingDays } from '../../lib/leaveTracker';
 import { downloadSheet } from '../../lib/excelImport';
 import { ImportButton } from './ExcelImport';
 import { OrgFilters, matchOrg, orgLabel } from './OrgManager';
@@ -22,6 +23,7 @@ const usePolicyData = () => {
 
 interface Props { employees: Employee[]; leaves: LeaveLite[]; user?: string; saveEmployees?: (list: Employee[]) => void | Promise<void> }
 
+/** The old yearly balance page. Hidden from the menu since 24 Dec 2026: HR works with the Leave Tracker numbers. */
 export const LeaveBalance: React.FC<Props> = ({ employees, leaves, user, saveEmployees }) => {
   const { polC, adjC, holC, policy } = usePolicyData();
   const profC = useHRCollection<HRProfile>('hrProfiles');
@@ -218,40 +220,54 @@ const DetailModal: React.FC<{
   );
 };
 
-// ─── Small card for Employee 360 ───
-export const LeaveBalanceCard: React.FC<{ employeeId: string; joiningDate?: string; leaves: LeaveLite[] }> = ({ employeeId, joiningDate, leaves }) => {
-  const { adjC, holC, policy } = usePolicyData();
+// ─── The balance HR works with: the same numbers as the Leave Tracker ───
+const useTrackerRow = (employeeId: string, leaves: LeaveLite[]) => {
+  const profC = useHRCollection<HRProfile>('hrProfiles');
+  const holC = useHRCollection<HRHoliday>('hrHolidays');
   const today = todayStr();
-  const year = leaveYearOf(today, policy.leaveYearStartMonth);
-  const b = computeBalance({ employeeId, joiningDate, leaves, adjusts: adjC.items, holidays: holC.items, policy, year, today });
+  return useMemo(() => {
+    const holidays = holidayDateSet(holC.items);
+    return { holidays, row: buildTrackerRow({ id: employeeId, name: '' }, profC.items.find(p => p.id === employeeId), leaves.filter(l => l.employeeId === employeeId), holidays, today) };
+  }, [employeeId, leaves, profC.items, holC.items, today]);
+};
+/** Days of one type of approved leave since 1 January. */
+const usedThisYear = (leaves: LeaveLite[], employeeId: string, type: string) => {
+  const year = todayStr().slice(0, 4);
+  return leaves.filter(l => l.employeeId === employeeId && l.status === 'Approved' && l.leaveType === type)
+    .reduce((s, l) => s + chargeableDays(l.fromDate, l.toDate, `${year}-01-01`, `${year}-12-31`, null), 0);
+};
+
+// ─── Small card for the employee file ───
+export const LeaveBalanceCard: React.FC<{ employeeId: string; leaves: LeaveLite[] }> = ({ employeeId, leaves }) => {
+  const { row } = useTrackerRow(employeeId, leaves);
+  const sick = usedThisYear(leaves, employeeId, 'Sick');
+  const cells: [string, React.ReactNode][] = [['Months of service', row.joining ? row.months : '—'], ['Earned', row.joining ? row.earned : '—'], ['Taken', row.taken], ['Remaining', row.remaining ?? '—']];
   return (
-    <SectionCard title={`Leave balance ${leaveYearLabel(year, policy.leaveYearStartMonth)}`}>
+    <SectionCard title="Annual leave">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-        {[['Entitlement', b.entitledFull], ['Earned', b.accrued], ['Taken', b.taken], ['Balance', b.balance]].map(([l, v]) => (
-          <div key={String(l)} className="bg-slate-50 rounded-lg p-2"><div className="text-[10px] font-bold uppercase text-slate-400">{l}</div><div className={`text-lg font-black ${l === 'Balance' ? (Number(v) < 0 ? 'text-rose-600' : 'text-emerald-600') : 'text-slate-800'}`}>{v}</div></div>
+        {cells.map(([label, value]) => (
+          <div key={label} className="bg-slate-50 rounded-lg p-2"><div className="text-xs font-semibold text-slate-500">{label}</div><div className={`text-lg font-bold tabular-nums ${label === 'Remaining' && (row.remaining ?? 0) < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{value}</div></div>
         ))}
       </div>
-      {(b.pending > 0 || b.sickUsed > 0) && <p className="text-[11px] text-slate-400 mt-2">{b.pending > 0 ? `${b.pending} annual day(s) pending approval. ` : ''}{b.sickUsed > 0 ? `Sick leave used: ${b.sickUsed} of ${policy.sickDays}.` : ''}</p>}
-      {b.joiningMissing && <p className="text-[11px] text-amber-600 mt-1 font-semibold">Joining date is missing — the full-year entitlement is assumed.</p>}
+      <p className="text-xs text-slate-500 mt-2">Same numbers as the Leave Tracker: {row.rate} days for each month since joining.{row.waiting.length ? ` ${row.waiting.length} leave request(s) waiting for approval.` : ''}{sick ? ` Sick leave this year: ${sick} day(s).` : ''}</p>
+      {!row.joining && <p className="text-xs text-amber-700 mt-1 font-semibold">The joining date is missing, so the balance cannot be worked out. Add it below.</p>}
     </SectionCard>
   );
 };
 
 // ─── Live hint inside the "New Leave Request" form ───
-export const LeaveBalanceHint: React.FC<{ employeeId?: string; leaveType?: string; fromDate?: string; toDate?: string; leaves: LeaveLite[] }> = ({ employeeId, leaveType = 'Annual', fromDate, toDate, leaves }) => {
-  const { adjC, holC, policy } = usePolicyData();
-  const profC = useHRCollection<HRProfile>('hrProfiles');
+export const LeaveBalanceHint: React.FC<{ employeeId?: string; leaveType?: string; fromDate?: string; toDate?: string; leaves: LeaveLite[] }> = ({ employeeId = '', leaveType = 'Annual', fromDate, toDate, leaves }) => {
+  const { row, holidays } = useTrackerRow(employeeId, leaves);
   if (!employeeId) return null;
-  const today = todayStr();
-  const year = leaveYearOf(fromDate || today, policy.leaveYearStartMonth);
-  const b = computeBalance({ employeeId, joiningDate: profC.items.find(p => p.id === employeeId)?.joiningDate, leaves, adjusts: adjC.items, holidays: holC.items, policy, year, today });
-  const r = requestDays(leaveType, fromDate || '', toDate || '', holC.items, policy);
-  const over = leaveType === 'Annual' && r.charged > 0 && r.charged > b.balance;
+  const annual = leaveType === 'Annual';
+  const asked = annual && fromDate && toDate && toDate >= fromDate ? workingDays(fromDate, toDate, row.collar, holidays) : 0;
+  const left = row.remaining === null ? null : Math.round((row.remaining - asked) * 100) / 100;
+  const over = asked > 0 && left !== null && left < 0;
   return (
-    <div className={`rounded-lg border px-3 py-2 text-xs ${over ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-violet-50 border-violet-200 text-violet-800'}`}>
-      {leaveType === 'Annual' ? <>Annual leave balance now: <b>{b.balance}</b> day(s).</> : leaveType === 'Sick' ? <>Sick leave used this year: <b>{b.sickUsed}</b> of {policy.sickDays}.</> : leaveType === 'Emergency' ? <>Emergency leave used: <b>{b.emergencyUsed}</b> of {policy.emergencyDays}.</> : <>Unpaid leave taken this year: <b>{b.unpaidUsed}</b> day(s).</>}
-      {r.calendar > 0 && <> This request is {r.calendar} day(s){r.holidaysInside ? `, ${r.holidaysInside} public holiday(s) not charged → ${r.charged} charged` : ''}.</>}
-      {over && <> <b>It is {Math.round((r.charged - b.balance) * 10) / 10} day(s) more than the available balance.</b></>}
+    <div className={`rounded-lg border px-3 py-2 text-sm ${over ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-violet-50 border-violet-200 text-violet-800'}`}>
+      {!annual ? <>{leaveType} leave taken this year: <b>{usedThisYear(leaves, employeeId, leaveType)}</b> day(s).</>
+        : row.remaining === null ? <>The joining date is missing, so the balance cannot be worked out.</>
+        : <>Annual leave remaining today: <b>{row.remaining}</b> day(s).{asked > 0 && <> This request takes <b>{asked}</b>, which leaves <b>{left}</b>.</>}{over && <b> This is more than the employee has earned.</b>}</>}
     </div>
   );
 };

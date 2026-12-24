@@ -52,7 +52,9 @@ import { FinalSettlement } from './hr/FinalSettlement';
 import { EmployeeRelations } from './hr/EmployeeRelations';
 import { Fleet } from './hr/Fleet';
 import { ExcelImportHub } from './hr/ExcelImportHub';
-import { LeaveBalance, LeaveBalanceHint } from './hr/LeaveBalance';
+import { LeaveBalanceHint } from './hr/LeaveBalance';
+import { MonthRegister } from './hr/MonthRegister';
+import { FollowUp } from './hr/FollowUp';
 import { LeaveTracker } from './hr/LeaveTracker';
 import { HolidayCalendar } from './hr/HolidayCalendar';
 import { ExpiryReminders } from './hr/ExpiryReminders';
@@ -69,7 +71,9 @@ import { NameUpdateModal } from './hr/NameUpdateByCode';
 import { DuplicateNamesModal } from './hr/DuplicateNames';
 import { EmployeeSearchSelect } from './hr/EmployeeSearchSelect';
 import { HRSandboxProvider, DemoRecords } from './hr/HRDemo';
-import { useHRCollection, HRRequest, HRHoliday, loanDueIn, NORMAL_OT_RATE, normalOtRateOf, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions, logAudit, LeaveDetails } from '../lib/hrStore';
+import { buildFollowUps, employedOn, indexAttendance, isWeeklyOff, leaveRequestProblem, URGENT_KINDS } from '../lib/attendanceRegister';
+import { Pager, usePager } from './ui/Pager';
+import { useHRCollection, HRProfile, HRRequest, HRHoliday, loanDueIn, NORMAL_OT_RATE, normalOtRateOf, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions, logAudit, LeaveDetails } from '../lib/hrStore';
 import { composeLetter, exportLetterPdf } from '../lib/hrPdf';
 import {
   listUserAccounts, createUserAccount, updateUserAccount,
@@ -235,11 +239,11 @@ interface HRPortalProps {
 }
 
 // The only tabs the HR Administration portal shows.
-const HR_ADMIN_TABS = ['directory', 'attendance', 'leave', 'leavetracker', 'warnings', 'accidents', 'medical'] as const;
+const HR_ADMIN_TABS = ['followup', 'directory', 'attendance', 'leave', 'leavetracker', 'warnings', 'accidents', 'medical'] as const;
 // Everything else is shown to HR Administration as a DEMO (sample data, nothing saved).
-const HR_SUITE_TAB_IDS = ['otcalc', 'mastersal', 'wps', 'expenses', 'balance', 'holidays', 'reminders', 'health', 'grid', 'import', 'fleet', 'hrdash', 'emp360', 'docs', 'cases', 'requests', 'safety', 'reviews', 'letters', 'recruit', 'relations', 'settle', 'audit'];
+const HR_SUITE_TAB_IDS = ['otcalc', 'mastersal', 'wps', 'expenses', 'holidays', 'reminders', 'health', 'grid', 'import', 'fleet', 'hrdash', 'emp360', 'docs', 'cases', 'requests', 'safety', 'reviews', 'letters', 'recruit', 'relations', 'settle', 'audit'];
 const HR_DEMO_RECORD_TABS = ['passports', 'payroll', 'purchases', 'reports', 'accounts'];
-const HR_RECORD_TAB_IDS = ['directory', 'passports', 'attendance', 'payroll', 'leave', 'leavetracker', 'warnings', 'accidents', 'medical', 'purchases', 'reports', 'accounts'];
+const HR_RECORD_TAB_IDS = ['followup', 'directory', 'passports', 'attendance', 'payroll', 'leave', 'leavetracker', 'warnings', 'accidents', 'medical', 'purchases', 'reports', 'accounts'];
 
 /**
  * The record tabs (Directory, Attendance, …) are written as closures inside HRPortal, so they get a
@@ -1036,7 +1040,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   matchRoster = employees,
 }) => {
   const isAdmin = mode === 'admin';
-  const [activeTab, setActiveTab] = useState<'otcalc' | 'mastersal' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'leavetracker' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
+  const [activeTab, setActiveTab] = useState<'followup' | 'otcalc' | 'mastersal' | 'wps' | 'expenses' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'leavetracker' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
   // HR-managed department list (companies come from App via companyList)
   const { departments: savedDepartments, saveDepartments } = useOrgLists();
   useFavoriteNav(isAdmin ? 'hr_admin' : 'hr_portal', activeTab, setActiveTab);
@@ -1051,6 +1055,15 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   const hrHolidaysC = useHRCollection<HRHoliday>('hrHolidays');
   const calendarHolidayOn = (iso: string): HRHoliday | undefined =>
     hrHolidaysC.items.find(h => h.kind !== 'Optional' && iso >= h.date && iso <= (h.endDate && h.endDate >= h.date ? h.endDate : h.date));
+
+  // Joining date and status decide on which days a person can be absent.
+  const profilesC = useHRCollection<HRProfile>('hrProfiles');
+  const profileById = useMemo(() => new Map(profilesC.items.map(p => [p.id, p])), [profilesC.items]);
+  const currentStaff = useMemo(() => employees.filter(e => { const p = profileById.get(e.id); return !p?.status || p.status === 'Active'; }), [employees, profileById]);
+
+  // Follow up opens these screens at the right person and day. Used once, when the screen opens.
+  const [jump, setJump] = useState<{ name?: string; date?: string; newLeaveFor?: string } | null>(null);
+  useEffect(() => { if (jump) setJump(null); }, [jump]);
 
   // Quick search (Ctrl+K): jump to any employee or screen.
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -2054,9 +2067,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
 
   const AttendanceTab = () => {
-    const [dateFilter, setDateFilter] = useState(localDateStr());
-    const [empFilter, setEmpFilter] = useState('All');
-    const [attSubTab, setAttSubTab] = useState<'daily' | 'deployment' | 'employeeReport' | 'trends'>('daily');
+    const [dateFilter, setDateFilter] = useState(jump?.date || localDateStr());
+    const [empFilter, setEmpFilter] = useState(jump?.name || 'All');
+    const [attSubTab, setAttSubTab] = useState<'daily' | 'register' | 'deployment' | 'employeeReport' | 'trends'>('daily');
 
     // Manual-punch (non-biometric) staff never show up on the badge machine, so they were missing from this
     // list. Every Directory employee is offered now, manual-punch ones are marked, and one option shows them all.
@@ -2106,8 +2119,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     const summary = useMemo(() => {
       const map: Record<string, { id: string; name: string; inTime?: string; outTime?: string; status: string }> = {};
       dayPunches.forEach(p => {
-        if (!map[p.employeeId]) map[p.employeeId] = { id: p.employeeId, name: p.employeeName, status: 'Absent' };
-        if (p.punchType === 'IN') { map[p.employeeId].inTime = p.timestamp; map[p.employeeId].status = 'Present'; }
+        // One punch is enough to be present, also when it is only the punch out.
+        if (!map[p.employeeId]) map[p.employeeId] = { id: p.employeeId, name: p.employeeName, status: 'Present' };
+        if (p.punchType === 'IN') { map[p.employeeId].inTime = p.timestamp; }
         if (p.punchType === 'OUT') { map[p.employeeId].outTime = p.timestamp; }
       });
       return Object.values(map);
@@ -2145,10 +2159,16 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     // contains employees who punched, so absentees must be derived from the full
     // employee roster, not from summary). Non-punching staff and deployed
     // staff are excluded from this list altogether.
-    const presentIds = new Set(dayPunches.filter(p => p.punchType === 'IN').map(p => p.employeeId));
+    // A day without any punch was not uploaded, so nobody is absent on it. People who had
+    // not joined yet, or had already left, are not absent either.
+    const datePunches = punchesSourceForDate.filter(p => p.date === dateFilter);
+    const dayUploaded = datePunches.length > 0;
+    const presentIds = new Set(datePunches.map(p => p.employeeId));
     const absentees = useMemo(
-      () => employees.filter(e => !presentIds.has(e.id) && !e.nonPunching && !deployedIds.has(e.id)),
-      [employees, dateFilter, dayPunches, siteDeployed]
+      () => (!dayUploaded ? [] : employees.filter(e => !presentIds.has(e.id) && !e.nonPunching && !deployedIds.has(e.id) && employedOn(profileById.get(e.id), dateFilter)
+        && !isWeeklyOff(e.id, profileById.get(e.id), dateFilter)
+        && (empFilter === 'All' || e.name === empFilter))),
+      [employees, dateFilter, punchesSourceForDate, siteDeployed, profileById, empFilter]
     );
     // Sunday is a standing company holiday — nobody who didn't punch in
     // should be flagged as absent that day, same rule payroll already
@@ -2199,7 +2219,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     const openAbsentReport = () => {
       setPrintReport({
         title: 'Absent Report',
-        subtitle: `Date: ${fmtDate(dateFilter)}  •  ${totalAbsent} of ${employees.length} employees absent`,
+        subtitle: `Date: ${fmtDate(dateFilter)}  •  ${totalAbsent} of ${employees.filter(e => employedOn(profileById.get(e.id), dateFilter)).length} employees absent`,
         columns: [
           { header: '#', key: 'no' },
           { header: 'Badge', key: 'badge' },
@@ -2228,6 +2248,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       const days: {
         date: string; label: string; present: number; absent: number;
         leave: number; medical: number; deployment: number; manual: number; total: number;
+        uploaded: boolean;
         isHoliday: boolean;
         holidayName?: string;
       }[] = [];
@@ -2239,9 +2260,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         const calHoliday = calendarHolidayOn(iso);
         const isHoliday = d.getDay() === 0 || !!calHoliday; // Sunday or a Holiday Calendar day
 
-        const presentIdsForDate = new Set(
-          employeePunches.filter(p => p.date === iso && p.punchType === 'IN').map(p => p.employeeId)
-        );
+        const presentIdsForDate = new Set(employeePunches.filter(p => p.date === iso).map(p => p.employeeId));
+        const uploaded = presentIdsForDate.size > 0;
+        const staffForDate = employees.filter(e => employedOn(profileById.get(e.id), iso));
         const leaveIdsForDate = new Set(
           leaves.filter(l => l.status === 'Approved' && iso >= l.fromDate && iso <= l.toDate).map(l => l.employeeId)
         );
@@ -2250,7 +2271,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           siteDeployed.filter(d => isDeployedOnDate(d, iso)).map(d => d.employeeId)
         );
 
-        const absenteesForDate = employees.filter(e => !presentIdsForDate.has(e.id) && !e.nonPunching && !deployedIdsForDate.has(e.id));
+        const absenteesForDate = !uploaded ? [] : staffForDate.filter(e => !presentIdsForDate.has(e.id) && !e.nonPunching && !deployedIdsForDate.has(e.id) && !isWeeklyOff(e.id, profileById.get(e.id), iso));
         // On a Sunday, nobody who skipped punching is "absent" — the holiday
         // itself explains it, same rule as the single-day summary above.
         const unexplainedForDate = isHoliday ? [] : absenteesForDate.filter(e => !leaveIdsForDate.has(e.id) && !medicalIdsForDate.has(e.id));
@@ -2267,17 +2288,19 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           medical: onMedicalForDate,
           deployment: deployedTodayForDate,
           manual: manualStaffCount,
-          total: employees.length,
+          total: staffForDate.length,
+          uploaded,
           isHoliday,
           holidayName: calHoliday ? calHoliday.name : undefined,
         });
       }
       return days;
-    }, [dateFilter, trendRangeDays, employees, employeePunches, leaves, medicals, siteDeployed, manualStaffCount, hrHolidaysC.items]);
+    }, [dateFilter, trendRangeDays, employees, employeePunches, leaves, medicals, siteDeployed, manualStaffCount, hrHolidaysC.items, profileById]);
 
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap gap-3 items-center">
+        {/* The month register has its own month and search */}
+        <div className={`${attSubTab === 'register' ? 'hidden' : 'flex'} flex-wrap gap-3 items-center`}>
           <input
             type="date"
             value={dateFilter}
@@ -2347,6 +2370,11 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide cursor-pointer transition-colors ${attSubTab === 'daily' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}
           >Daily Attendance</button>
           <button
+            onClick={() => setAttSubTab('register')}
+            data-testid="attendance-register-tab"
+            className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide cursor-pointer transition-colors flex items-center gap-1.5 ${attSubTab === 'register' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}
+          ><FileSpreadsheet className="h-3.5 w-3.5" /> Month Register</button>
+          <button
             onClick={() => setAttSubTab('trends')}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide cursor-pointer transition-colors flex items-center gap-1.5 ${attSubTab === 'trends' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}
           ><BarChart2 className="h-3.5 w-3.5" /> Attendance Trends</button>
@@ -2360,7 +2388,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           ><CalendarRange className="h-3.5 w-3.5" /> Employee Report</button>
         </div>
 
-        {attSubTab === 'employeeReport' ? (
+        {attSubTab === 'register' ? (
+          <MonthRegister employees={employees} leaves={leaves} medicals={medicals} siteDeployed={siteDeployed} holidays={hrHolidaysC.items} profiles={profileById} user={currentUserName} showOrg={!isAdmin} />
+        ) : attSubTab === 'employeeReport' ? (
           <EmployeeAttendanceReport
             employees={employees}
             employeePunches={employeePunches}
@@ -2368,6 +2398,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             medicals={medicals}
             siteDeployed={siteDeployed}
             holidays={hrHolidaysC.items}
+            profiles={profileById}
           />
         ) : attSubTab === 'deployment' ? (
           <SiteDeploymentPanel
@@ -2380,7 +2411,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
              per metric, instead of one crowded stacked bar chart trying to
              show everything at once. */
           (() => {
-            const workingDays = attendanceTrend.filter(d => !d.isHoliday);
+            const workingDays = attendanceTrend.filter(d => !d.isHoliday && d.uploaded);
             const avgAttendanceRate = workingDays.length > 0
               ? Math.round(workingDays.reduce((sum, d) => sum + (d.total > 0 ? ((d.present + d.deployment) / d.total) * 100 : 0), 0) / workingDays.length)
               : 0;
@@ -2409,6 +2440,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                   <div className="text-[10.5px] font-black text-slate-800">{fmtDate(row.date)}</div>
                   {row.isHoliday ? (
                     <div className="text-[10px] text-slate-400 font-semibold">{row.holidayName ? `${row.holidayName} — holiday` : 'Sunday holiday'}</div>
+                  ) : !row.uploaded ? (
+                    <div className="text-[10px] text-slate-400 font-semibold">No attendance uploaded</div>
                   ) : (
                     <div className="text-[11px] font-black" style={{ color: payload[0].color }}>{payload[0].value} {unit}</div>
                   )}
@@ -2537,7 +2570,13 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           </div>
         )}
 
-        {!isSelectedDateSunday && absentees.length > 0 && (
+        {!loadingDatePunches && !dayUploaded && !isSelectedDateOff && (
+          <div className="bg-amber-50 rounded-xl border border-amber-200 px-4 py-3 flex items-center gap-2.5 text-sm text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0" /> No attendance is uploaded for {fmtDate(dateFilter)} yet, so nobody is counted as absent.
+          </div>
+        )}
+
+        {!isSelectedDateOff && absentees.length > 0 && (
           <div className="bg-rose-50/60 rounded-xl border border-rose-200 overflow-hidden">
             <div className="px-4 py-2.5 flex items-center justify-between border-b border-rose-200">
               <h4 className="text-xs font-bold text-rose-700 uppercase tracking-wider">Absentees — {fmtDate(dateFilter)}</h4>
@@ -2925,14 +2964,32 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   // LEAVE TAB
   // ─────────────────────────────────────────────────────────────────────────────
   const LeaveTab = () => {
-    const [showForm, setShowForm] = useState(false);
-    const [form, setForm] = useState<Partial<LeaveRequest>>({ leaveType: 'Annual' });
-    const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected'>('All');
+    const [showForm, setShowForm] = useState(!!jump?.newLeaveFor);
+    const [form, setForm] = useState<Partial<LeaveRequest>>({ leaveType: 'Annual', employeeId: jump?.newLeaveFor, fromDate: jump?.newLeaveFor ? jump.date : undefined });
+    const [statusFilter, setStatusFilter] = useState<'All' | 'Away today' | 'Pending' | 'Approved' | 'Rejected'>('All');
+    const [search, setSearch] = useState(jump?.newLeaveFor ? '' : jump?.name || '');
 
-    const filtered = leaves.filter(l => statusFilter === 'All' || l.status === statusFilter);
+    const today = localDateStr();
+    const awayToday = (l: LeaveRequest) => l.status === 'Approved' && l.fromDate <= today && l.toDate >= today;
+    const term = search.trim().toLowerCase();
+    const filtered = leaves
+      .filter(l => statusFilter === 'All' || (statusFilter === 'Away today' ? awayToday(l) : l.status === statusFilter))
+      .filter(l => !term || l.employeeName.toLowerCase().includes(term) || l.employeeId.toLowerCase().includes(term));
+    const { rows: pageRows, pager } = usePager<LeaveRequest>(filtered, `${statusFilter}|${term}`);
+
+    const problem = leaveRequestProblem(leaves, form.employeeId || '', form.fromDate || '', form.toDate || '');
+    // Who else of the same department is away on these days (HR Administration has no departments, so everyone is counted there).
+    const alsoAway = (() => {
+      if (!form.employeeId || !form.fromDate || !form.toDate || form.toDate < form.fromDate) return null;
+      const dept = employees.find(e => e.id === form.employeeId)?.department || '';
+      const same = new Set(employees.filter(e => !dept || e.department === dept).map(e => e.id));
+      const names = new Set(leaves.filter(l => l.status === 'Approved' && l.employeeId !== form.employeeId && same.has(l.employeeId) && l.fromDate <= form.toDate! && l.toDate >= form.fromDate!).map(l => l.employeeName));
+      return names.size ? { dept, names: Array.from(names) } : null;
+    })();
 
     const handleSubmit = () => {
-      if (!form.employeeId || !form.fromDate || !form.toDate) return;
+      if (!form.employeeId || !form.fromDate || !form.toDate) { hrToast('Choose the employee, the first day and the last day', 'err'); return; }
+      if (problem) { hrToast(problem, 'err'); return; }
       const emp = employees.find(e => e.id === form.employeeId);
       const record: LeaveRequest = {
         id: uid(),
@@ -2956,20 +3013,22 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     };
 
     const pending = leaves.filter(l => l.status === 'Pending').length;
-    const approved = leaves.filter(l => l.status === 'Approved').length;
+    const away = leaves.filter(awayToday).length;
 
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap gap-3 items-center justify-between">
-          <div className="flex gap-2">
-            {(['All', 'Pending', 'Approved', 'Rejected'] as const).map(s => (
+          <div className="flex flex-wrap gap-2 items-center">
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name or badge" aria-label="Search leave by name or badge"
+              className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white w-48 focus:outline-none focus:ring-2 focus:ring-violet-500" />
+            {(['All', 'Away today', 'Pending', 'Approved', 'Rejected'] as const).map(s => (
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
                 className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-colors ${
                   statusFilter === s ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-slate-600 border-slate-200 hover:border-violet-400'
                 }`}
-              >{s} {s === 'Pending' && pending > 0 ? `(${pending})` : ''}</button>
+              >{s} {s === 'Pending' && pending > 0 ? `(${pending})` : s === 'Away today' && away > 0 ? `(${away})` : ''}</button>
             ))}
           </div>
           <button
@@ -3014,12 +3073,18 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                       className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
                   </div>
                 </div>
-                {form.fromDate && form.toDate && (
+                {form.fromDate && form.toDate && form.toDate >= form.fromDate && (
                   <div className="bg-violet-50 rounded-lg px-3 py-2 text-sm font-bold text-violet-700">
                     Duration: {daysBetween(form.fromDate, form.toDate)} day(s)
                   </div>
                 )}
                 <LeaveBalanceHint employeeId={form.employeeId} leaveType={form.leaveType} fromDate={form.fromDate} toDate={form.toDate} leaves={leaves} />
+                {problem && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{problem}</p>}
+                {alsoAway && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    Also away on these days{alsoAway.dept ? ` in ${alsoAway.dept}` : ''}: {alsoAway.names.slice(0, 4).join(', ')}{alsoAway.names.length > 4 ? ` and ${alsoAway.names.length - 4} more` : ''}.
+                  </p>
+                )}
                 <div>
                   <label className="text-xs font-semibold text-slate-500 block mb-1">Reason</label>
                   <textarea rows={2} value={form.reason || ''} onChange={e => setForm(p => ({ ...p, reason: e.target.value }))}
@@ -3048,9 +3113,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr><td colSpan={7} className="text-center py-12 text-slate-400 text-sm">No leave requests found</td></tr>
-              ) : filtered.map(l => (
+              ) : pageRows.map(l => (
                 <tr key={l.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-semibold text-slate-800">{l.employeeName}</td>
+                  <td className="px-4 py-3 font-semibold text-slate-800">{l.employeeName}<div className="text-xs font-normal text-slate-500">{l.employeeId}</div></td>
                   <td className="px-4 py-3">
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                       l.leaveType === 'Annual' ? 'bg-blue-50 text-blue-700' :
@@ -3095,6 +3160,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               ))}
             </tbody>
           </table>
+          <Pager {...pager} />
         </div>
       </div>
     );
@@ -3286,13 +3352,13 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   const ReportsTab = () => {
     const deptCounts = useMemo(() => {
       const map: Record<string, number> = {};
-      employees.forEach(e => { map[e.department] = (map[e.department] || 0) + 1; });
+      currentStaff.forEach(e => { const d = e.department || 'No department'; map[d] = (map[d] || 0) + 1; });
       return Object.entries(map).sort((a, b) => b[1] - a[1]);
-    }, []);
+    }, [currentStaff]);
 
     const todayStr = localDateStr();
     const todayPunches = employeePunches.filter(p => p.date === todayStr);
-    const todayPresent = new Set(todayPunches.filter(p => p.punchType === 'IN').map(p => p.employeeId)).size;
+    const todayPresent = new Set(todayPunches.map(p => p.employeeId)).size;
 
     const pendingLeaves = leaves.filter(l => l.status === 'Pending').length;
     const approvedLeaves = leaves.filter(l => l.status === 'Approved').length;
@@ -3308,8 +3374,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     return (
       <div className="space-y-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard icon={<Users className="h-5 w-5 text-violet-600" />} label="Total Staff" value={employees.length} color="bg-violet-50" />
-          <StatCard icon={<Clock className="h-5 w-5 text-emerald-600" />} label="Present Today" value={todayPresent} sub={`${employees.length - todayPresent} absent`} color="bg-emerald-50" />
+          <StatCard icon={<Users className="h-5 w-5 text-violet-600" />} label="Total Staff" value={currentStaff.length} color="bg-violet-50" />
+          <StatCard icon={<Clock className="h-5 w-5 text-emerald-600" />} label="Present Today" value={todayPresent} sub={todayPresent ? `of ${currentStaff.length} staff` : 'No attendance uploaded for today yet'} color="bg-emerald-50" />
           <StatCard icon={<CalendarOff className="h-5 w-5 text-amber-600" />} label="Pending Leaves" value={pendingLeaves} sub={`${approvedLeaves} approved`} color="bg-amber-50" />
           <StatCard icon={<DollarSign className="h-5 w-5 text-blue-600" />} label="Monthly Payroll" value={fmtCurrency(totalPayroll)} sub={`${monthPayroll.length} entries`} color="bg-blue-50" />
         </div>
@@ -3328,7 +3394,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                   <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div
                       className="h-full bg-violet-500 rounded-full"
-                      style={{ width: `${(count / employees.length) * 100}%` }}
+                      style={{ width: `${(count / Math.max(1, currentStaff.length)) * 100}%` }}
                     />
                   </div>
                 </div>
@@ -5047,6 +5113,17 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   // ─────────────────────────────────────────────────────────────────────────────
 
 
+  // Punches of the last 30 days are already in memory, which is enough to find what needs a look today.
+  const attendanceIndex = useMemo(
+    () => indexAttendance({ punches: employeePunches, leaves, medicals, siteDeployed, holidays: hrHolidaysC.items, profiles: profileById }),
+    [employeePunches, leaves, medicals, siteDeployed, hrHolidaysC.items, profileById],
+  );
+  const followUps = useMemo(() => {
+    const items = buildFollowUps(employees, attendanceIndex, profileById, localDateStr());
+    return isAdmin ? items.filter(i => i.kind !== 'leftButPunching') : items;   // employee status is not shown to HR Administration
+  }, [employees, attendanceIndex, profileById, isAdmin]);
+  const urgentCount = followUps.filter(i => URGENT_KINDS.includes(i.kind)).length;
+
   const pendingLeaveCount = leaves.filter(l => l.status === 'Pending').length;
   const pendingPurchaseCount = purchaseRequests.filter(r => r.status === 'Pending').length;
   // Visa alerts shown at header level too, so it's visible without opening Directory.
@@ -5091,9 +5168,10 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         active={activeTab}
         onSelect={(id) => selectTab(id as any)}
         onSearch={() => setPaletteOpen(true)}
-        employeeCount={employees.length}
+        employeeCount={currentStaff.length}
         onExit={onExitHR}
         badges={{
+          followup: { n: urgentCount, what: 'Employees to follow up' },
           requests: { n: hrReqC.items.filter(r => r.status === 'Pending').length, what: 'Requests waiting for a decision' },
           leave: { n: pendingLeaveCount, what: 'Leave requests pending' },
           purchases: { n: isAdmin ? 0 : pendingPurchaseCount, what: 'Purchase requests pending' },
@@ -5108,7 +5186,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         const demo = isAdmin;
         const suite = (
           <>
-            {activeTab === 'hrdash' && <HRDashboard employees={employees} employeePunches={employeePunches} leaves={leaves} warnings={warnings} accidents={accidents} onNavigate={(t) => setActiveTab(t as any)} />}
+            {activeTab === 'hrdash' && <HRDashboard employees={employees} employeePunches={employeePunches} leaves={leaves} warnings={warnings} accidents={accidents} followUps={urgentCount} onNavigate={(t) => setActiveTab(t as any)} />}
             {activeTab === 'emp360' && <Employee360 employees={employees} user={currentUserName} initialEmployeeId={focusEmp.id} focusNonce={focusEmp.n} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} leaves={demo ? [] : leaves} warnings={demo ? [] : warnings} accidents={demo ? [] : accidents} medicals={demo ? [] : medicals} payroll={demo ? [] : payroll} />}
             {activeTab === 'docs' && <DocumentsVault employees={employees} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} />}
             {activeTab === 'cases' && <DisciplineCases employees={employees} user={currentUserName} warnings={demo ? [] : warnings}
@@ -5124,7 +5202,6 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             {activeTab === 'mastersal' && <MasterSalarySheet employees={employees} user={currentUserName} saveEmployees={demo ? undefined : onAddEmployeesBulk} changeBadge={demo ? undefined : onChangeEmployeeBadge} />}
             {activeTab === 'wps' && <PayrollCompliance employees={employees} payroll={demo ? [] : payroll} leaves={leaves} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} onNavigate={(t) => setActiveTab(t as any)} />}
             {activeTab === 'expenses' && <Expenses employees={employees} user={currentUserName} />}
-            {activeTab === 'balance' && <LeaveBalance employees={employees} leaves={leaves} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} />}
             {activeTab === 'holidays' && <HolidayCalendar employees={employees} leaves={leaves} user={currentUserName} />}
             {activeTab === 'reminders' && <ExpiryReminders user={currentUserName} demo={demo} />}
             {activeTab === 'import' && <ExcelImportHub employees={employees} user={currentUserName} saveEmployees={demo ? async () => {} : onAddEmployeesBulk} />}
@@ -5139,6 +5216,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         return null;
       })()}
       {isAdmin && (HR_DEMO_RECORD_TABS as string[]).includes(activeTab) && <DemoRecords kind={activeTab as any} />}
+      {activeTab === 'followup' && (
+        <FollowUp employees={employees} items={followUps} lastDay={attendanceIndex.recorded[attendanceIndex.recorded.length - 1] || ''} user={currentUserName} saveEmployees={onAddEmployeesBulk}
+          onAttendance={(name, date) => { setJump({ name, date }); setActiveTab('attendance'); }}
+          onLeave={name => { setJump({ name }); setActiveTab('leave'); }}
+          onNewLeave={(id, date) => { setJump({ newLeaveFor: id, date }); setActiveTab('leave'); }} />
+      )}
       {activeTab === 'directory' && <StableTab render={DirectoryTab} />}
       {!isAdmin && activeTab === 'passports' && <StableTab render={PassportsTab} />}
       {activeTab === 'attendance' && <StableTab render={AttendanceTab} />}
