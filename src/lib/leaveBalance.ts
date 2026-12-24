@@ -101,7 +101,7 @@ export function computeBalance(i: BalanceInput): Balance {
       if (approved) taken += d; else pending += d;
     } else if (approved) {
       const d = chargeableDays(l.fromDate, l.toDate, range.from, range.to, null);
-      if (l.leaveType === 'Sick') sick += d; else if (l.leaveType === 'Emergency') emergency += d; else unpaid += d;
+      if (l.leaveType === 'Sick') sick += d; else if (l.leaveType === 'Emergency') emergency += d; else if (l.leaveType === 'Unpaid') unpaid += d;
     }
   }
 

@@ -6,7 +6,7 @@ import {
   Users, Clock, DollarSign, CalendarOff, AlertTriangle, BarChart2, FileText, ShieldAlert, Stethoscope,
   KeyRound, ShoppingCart, LayoutDashboard, UserSquare2, FolderOpen, Gavel, Inbox, HardHat, Star, Mail,
   History, UserPlus, Calculator, Megaphone, Car, FileSpreadsheet, ClipboardCheck, Table2, CalendarCheck,
-  CalendarDays, BellRing, Banknote, Wallet, ChevronDown, Search, PanelLeftClose, PanelLeftOpen, UserCog, ArrowLeft,
+  CalendarDays, CalendarRange, BellRing, Banknote, Wallet, ChevronDown, Search, PanelLeftClose, PanelLeftOpen, UserCog, ArrowLeft,
 } from 'lucide-react';
 import './hrShell.css';
 
@@ -31,6 +31,7 @@ export const HR_NAV: HRNavGroup[] = [
   { id: 'time', label: 'Time & Leave', items: [
     { id: 'attendance', label: 'Attendance', icon: Clock, desc: 'Badge punches, absences and site deployment.' },
     { id: 'leave', label: 'Leave', icon: CalendarOff, desc: 'Leave requests and approvals.' },
+    { id: 'leavetracker', label: 'Leave Tracker', icon: CalendarRange, desc: 'White collar and blue collar leave, filled in from the signed leave forms.' },
     { id: 'balance', label: 'Leave Balance', icon: CalendarCheck, desc: 'Earned, taken and remaining leave days.' },
     { id: 'holidays', label: 'Holiday Calendar', icon: CalendarDays, desc: 'Public and company holidays used by attendance.' },
   ] },

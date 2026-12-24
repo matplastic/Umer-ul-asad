@@ -54,7 +54,7 @@ export const FORM_SPECS: Spec[] = [
 const nk = (s: string) => String(s || '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^a-z0-9]+/g, '');
 
 let workerReady = false;
-async function loadPdfJs() {
+export async function loadPdfJs() {
   const pdfjs: any = await import('pdfjs-dist');
   if (!workerReady) { pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString(); workerReady = true; }
   return pdfjs;
@@ -123,7 +123,7 @@ async function canvasToJpegB64(canvas: HTMLCanvasElement): Promise<string> {
   return btoa(bin);
 }
 
-async function imageToJpegB64(file: File): Promise<string> {
+export async function imageToJpegB64(file: File): Promise<string> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   try {
     const scale = Math.min(1, AI_MAX_SIDE / Math.max(bmp.width, bmp.height));
@@ -136,7 +136,7 @@ async function imageToJpegB64(file: File): Promise<string> {
   } finally { bmp.close?.(); }
 }
 
-async function pdfPagesToJpegB64(file: File, room: number): Promise<string[]> {
+export async function pdfPagesToJpegB64(file: File, room: number): Promise<string[]> {
   const pdfjs = await loadPdfJs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const out: string[] = [];

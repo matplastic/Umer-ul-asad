@@ -74,6 +74,8 @@ export interface HRProfile {
   designation?: string;
   employmentType?: 'Permanent' | 'Contract' | 'Probation' | 'Daily Wage';
   joiningDate?: string;
+  collar?: 'White' | 'Blue';      // Leave Tracker list; empty = decided from the badge number
+  leaveDaysPerMonth?: number;     // annual leave earned per completed month (empty = 2.5)
   probationEndDate?: string;
   contractEndDate?: string;
   basicSalary?: number;
@@ -663,7 +665,18 @@ export function calcGratuity(basicMonthly: number, joining: string, lastDay: str
 }
 
 // ─── Minimal views of the existing HR records (owned by HRPortal) ───
-export interface LeaveLite { id: string; employeeId: string; leaveType: string; fromDate: string; toDate: string; days: number; status: string; reason?: string }
+export interface LeaveLite extends LeaveDetails { id: string; employeeId: string; leaveType: string; fromDate: string; toDate: string; days: number; status: string; reason?: string }
+/** Extra details the Leave Tracker keeps on a leave. All optional: older leaves do not have them. */
+export interface LeaveDetails {
+  chargedDays?: number;     // working days taken off the balance, as written on the form (days = calendar days)
+  formType?: string;        // type as printed on the leave form, e.g. "Paternity Leave"
+  ticketType?: string;
+  remarks?: string;
+  recordedOn?: string;      // the "Month" column of the leave sheet
+  periodText?: string;      // the "Approved Leave" text exactly as typed in the old Excel
+  source?: 'Leave form' | 'Excel' | 'Leave Tracker';
+  file?: HRFile;            // the signed form
+}
 export interface WarningLite { id: string; employeeId: string; type: string; reason: string; issuedAt: string; issuedBy: string }
 export interface AccidentLite { id: string; date: string; employeeId: string; employeeName: string; department: string; description: string; actionTaken: string; status: 'Open' | 'Under Investigation' | 'Closed' }
 export interface MedicalLite { id: string; date: string; employeeId: string; disease: string }
