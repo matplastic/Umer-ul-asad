@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ViewRole } from '../types';
-import { User, Lock, ChevronRight, ShieldAlert, Eye, EyeOff } from 'lucide-react';
+import { User, Lock, Eye, EyeOff } from 'lucide-react';
 import { loginWithPassword, type AuthUser } from '../lib/authClient';
 import { MatLogo } from './MatLogo';
 
@@ -133,176 +133,96 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, idleLo
         </div>
 
         {/* Status */}
-        <div className="msp-hint">SIGNING YOU IN&hellip;</div>
+        <div className="msp-hint">OPENING...</div>
       </div>
     );
   }
 
+  const inputBox = 'flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-3 h-12 focus-within:border-primary-600 focus-within:ring-2 focus-within:ring-primary-600/20';
+
   return (
-    <div className="relative min-h-screen flex flex-col justify-between p-4 sm:p-6 md:p-8 font-sans text-slate-100 antialiased selection:bg-slate-500/40 overflow-hidden" style={{ background: 'radial-gradient(120% 120% at 50% 0%, #2b2b2b 0%, #1a1a1a 55%, #0a0a0a 100%)' }}>
-        <style>{`
-          @keyframes matAuroraFloat1{ 0%,100%{ transform: translate(0,0) scale(1); } 33%{ transform: translate(80px,60px) scale(1.15); } 66%{ transform: translate(-40px,90px) scale(0.9); } }
-          @keyframes matAuroraFloat2{ 0%,100%{ transform: translate(0,0) scale(1); } 50%{ transform: translate(-90px,-70px) scale(1.2); } }
-          @keyframes matAuroraFloat3{ 0%,100%{ transform: translate(0,0) scale(1) rotate(0deg); } 50%{ transform: translate(-60px,50px) scale(1.1) rotate(20deg); } }
-          @keyframes matAuroraFloat4{ 0%,100%{ transform: translate(0,0) scale(1); } 50%{ transform: translate(70px,-40px) scale(1.15); } }
-          @keyframes matCardIn{ 0%{ opacity:0; transform:translateY(18px); } 100%{ opacity:1; transform:translateY(0); } }
-          .mat-blob{ position:absolute; border-radius:50%; filter:blur(70px); mix-blend-mode:screen; will-change:transform; pointer-events:none; }
+    <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-slate-100 text-slate-900 p-4 font-sans antialiased">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <MatLogo className="h-14 w-auto" />
+        <h1 className="text-xl font-bold">MAT Plastic Industries</h1>
+      </div>
 
-          @keyframes matWelcomeIn{ from{ opacity:0; transform:translateY(10px) scale(0.96); } to{ opacity:1; transform:translateY(0) scale(1); } }
-          .mat-welcome-overlay{ animation:matWelcomeIn 0.45s cubic-bezier(.16,1,.3,1) forwards; animation-delay:0.1s; opacity:0; }
-        `}</style>
-
-
-
-        {/* Animated aurora background blobs */}
-        <div className="mat-blob" style={{ width:520, height:520, top:-120, left:-100, opacity:0.45, background:'radial-gradient(circle at 30% 30%, #6b6b6b, transparent 70%)', animation:'matAuroraFloat1 16s ease-in-out infinite' }} />
-        <div className="mat-blob" style={{ width:460, height:460, bottom:-140, right:-80, opacity:0.28, background:'radial-gradient(circle at 40% 40%, #8a8a8a, transparent 70%)', animation:'matAuroraFloat2 20s ease-in-out infinite' }} />
-        <div className="mat-blob" style={{ width:400, height:400, top:'30%', right:'10%', opacity:0.4, background:'radial-gradient(circle at 50% 50%, #4a4a4a, transparent 70%)', animation:'matAuroraFloat3 18s ease-in-out infinite' }} />
-        <div className="mat-blob" style={{ width:340, height:340, bottom:'10%', left:'8%', opacity:0.35, background:'radial-gradient(circle at 50% 50%, #9a9a9a, transparent 70%)', animation:'matAuroraFloat4 14s ease-in-out infinite' }} />
-
-      {/* Top Banner */}
-      <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between py-4 border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <MatLogo className="h-11 w-auto shrink-0" />
-          <div>
-            <h1 className="text-lg font-black tracking-tight text-white flex items-center gap-1.5 flex-wrap">
-              MAT PLASTIC INDUSTRIES LLC
-              <span className="text-[10px] text-slate-300 font-mono uppercase px-2 py-0.5 bg-white/5 border border-white/10 rounded-full font-bold">
-                ERP Secure Gate
-              </span>
-            </h1>
-            <p className="text-xs text-slate-400">Flow-Based Shop Floor Scheduling & Quality Control</p>
+      <main className="w-full max-w-sm bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+        {successUser ? (
+          <div className="py-10 text-center" role="status">
+            <h2 className="text-lg font-bold">Welcome, {successUser.displayName || successUser.username}</h2>
+            <p className="text-sm text-slate-600 mt-1">Opening {ROLE_LABELS[successUser.role]}...</p>
           </div>
-        </div>
-      </header>
+        ) : (
+          <>
+            <h2 className="text-lg font-bold mb-4">Sign in</h2>
 
-      {/* Main */}
-      <main className="relative z-10 max-w-md w-full mx-auto my-auto py-10">
-        <div
-          className="rounded-2xl p-7 sm:p-8 shadow-2xl relative overflow-hidden border border-white/[0.14]"
-          style={{
-            background: 'rgba(255,255,255,0.06)',
-            backdropFilter: 'blur(22px) saturate(140%)',
-            WebkitBackdropFilter: 'blur(22px) saturate(140%)',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08)',
-            animation: 'matCardIn 0.85s cubic-bezier(.16,1,.3,1) both',
-            animationDelay: '0s',
-            transformOrigin: '50% 100%',
-            opacity: 0,
-          }}
-        >
-          <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-slate-400 via-slate-500 to-slate-300 rounded-t-2xl" />
-
-          {successUser && (
-            <div
-              className="mat-welcome-overlay absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 text-center px-6"
-              style={{
-                background: 'rgba(7,24,21,0.82)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
-              }}
-            >
-              <div className="h-14 w-14 rounded-full bg-gradient-to-tr from-slate-400 to-slate-700 flex items-center justify-center shadow-lg shadow-slate-500/30">
-                <User className="h-7 w-7 text-white" />
-              </div>
-              <h3 className="text-xl font-black text-white tracking-tight">
-                Welcome, {successUser.displayName || successUser.username}
-              </h3>
-              <p className="text-xs text-slate-300/80">Opening your {ROLE_LABELS[successUser.role]} portal…</p>
-            </div>
-          )}
-
-          <div className="mb-6 space-y-1">
-            <h2 className="text-base font-black uppercase text-slate-100 tracking-wider flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-slate-400 animate-pulse" />
-              Sign In
-            </h2>
-            <p className="text-xs text-slate-400">
-              Use the username and password issued to you by HR or Management. Your portal opens automatically based on your assigned role.
-            </p>
-          </div>
-
-          {idleLoggedOut && (
-            <div className="mb-5 flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs rounded-xl px-3.5 py-3">
-              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>You were signed out after 30 minutes of inactivity. Sign in again to continue.</span>
-            </div>
-          )}
-
-          <form onSubmit={handleLoginSubmit} className="flex flex-col gap-4">
-            <div className="space-y-1.5">
-              <label className="text-[11px] uppercase tracking-wider font-bold text-slate-400">Username</label>
-              <div className="flex items-center gap-2 bg-black/20 border border-white/10 rounded-xl px-3.5 py-3 focus-within:border-slate-400 transition-colors">
-                <User className="h-4 w-4 text-slate-500 shrink-0" />
-                <input
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoFocus
-                  value={username}
-                  onChange={(e) => { setUsername(e.target.value); setErrorMsg(null); }}
-                  placeholder="e.g. j.smith"
-                  className="bg-transparent w-full text-sm text-white placeholder-slate-600 outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-[11px] uppercase tracking-wider font-bold text-slate-400">Password</label>
-              <div className="flex items-center gap-2 bg-black/20 border border-white/10 rounded-xl px-3.5 py-3 focus-within:border-slate-400 transition-colors">
-                <Lock className="h-4 w-4 text-slate-500 shrink-0" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => { setPassword(e.target.value); setErrorMsg(null); }}
-                  placeholder="••••••••"
-                  className="bg-transparent w-full text-sm text-white placeholder-slate-600 outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="text-slate-500 hover:text-slate-300 shrink-0"
-                  tabIndex={-1}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            {errorMsg && (
-              <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
-                <ShieldAlert className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-                <p className="text-[11px] text-red-400 leading-relaxed">{errorMsg}</p>
-              </div>
+            {idleLoggedOut && (
+              <p className="mb-4 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-3 py-2">
+                You were signed out because the app was not used for a while. Please sign in again.
+              </p>
             )}
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-14 mt-2 rounded-xl bg-gradient-to-r from-slate-500 to-slate-800 hover:from-slate-400 hover:to-slate-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-black uppercase tracking-widest text-sm flex items-center justify-center gap-2 transition-all duration-150 shadow-lg shadow-slate-500/20 active:scale-[0.98]"
-            >
-              {isSubmitting ? 'Signing in…' : 'Sign In'}
-              {!isSubmitting && <ChevronRight className="h-4 w-4" />}
-            </button>
-          </form>
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="login-username" className="block text-sm font-medium text-slate-700 mb-1">Username</label>
+                <div className={inputBox}>
+                  <User className="h-4 w-4 text-slate-500 shrink-0" />
+                  <input
+                    id="login-username"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoFocus
+                    value={username}
+                    onChange={(e) => { setUsername(e.target.value); setErrorMsg(null); }}
+                    className="bg-transparent w-full text-base outline-none!"
+                  />
+                </div>
+              </div>
 
-          <div className="mt-6 bg-black/20 border border-white/10 rounded-xl p-4 flex gap-3 items-start">
-            <ShieldAlert className="h-4 w-4 text-slate-300 shrink-0 mt-0.5" />
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Don't have an account yet? Ask HR or Management to create one for you from the HR Portal's Accounts tab. Every login is tied to a named person and is logged.
-            </p>
-          </div>
-        </div>
+              <div>
+                <label htmlFor="login-password" className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                <div className={inputBox}>
+                  <Lock className="h-4 w-4 text-slate-500 shrink-0" />
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); setErrorMsg(null); }}
+                    className="bg-transparent w-full text-base outline-none!"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="p-1 text-slate-500 hover:text-slate-800 shrink-0 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {errorMsg && (
+                <p role="alert" className="bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-lg px-3 py-2">{errorMsg}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full h-12 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-base font-semibold cursor-pointer"
+              >
+                {isSubmitting ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
+
+            <p className="text-sm text-slate-600 mt-5">No account, or forgot your password? Ask HR or Management.</p>
+          </>
+        )}
       </main>
 
-      {/* Footer */}
-      <footer className="relative z-10 max-w-6xl w-full mx-auto py-4 border-t border-white/10 flex items-center justify-between">
-        <p className="text-[10px] text-slate-600">
-          © {new Date().getFullYear()} MAT Plastic Industries LLC — All access is monitored and logged.
-        </p>
-        <p className="text-[10px] text-slate-700 font-mono">ERP v2.0 · Secure Gate</p>
-      </footer>
+      <p className="text-xs text-slate-500">© {new Date().getFullYear()} MAT Plastic Industries LLC</p>
     </div>
   );
 };

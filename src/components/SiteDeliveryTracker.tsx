@@ -438,7 +438,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
                     <select
                       value={allSiteNames.includes(form.siteName) ? form.siteName : ''}
                       onChange={e => setForm(f => ({ ...f, siteName: e.target.value }))}
-                      className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400"
+                      className="flex-1 min-w-0 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400"
                     >
                       <option value="" disabled>Select a site…</option>
                       {allSiteNames.map(s => <option key={s} value={s}>{s}</option>)}
@@ -459,7 +459,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
                       value={form.siteName}
                       onChange={e => setForm(f => ({ ...f, siteName: e.target.value }))}
                       placeholder="Type the new site/project name"
-                      className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400"
+                      className="flex-1 min-w-0 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400"
                     />
                     {allSiteNames.length > 0 && (
                       <button
@@ -477,7 +477,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500">Dispatch Date</label>
+                  <label className="text-[11px] font-bold text-slate-500">Date</label>
                   <input type="date" value={form.dispatchDate} onChange={e => setForm(f => ({ ...f, dispatchDate: e.target.value }))}
                     className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400" />
                 </div>
@@ -489,25 +489,25 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500">Truck Number</label>
+                  <label className="text-[11px] font-bold text-slate-500">Truck number</label>
                   <input value={form.truckNumber} onChange={e => setForm(f => ({ ...f, truckNumber: e.target.value }))}
                     className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="e.g. DXB-A-12345" />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500">Driver Name</label>
+                  <label className="text-[11px] font-bold text-slate-500">Driver name</label>
                   <input value={form.driverName} onChange={e => setForm(f => ({ ...f, driverName: e.target.value }))}
                     className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400" />
                 </div>
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-500">Driver Phone</label>
+                <label className="text-[11px] font-bold text-slate-500">Driver phone</label>
                 <input value={form.driverPhone} onChange={e => setForm(f => ({ ...f, driverPhone: e.target.value }))}
                   className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="05X XXX XXXX" />
               </div>
 
               <div className="pt-2">
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-[11px] font-bold text-slate-500">Items Being Sent *</label>
+                  <label className="text-[11px] font-bold text-slate-500">What are you sending? *</label>
                   <button onClick={addItem} className="text-[11px] font-bold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"><Plus className="h-3 w-3" /> Add item</button>
                 </div>
                 <div className="space-y-2">
@@ -516,18 +516,18 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
                       <div className="flex items-center gap-1.5">
                         <input value={it.description} onChange={e => updateItem(it.id, { description: e.target.value })}
                           placeholder={`Item ${idx + 1} — e.g. Acrylic Sheet, Pool #204, Trolley`}
-                          className="flex-1 border border-slate-200 rounded-md px-2 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400" />
+                          className="flex-1 min-w-0 border border-slate-200 rounded-md px-2 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400" />
                         {form.items.length > 1 && (
                           <button onClick={() => removeItem(it.id)} className="text-rose-400 hover:text-rose-600 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <input value={it.category || ''} onChange={e => updateItem(it.id, { category: e.target.value })}
-                          placeholder="Category (Acrylic, Pool, Trolley…)" className="flex-1 border border-slate-200 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-400" />
+                          placeholder="Category" className="flex-1 min-w-0 border border-slate-200 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-400" />
                         <input type="number" min={0} value={it.qty} onChange={e => updateItem(it.id, { qty: parseFloat(e.target.value) || 0 })}
                           className="w-16 border border-slate-200 rounded-md px-2 py-1.5 text-xs font-bold text-center focus:outline-none focus:ring-2 focus:ring-slate-400" />
                         <input value={it.unit} onChange={e => updateItem(it.id, { unit: e.target.value })}
-                          className="w-16 border border-slate-200 rounded-md px-2 py-1.5 text-xs text-center focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="unit" />
+                          className="w-16 border border-slate-200 rounded-md px-2 py-1.5 text-xs text-center focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="Unit" />
                       </div>
                     </div>
                   ))}

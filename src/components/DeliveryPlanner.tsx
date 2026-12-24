@@ -571,10 +571,10 @@ export const DeliveryPlanner: React.FC<DeliveryPlannerProps> = ({ pools, onUpdat
       <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-3">
         <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
           <CalendarClock className="h-4 w-4 text-blue-500" />
-          Schedule a Delivery
+          Set a delivery date
         </h3>
         <p className="text-xs text-slate-400">
-          Pick a pool and set the date you're committing to deliver it by. It'll show up in the report on the right against its live production stage.
+          Choose a pool, then choose its delivery date.
         </p>
 
         <div className="relative">
@@ -679,7 +679,7 @@ export const DeliveryPlanner: React.FC<DeliveryPlannerProps> = ({ pools, onUpdat
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
             <CalendarClock className="h-4 w-4 text-blue-500" />
-            Delivery Schedule Report
+            Planned deliveries
           </h3>
           <div className="flex items-center gap-1.5">
             <button
@@ -687,7 +687,7 @@ export const DeliveryPlanner: React.FC<DeliveryPlannerProps> = ({ pools, onUpdat
               disabled={!onUpdatePool}
               className="flex items-center gap-1 text-[10.5px] font-bold px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
             >
-              <UploadCloud className="h-3.5 w-3.5" /> Bulk Upload
+              <UploadCloud className="h-3.5 w-3.5" /> Upload Excel
             </button>
             <button
               onClick={() => exportTablePdf({

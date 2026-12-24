@@ -303,9 +303,9 @@ export const StageReportsTab: React.FC<StageReportsTabProps> = ({ pools }) => {
             </span>
           </div>
           <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">{stageDef.name}</div>
-          <h3 className="font-extrabold text-slate-800 text-sm mt-0.5">Remaining / Unclaimed Pools</h3>
+          <h3 className="font-extrabold text-slate-800 text-sm mt-0.5">Pools still to do</h3>
           <p className="text-xs text-slate-400 mt-1">
-            Pools at this stage not yet marked APPROVED — whether claimed by a team or still unclaimed.
+            Pools in this stage that are not approved yet.
           </p>
           <div className="mt-3 flex gap-2">
             <button
@@ -337,9 +337,9 @@ export const StageReportsTab: React.FC<StageReportsTabProps> = ({ pools }) => {
             </span>
           </div>
           <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">{stageDef.name}</div>
-          <h3 className="font-extrabold text-slate-800 text-sm mt-0.5">Completed Pools</h3>
+          <h3 className="font-extrabold text-slate-800 text-sm mt-0.5">Pools finished</h3>
           <p className="text-xs text-slate-400 mt-1">
-            Pools that have been APPROVED at this stage, with team, timing, and inspector details.
+            Pools approved in this stage, with team, time and inspector.
           </p>
           <div className="mt-3 flex gap-2">
             <button

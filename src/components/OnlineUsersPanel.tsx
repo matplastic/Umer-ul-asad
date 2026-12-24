@@ -66,7 +66,7 @@ export const OnlineUsersPanel: React.FC = () => {
       <div className="bg-white rounded-[var(--radius-card)] border border-neutral-200 p-5">
         <div className="flex items-center gap-2 mb-4">
           <Wifi className="h-4 w-4 text-emerald-600" />
-          <h3 className="text-sm font-semibold text-neutral-900">Currently Online</h3>
+          <h3 className="text-sm font-semibold text-neutral-900">Online now</h3>
           <span className="ml-auto text-xs font-medium bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">
             {online.length} active
           </span>
@@ -97,7 +97,7 @@ export const OnlineUsersPanel: React.FC = () => {
       <div className="bg-white rounded-[var(--radius-card)] border border-neutral-200 p-5">
         <div className="flex items-center gap-2 mb-4">
           <Clock className="h-4 w-4 text-neutral-400" />
-          <h3 className="text-sm font-semibold text-neutral-900">Recently Signed Out / Idle</h3>
+          <h3 className="text-sm font-semibold text-neutral-900">Recently online</h3>
         </div>
         {recentlyOffline.length === 0 ? (
           <p className="text-sm text-neutral-400">Nothing to show yet.</p>
@@ -118,8 +118,7 @@ export const OnlineUsersPanel: React.FC = () => {
           </div>
         )}
         <p className="text-[11px] text-neutral-400 mt-4">
-          A user counts as online while their device sends a heartbeat at least every 2 minutes.
-          Closing the tab, losing network, or 30 minutes of inactivity will drop them from the online list.
+          People leave this list when they close the app, lose internet, or do not use it for a while.
         </p>
       </div>
     </div>
