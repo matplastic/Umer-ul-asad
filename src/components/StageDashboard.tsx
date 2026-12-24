@@ -4,6 +4,8 @@ import { STAGES, DUAL_STAGE_IDS, getDualGroupForIndex, getMaxConcurrentClaims, U
 import { Play, CheckSquare, Users, AlertTriangle, Clock, ChevronRight, Search, Printer, X, Cloud, Loader2, CheckCircle2, Eye, RefreshCw, PauseCircle } from 'lucide-react';
 import { uploadToGoogleDrive } from '../lib/googleDrive';
 import { QCDefectBadge, QCDefect } from './QCDefectPanel';
+import { PhotoThumbs } from './QcPhotos';
+import { photosOf } from '../lib/qcPhotos';
 import { MosaicSectionsPortal } from './MosaicSectionsPortal';
 import { MosaicSectionKey } from '../types';
 
@@ -451,16 +453,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                         <p className="italic bg-white/60 p-2 rounded border border-rose-100 text-[11px] leading-relaxed">
                           &quot;{claimedHist.inspectorNotes || 'No notes left'}&quot;
                         </p>
-                        {claimedHist.inspectorPicture && (
-                          <div className="mt-2 rounded-lg overflow-hidden border border-rose-200/50 shadow-xs max-h-[140px] bg-white p-1">
-                            <img 
-                              src={claimedHist.inspectorPicture} 
-                              alt="Defect visual evidence" 
-                              className="max-h-[130px] w-full object-cover rounded-md" 
-                              referrerPolicy="no-referrer"
-                            />
-                          </div>
-                        )}
+                        <PhotoThumbs photos={photosOf(claimedHist)} className="pt-1" />
                       </div>
                     )}
 
@@ -581,6 +574,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                         <p className="italic bg-white/60 p-2 rounded border border-rose-100 text-[11px] leading-relaxed">
                           &quot;{reworkHist.inspectorNotes || 'No notes left'}&quot;
                         </p>
+                        <PhotoThumbs photos={photosOf(reworkHist)} className="pt-1" />
                       </div>
 
                       {/* On hold notice — mirrors the notice on the normal available-pool

@@ -3,6 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import { ActivityLog, Pool, StageId, Team } from '../types';
 import { STAGES } from '../data/mockData';
 import { useRejectionData } from '../lib/useRejectionData';
+import { PhotoThumbs } from './QcPhotos';
 
 // Rejection Log — VIEW ONLY
 // ──────────────────────────────────────────────────────────────────────────
@@ -210,6 +211,7 @@ export const RejectionLogView: React.FC<RejectionLogViewProps> = ({ pools, teams
                   {r.notes && r.notes !== '—' && (
                     <p className="text-xs text-red-600 mt-1.5 bg-red-50 rounded-lg px-2 py-1.5">{r.notes}</p>
                   )}
+                  <PhotoThumbs photos={r.photos} className="mt-2" />
                 </div>
               ))}
             </div>

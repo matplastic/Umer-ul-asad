@@ -101,6 +101,7 @@ export function migratePool(p: Pool, nowIso: string = new Date().toISOString()):
         inspectorNotes: G?.inspectorNotes, // ← the rejection reason travels with the pool
         inspectionTime: G?.inspectionTime,
         inspectorPicture: G?.inspectorPicture,
+        photos: G?.photos,
         checklistResult: G?.checklistResult,
         heldMs: G?.heldMs,
         rejectionCount: (M?.rejectionCount || 0) + (G?.rejectionCount || 0),

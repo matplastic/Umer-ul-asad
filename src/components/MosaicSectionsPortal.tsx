@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { CheckSquare, Square, Send, Undo2, Users, AlertTriangle, CheckCircle2, Search, RotateCcw, Play } from 'lucide-react';
 import { Pool, Team, MosaicSectionKey } from '../types';
+import { PhotoThumbs } from './QcPhotos';
+import { photosOf } from '../lib/qcPhotos';
 import {
   MOSAIC_SECTIONS, MOSAIC_SECTION_KEYS, MOSAIC_STAGE_ID, getMosaicSections, countSectionsDone,
   allSectionsDone, isMosaicRework, isInSectionFlow, isSectionLocked, mosaicSectionFor,
@@ -304,6 +306,7 @@ export const MosaicSectionsPortal: React.FC<Props> = ({
                   <div>
                     <p className="text-sm font-black text-slate-800">{p.poolNo} <span className="text-[11px] font-normal text-slate-400">· {p.projectName}</span></p>
                     <p className="text-[11px] text-rose-600 mt-0.5">{h.inspectorNotes || 'Rejected by QC'} · team {h.teamName || '—'}</p>
+                    <PhotoThumbs photos={photosOf(h)} className="mt-2" />
                   </div>
                   {mineRw && h.status === 'REJECTED' && (
                     <button type="button" onClick={() => onStartStage(p.id, MOSAIC_STAGE_ID)} className="text-xs font-bold px-3 py-2 rounded-xl bg-blue-600 text-white">Start rework</button>

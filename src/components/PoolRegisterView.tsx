@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Search, SlidersHorizontal, ChevronLeft, ChevronRight, Compass, Ruler, Layers, Eye } from 'lucide-react';
 import { Pool, Team } from '../types';
 import { STAGES } from '../data/mockData';
+import { PhotoThumbs } from './QcPhotos';
+import { photosOf } from '../lib/qcPhotos';
 
 // Pool Register — VIEW ONLY
 // ──────────────────────────────────────────────────────────────────────────
@@ -270,24 +272,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
                               <div className="border-t border-slate-200/50 pt-1 mt-1 font-sans text-slate-500 text-[10.5px]">
                                 <p className="font-bold text-emerald-700">Approved by: {hist.inspectorId}</p>
                                 <p className="italic text-[9.5px] line-clamp-2" title={hist.inspectorNotes}>&quot;{hist.inspectorNotes}&quot;</p>
-                                {hist.inspectorPicture && (
-                                  <div className="mt-1 flex justify-end relative group">
-                                    <img
-                                      src={hist.inspectorPicture}
-                                      alt="Inspection Attachment"
-                                      className="h-8 w-10 object-cover rounded border border-slate-250 cursor-pointer transition-all hover:scale-150 relative z-10"
-                                      referrerPolicy="no-referrer"
-                                    />
-                                    <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover:block z-50 bg-slate-900 p-1 rounded-lg shadow-xl border border-slate-705 border-slate-700 w-44">
-                                      <img
-                                        src={hist.inspectorPicture}
-                                        alt="Enlarged evidence"
-                                        className="w-full h-auto object-contain max-h-[140px] rounded"
-                                        referrerPolicy="no-referrer"
-                                      />
-                                    </div>
-                                  </div>
-                                )}
+                                <PhotoThumbs photos={photosOf(hist)} className="mt-1 justify-end" />
                               </div>
                             )}
                           </div>

@@ -61,6 +61,12 @@ export interface MosaicSectionState {
   legacy?: boolean;
 }
 
+// A Quality photo kept in Firebase Storage; records only hold its link.
+export interface QcPhoto {
+  url: string;
+  label?: string; // e.g. the checklist item it belongs to
+}
+
 export interface StageHistory {
   stageId: StageId;
   status: StageStatus;
@@ -79,7 +85,8 @@ export interface StageHistory {
   inspectorNotes?: string;
   inspectionTime?: string;
   rejectionCount: number;
-  inspectorPicture?: string;
+  inspectorPicture?: string; // link to the stored photo (older records hold the picture itself)
+  photos?: QcPhoto[]; // photos of failed checklist items from the last check
   // Structured inspection result from a ChecklistTemplate, alongside the
   // free-text fields above (nothing above is removed or replaced). Optional
   // so pools/stages inspected before this feature shipped remain valid.
@@ -294,6 +301,7 @@ export interface ActivityLog {
   notes?: string;
   operatorName: string;
   inspectorPicture?: string;
+  photos?: QcPhoto[];
 }
 
 export type ViewRole = 

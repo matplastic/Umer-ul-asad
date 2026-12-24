@@ -7,6 +7,8 @@ import * as XLSX from 'xlsx';
 import { Pool, StageId, Team, ActivityLog, ProjectSummary, MonthlyTarget, Employee, ViewRole, TrolleyProduction, PlannedPool, PoolOrientation } from '../types';
 import { STAGES, DUAL_STAGE_IDS, isAtDualStageGate, getDualGroupForIndex, canonicalStageId } from '../data/mockData';
 import { useRejectionData } from '../lib/useRejectionData';
+import { PhotoThumbs } from './QcPhotos';
+import { photosOf } from '../lib/qcPhotos';
 import { useFavoriteNav } from '../lib/favorites';
 import { WarehouseRegister, WarehouseSummaryStrip } from './WarehouseRegister';
 import { localDateStr } from '../lib/localDate';
@@ -4957,25 +4959,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                     <div className="border-t border-slate-200/50 pt-1 mt-1 font-sans text-slate-500 text-[10.5px]">
                                       <p className="font-bold text-emerald-700">Checked by: {hist.inspectorId}</p>
                                       <p className="italic text-[9.5px] line-clamp-2" title={hist.inspectorNotes}>&quot;{hist.inspectorNotes}&quot;</p>
-                                      {hist.inspectorPicture && (
-                                        <div className="mt-1 flex justify-end relative group">
-                                          <img 
-                                            src={hist.inspectorPicture} 
-                                            alt="Inspection Attachment" 
-                                            className="h-8 w-10 object-cover rounded border border-slate-250 cursor-pointer transition-all hover:scale-150 relative z-10" 
-                                            referrerPolicy="no-referrer"
-                                          />
-                                          {/* Hover-zoom large preview */}
-                                          <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover:block z-50 bg-slate-900 p-1 rounded-lg shadow-xl border border-slate-705 border-slate-700 w-44">
-                                            <img 
-                                              src={hist.inspectorPicture} 
-                                              alt="Enlarged evidence" 
-                                              className="w-full h-auto object-contain max-h-[140px] rounded" 
-                                              referrerPolicy="no-referrer"
-                                            />
-                                          </div>
-                                        </div>
-                                      )}
+                                      <PhotoThumbs photos={photosOf(hist)} className="mt-1 justify-end" />
                                     </div>
                                   )}
                                 </div>
@@ -5413,6 +5397,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         {r.notes && r.notes !== '—' && (
                           <p className="text-xs text-red-600 mt-1.5 bg-red-50 rounded-lg px-2 py-1.5">{r.notes}</p>
                         )}
+                        <PhotoThumbs photos={r.photos} className="mt-2" />
                       </div>
                     ))}
                   </div>

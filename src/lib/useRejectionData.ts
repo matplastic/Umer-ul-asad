@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityLog, Pool, StageId, Team } from '../types';
+import { ActivityLog, Pool, QcPhoto, StageId, Team } from '../types';
 import { STAGES, canonicalStageId } from '../data/mockData';
 import { dbFetchActivityLogsInRange } from './firebaseService';
+import { photosOf } from './qcPhotos';
 
 /**
  * Data behind the Rejection Log (Management tab + Factory Supervisor view).
@@ -36,6 +37,7 @@ export interface RejectionRow {
   teamName: string;
   inspectorName: string;
   notes: string;
+  photos: QcPhoto[];
   date: string; // local YYYY-MM-DD
   time: string; // HH:mm ('' when unknown)
   sortKey: number;
@@ -126,6 +128,7 @@ export function useRejectionData({ logs, pools, teams, mode, day, from, to, stag
         teamName: team?.name || l.teamName || 'Unknown Team',
         inspectorName: l.operatorName || '—',
         notes: l.notes || '—',
+        photos: photosOf(l),
         date: d,
         time: toTime(l.timestamp),
         sortKey: new Date(l.timestamp).getTime(),
@@ -160,6 +163,7 @@ export function useRejectionData({ logs, pools, teams, mode, day, from, to, stag
           teamName: team?.name || h.teamName || 'Unknown Team',
           inspectorName: h.inspectorId || '—',
           notes: h.inspectorNotes || '—',
+          photos: h.status === 'APPROVED' ? [] : photosOf(h), // after approval these are the approval's photos
           date: d,
           time: toTime(when),
           sortKey: new Date(when).getTime(),
