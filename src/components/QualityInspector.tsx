@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { PageTabs } from './ui/PageTabs';
 import { useFavoriteNav } from '../lib/favorites';
-import { Pool, StageId, ActivityLog, IncomingMaterial, ChecklistTemplate, ChecklistResult } from '../types';
+import { Pool, StageId, ActivityLog, IncomingMaterial, ChecklistTemplate, ChecklistResult, QcPhoto } from '../types';
 import { STAGES, DUAL_STAGE_IDS, isAtDualStageGate, getDualGroupForIndex } from '../data/mockData';
-import { ShieldCheck, ShieldAlert, CheckCircle2, XCircle, Search, FileText, ClipboardList, AlertCircle, Compass, Ruler, Trash2, Filter, Camera, UploadCloud, Image as ImageIcon, RefreshCw, Clock, PauseCircle, PackageSearch } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, CheckCircle2, XCircle, Search, FileText, ClipboardList, AlertCircle, Compass, Ruler, Trash2, Filter, Camera, Image as ImageIcon, RefreshCw, Clock, PauseCircle, PackageSearch } from 'lucide-react';
 import { QCDefectPanel, QCDefectBadge, QCDefect } from './QCDefectPanel';
 import { DailyDefectReport } from './DailyDefectReport';
 import { dbFetchIncomingMaterials, dbDecideIncomingQc, dbFetchChecklistTemplates } from '../lib/firebaseService';
 import { ChecklistPanel } from './ChecklistPanel';
+import { PhotoThumbs, QcPhotoInput } from './QcPhotos';
+import { RejectionLogView } from './RejectionLogView';
+import { photosOf } from '../lib/qcPhotos';
 import { SPCDashboard } from './SPCDashboard';
 import { useTabReset } from '../hooks/useTabReset';
 
@@ -26,8 +29,8 @@ interface UndoClaimRequest {
 interface QualityInspectorProps {
   pools: Pool[];
   allTeams: any[];
-  onApproveStage: (poolId: string, stageId: StageId, inspectorId: string, notes: string, picture?: string, checklistResult?: ChecklistResult) => void;
-  onRejectStage: (poolId: string, stageId: StageId, inspectorId: string, notes: string, picture?: string) => void;
+  onApproveStage: (poolId: string, stageId: StageId, inspectorId: string, notes: string, picture?: string, checklistResult?: ChecklistResult, photos?: QcPhoto[]) => void;
+  onRejectStage: (poolId: string, stageId: StageId, inspectorId: string, notes: string, picture?: string, photos?: QcPhoto[]) => void;
   // Undo a stage that was already Certified & Approved — sends it back to
   // rework, for when an inspector passes something by mistake.
   onUndoApproval?: (poolId: string, stageId: StageId, inspectorId: string, notes: string) => void;
@@ -82,7 +85,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
   onHoldPool,
   onReleaseHold,
 }) => {
-  const [activeTab, setActiveTab] = useState<'queue' | 'incoming_qc' | 'daily_report' | 'hold_pool' | 'spc'>('queue');
+  const [activeTab, setActiveTab] = useState<'queue' | 'incoming_qc' | 'daily_report' | 'hold_pool' | 'rejections' | 'spc'>('queue');
   useFavoriteNav('quality_inspector', activeTab, setActiveTab);
   const [holdSearch, setHoldSearch] = useState('');
   const [holdReasonDraft, setHoldReasonDraft] = useState<{ [poolId: string]: string }>({});
@@ -92,6 +95,9 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
   const [activePoolId, setActivePoolId] = useState<string | null>(null);
   const [reviewerNotes, setReviewerNotes] = useState('');
   const [uploadedPicture, setUploadedPicture] = useState<string | null>(null);
+  // Photos still being stored: deciding now would leave them out of the record.
+  const [photosSaving, setPhotosSaving] = useState(0);
+  const onPhotoBusy = React.useCallback((delta: 1 | -1) => setPhotosSaving(n => n + delta), []);
   const [errorMsg, setErrorMsg] = useState('');
   const [filterMode, setFilterMode] = useState<'pending' | 'all'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
@@ -246,6 +252,24 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
     : null);
   const activeReviewStage = STAGES.find(s => s.id === activeReviewStageId) || null;
   const activeReviewHistory = activeReviewPool && activeReviewStage ? activeReviewPool.stageHistory[activeReviewStage.id] : null;
+
+  // Every check of this stage that has photos, newest first. The stage itself only keeps the last
+  // check, so earlier ones come from the activity log.
+  const stagePhotoChecks = (() => {
+    if (!activeReviewPool || !activeReviewStage) return [];
+    const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+    const checks = logs
+      .filter(l => l.poolId === activeReviewPool.id && l.stageId === activeReviewStage.id && (l.type === 'APPROVED' || l.type === 'REJECTED'))
+      .map(l => ({ key: l.id, at: l.timestamp, title: `${l.type === 'APPROVED' ? 'Approved' : 'Rejected'} by ${l.operatorName}, ${when(l.timestamp)}`, photos: photosOf(l) }))
+      .filter(c => c.photos.length > 0)
+      .sort((a, b) => (a.at < b.at ? 1 : -1));
+    const shown = new Set(checks.flatMap(c => c.photos.map(p => p.url)));
+    const last = photosOf(activeReviewHistory).filter(p => !shown.has(p.url));
+    if (last.length > 0) {
+      checks.push({ key: 'last', at: '', title: ['Last check', activeReviewHistory?.inspectorId && `by ${activeReviewHistory.inspectorId}`, when(activeReviewHistory?.inspectionTime)].filter(Boolean).join(', '), photos: last });
+    }
+    return checks;
+  })();
   const activeReviewTeam = activeReviewHistory && allTeams.find(t => t.id === activeReviewHistory.teamId);
 
   const isPendingInspection = activeReviewPool && activeReviewStage &&
@@ -273,6 +297,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
   React.useEffect(() => {
     setChecklistState({});
     setChecklistPhotos({});
+    setUploadedPicture(null);
     setChecklistItemNotes({});
     setOverrideReason('');
   }, [activePoolId, activeReviewStageId]);
@@ -297,6 +322,13 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
       setActivePoolId(null);
     }
   }, [filterMode, searchQuery, pools.length]);
+
+  const checklistPhotoList = (): QcPhoto[] | undefined => {
+    const list = (activeChecklistTemplate?.items || [])
+      .filter(i => checklistState[i.id] === false && checklistPhotos[i.id])
+      .map(i => ({ url: checklistPhotos[i.id], label: [i.label, checklistItemNotes[i.id]?.trim()].filter(Boolean).join(': ') }));
+    return list.length > 0 ? list : undefined;
+  };
 
   const handleApprove = () => {
     if (!activeReviewPool || !activeReviewStage) return;
@@ -332,7 +364,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
       completedAt: new Date().toISOString(),
     } : undefined;
 
-    onApproveStage(activeReviewPool.id, activeReviewStage.id, selectedInspector, reviewerNotes.trim(), uploadedPicture || undefined, checklistResult);
+    onApproveStage(activeReviewPool.id, activeReviewStage.id, selectedInspector, reviewerNotes.trim(), uploadedPicture || undefined, checklistResult, checklistPhotoList());
     setReviewerNotes('');
     setUploadedPicture(null);
     setActivePoolId(null);
@@ -345,7 +377,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
       return;
     }
     setErrorMsg('');
-    onRejectStage(activeReviewPool.id, activeReviewStage.id, selectedInspector, reviewerNotes.trim(), uploadedPicture || undefined);
+    onRejectStage(activeReviewPool.id, activeReviewStage.id, selectedInspector, reviewerNotes.trim(), uploadedPicture || undefined, checklistPhotoList());
     setReviewerNotes('');
     setUploadedPicture(null);
     setActivePoolId(null);
@@ -527,6 +559,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
             { id: 'queue', label: 'Pools to check', count: pendingPools.length },
             { id: 'incoming_qc', label: 'Incoming material', count: pendingIncoming.length },
             { id: 'hold_pool', label: 'Pools on hold', count: heldPoolsList.length },
+            { id: 'rejections', label: 'Rejected pools' },
             { id: 'daily_report', label: 'Daily defects' },
             { id: 'spc', label: 'Quality numbers' },
           ]}
@@ -848,6 +881,8 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
             </div>
           )}
         </div>
+      ) : activeTab === 'rejections' ? (
+        <RejectionLogView pools={pools} teams={allTeams} logs={logs} />
       ) : activeTab === 'spc' ? (
         <SPCDashboard pools={pools} qcDefects={qcDefects} />
       ) : (
@@ -1157,6 +1192,19 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                   />
                 )}
 
+                {/* Photos from earlier checks of this stage */}
+                {stagePhotoChecks.length > 0 && (
+                  <div className="border border-slate-200 rounded-xl p-4 space-y-3">
+                    <p className="text-sm font-semibold text-slate-800">Photos of this stage</p>
+                    {stagePhotoChecks.map(c => (
+                      <div key={c.key}>
+                        <p className="text-xs text-slate-500">{c.title}</p>
+                        <PhotoThumbs photos={c.photos} className="mt-1.5" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {isPendingInspection ? (
                   <>
                     {/* QA Review Checklist — driven by the active ChecklistTemplate for
@@ -1164,6 +1212,9 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                         show nothing here and approval behaves exactly as before. */}
                     {activeChecklistTemplate && (
                       <ChecklistPanel
+                        key={`${activeReviewPool.id}_${activeReviewStage?.id}`}
+                        poolId={activeReviewPool.id}
+                        onPhotoBusy={onPhotoBusy}
                         template={activeChecklistTemplate}
                         checklistState={checklistState}
                         setChecklistState={setChecklistState}
@@ -1195,36 +1246,15 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                         <Camera className="h-4 w-4 text-indigo-500" />
                         Photo (optional)
                       </label>
-                      {!uploadedPicture ? (
-                        <div className="border border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/50 rounded-xl p-3.5 transition-all text-center relative hover:bg-slate-50">
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                const reader = new FileReader();
-                                reader.onloadend = () => setUploadedPicture(reader.result as string);
-                                reader.readAsDataURL(file);
-                              }
-                            }}
-                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                          />
-                          <div className="flex flex-col items-center justify-center space-y-1.5">
-                            <UploadCloud className="h-6 w-6 text-slate-400" />
-                            <p className="text-xs font-bold text-slate-700">Take or choose a photo</p>
-                            <p className="text-[10px] text-slate-400">Up to 10 MB</p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 flex items-center justify-center p-2 max-h-[180px]">
-                          <img src={uploadedPicture} alt="Quality Evidence Preview" className="max-h-[160px] object-contain rounded-lg shadow-md" referrerPolicy="no-referrer" />
-                          <button type="button" onClick={() => setUploadedPicture(null)}
-                            className="absolute top-2 right-2 bg-slate-950/80 hover:bg-rose-600 text-white rounded-full p-1 border border-white/20 hover:scale-105 transition-all cursor-pointer">
-                            <XCircle className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      )}
+                      <QcPhotoInput
+                        key={`${activeReviewPool.id}_${activeReviewStage?.id}`}
+                        value={uploadedPicture}
+                        onChange={setUploadedPicture}
+                        onBusy={onPhotoBusy}
+                        poolId={activeReviewPool.id}
+                        stageId={activeReviewStage?.id || 'stage'}
+                        label="Take or choose a photo"
+                      />
                     </div>
 
                     {errorMsg && (
@@ -1237,14 +1267,16 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                     <div className="grid grid-cols-2 gap-4 pt-1 font-sans">
                       <button
                         onClick={handleReject}
-                        className="py-2.5 px-4 bg-slate-50 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider"
+                        disabled={photosSaving > 0}
+                        className="disabled:opacity-50 disabled:cursor-wait py-2.5 px-4 bg-slate-50 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider"
                       >
                         <XCircle className="h-4 w-4" />
                         <span>Reject and send back</span>
                       </button>
                       <button
                         onClick={handleApprove}
-                        className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider"
+                        disabled={photosSaving > 0}
+                        className="disabled:opacity-50 disabled:cursor-wait py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         <span>Approve</span>

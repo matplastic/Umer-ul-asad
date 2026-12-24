@@ -1,8 +1,12 @@
 import React from 'react';
 import { ChecklistTemplate } from '../types';
-import { ClipboardList, CheckCircle2, XCircle, Camera, AlertTriangle } from 'lucide-react';
+import { ClipboardList, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
+import { QcPhotoInput } from './QcPhotos';
+import { deleteQcPhoto } from '../lib/qcPhotos';
 
 interface ChecklistPanelProps {
+  poolId: string;
+  onPhotoBusy: (delta: 1 | -1) => void;
   template: ChecklistTemplate;
   checklistState: Record<string, boolean>;
   setChecklistState: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
@@ -15,19 +19,9 @@ interface ChecklistPanelProps {
   hasFailedRequired: boolean;
 }
 
-// Reads a File into a base64 data URL — mirrors the pattern already used
-// elsewhere in this app for inspectorPicture uploads, so failed-item photos
-// are stored the same way (no new upload infrastructure needed).
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 export const ChecklistPanel: React.FC<ChecklistPanelProps> = ({
+  poolId,
+  onPhotoBusy,
   template,
   checklistState,
   setChecklistState,
@@ -43,18 +37,13 @@ export const ChecklistPanel: React.FC<ChecklistPanelProps> = ({
     setChecklistState(prev => ({ ...prev, [itemId]: passed }));
     // Clear a stale photo/note if the item flips back to passed.
     if (passed) {
+      if (checklistPhotos[itemId]) deleteQcPhoto(checklistPhotos[itemId]);
       setChecklistPhotos(prev => {
         const next = { ...prev };
         delete next[itemId];
         return next;
       });
     }
-  };
-
-  const handlePhoto = async (itemId: string, file: File | undefined) => {
-    if (!file) return;
-    const dataUrl = await readFileAsDataUrl(file);
-    setChecklistPhotos(prev => ({ ...prev, [itemId]: dataUrl }));
   };
 
   return (
@@ -95,20 +84,19 @@ export const ChecklistPanel: React.FC<ChecklistPanelProps> = ({
 
               {state === false && (
                 <div className="pl-1 space-y-1.5">
-                  <label className="flex items-center gap-2 text-[11px] font-bold text-rose-600 cursor-pointer w-fit">
-                    <Camera className="h-3.5 w-3.5" />
-                    {checklistPhotos[item.id] ? 'Photo attached — tap to replace' : 'Attach defect photo (optional)'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      onChange={(e) => handlePhoto(item.id, e.target.files?.[0])}
-                    />
-                  </label>
-                  {checklistPhotos[item.id] && (
-                    <img src={checklistPhotos[item.id]} alt="Defect evidence" className="h-16 w-16 object-cover rounded-lg border border-rose-200" />
-                  )}
+                  <QcPhotoInput
+                    value={checklistPhotos[item.id]}
+                    onChange={url => setChecklistPhotos(prev => {
+                      const next = { ...prev };
+                      if (url) next[item.id] = url; else delete next[item.id];
+                      return next;
+                    })}
+                    onBusy={onPhotoBusy}
+                    poolId={poolId}
+                    stageId={template.stageId}
+                    label="Add defect photo (optional)"
+                    camera
+                  />
                   <input
                     type="text"
                     placeholder="Note (optional)"

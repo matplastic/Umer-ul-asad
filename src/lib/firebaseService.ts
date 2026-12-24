@@ -12,6 +12,7 @@ import { scheduleStockAlertCheck } from './stockAlerts';
 import { applyListChanges } from './listMerge';
 import { localDateStr } from './localDate';
 import { releaseFinishedPools } from '../data/mockData';
+import { fitLogs, moveEmbeddedPhotos } from './qcPhotos';
 // NOTE: clientDb now comes from googleDrive.ts, which is the ONLY place
 // Firestore is initialized (via initializeFirestore with long-polling
 // forced on). Do NOT call getFirestore(app) here — see googleDrive.ts.
@@ -588,7 +589,7 @@ export async function dbArchiveActivityLogs(logsToArchive: ActivityLog[]): Promi
         const existingIds = new Set(current.map((l: any) => l.id));
         const toAdd = monthLogs.filter(l => !existingIds.has(l.id));
         if (toAdd.length === 0) return current; // already archived, nothing new to add
-        return [...current, ...toAdd]; // append-only — never trimmed, never removed
+        return fitLogs([...current, ...toAdd]); // append-only — never trimmed, never removed
       });
     } catch (err) {
       console.warn(`[dbArchiveActivityLogs] failed to archive to '${shardName}' (primary log save is unaffected):`, err);
@@ -1505,11 +1506,21 @@ async function processGuardedQueue(): Promise<{
   const conflicts: Record<string, RecordConflicts> = {};
   let flushed = 0;
   for (const name of Object.keys(q)) {
-    const entries = Object.entries(q[name]);
-    if (entries.length === 0) {
+    if (Object.keys(q[name]).length === 0) {
       delete q[name];
       continue;
     }
+    // A pool too big to save would make the whole batch fail, so it waits on its own.
+    const entries: Array<[string, GuardedEntry]> = [];
+    for (const [id, e] of Object.entries(q[name])) {
+      try {
+        e.record = await moveEmbeddedPhotos(e.record);
+        entries.push([id, e]);
+      } catch (err) {
+        console.warn(`[guardedQueue] '${name}/${id}' waits for a connection to store its photos.`, err);
+      }
+    }
+    if (entries.length === 0) continue;
     const records = entries.map(([, e]) => e.record);
     const baseRevs: Record<string, number | null> = {};
     entries.forEach(([id, e]) => { baseRevs[id] = e.baseRev; });
@@ -1517,7 +1528,9 @@ async function processGuardedQueue(): Promise<{
       const c = await saveRecordsGuarded(name, records, baseRevs);
       if (Object.keys(c).length > 0) conflicts[name] = c;
       flushed += entries.length;
-      delete q[name]; // written, or refused as stale — either way it must not be retried again
+      // written, or refused as stale — either way it must not be retried again
+      entries.forEach(([id]) => { delete q[name][id]; });
+      if (Object.keys(q[name]).length === 0) delete q[name];
     } catch (err) {
       console.warn(`[guardedQueue] '${name}' not saved yet (likely weak/lost connection) — kept for retry.`, err);
     }
@@ -1599,7 +1612,7 @@ export async function flushPendingWrites(): Promise<{
     }
     try {
       if (pw.docName === 'logs') {
-        await updateFirestoreDocArray('logs', () => pw.data);
+        await updateFirestoreDocArray('logs', () => fitLogs(pw.data));
       } else {
         await updateFirestoreDocArray(pw.docName, (current) => mergeByIdScoped(current, pw.data, pw.ids));
       }
@@ -1648,7 +1661,7 @@ export async function saveChangedCollectionsToFirestore(
     if (name === 'logs') {
       dbArchiveActivityLogs(data); // permanent archive, never trimmed — fire-and-forget
       const trimmed = data.slice(-200);
-      return updateFirestoreDocArray(name, () => trimmed);
+      return updateFirestoreDocArray(name, () => fitLogs(trimmed));
     }
     const ids = changedIds[name];
     return updateFirestoreDocArray(name, (current) => mergeByIdScoped(current, data, ids));

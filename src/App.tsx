@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, Fragment } from 'react';
-import { Pool, StageId, Team, ActivityLog, ViewRole, PoolOrientation, PlannedPool, ProjectSummary, MonthlyTarget, Employee, TrolleyProduction, RecycleBinItem, EmployeePunch, COMPANIES, ChecklistResult, StageHistory, MosaicSectionKey } from './types';
+import { Pool, StageId, Team, ActivityLog, ViewRole, PoolOrientation, PlannedPool, ProjectSummary, MonthlyTarget, Employee, TrolleyProduction, RecycleBinItem, EmployeePunch, COMPANIES, ChecklistResult, QcPhoto, StageHistory, MosaicSectionKey } from './types';
 import { getUnpublishBlocker } from './lib/unpublish';
 import { getMosaicSections, getMosaicSectionDef, isMosaicRework, allSectionsDone, isSectionLocked, mosaicSectionFor, MOSAIC_SECTION_KEYS } from './lib/mosaicSections';
 import StoreModule from './components/StoreModule';
@@ -1351,15 +1351,20 @@ export default function App() {
       setPools((prev) => prev.map((p) => (newRevs[p.id] !== undefined ? { ...p, _rev: newRevs[p.id] } : p)));
     }
 
-    localStorage.setItem('apex_pools', JSON.stringify(poolsToSave));
-    localStorage.setItem('apex_teams', JSON.stringify(safeTeams));
-    localStorage.setItem('apex_logs', JSON.stringify(safeLogs));
-    localStorage.setItem('apex_inspectors', JSON.stringify(safeInspectors));
-    localStorage.setItem('apex_engineers', JSON.stringify(safeEngineers));
-    localStorage.setItem('apex_planned_pools', JSON.stringify(safePlanned));
-    localStorage.setItem('apex_projects_summary', JSON.stringify(safeProjects));
-    localStorage.setItem('apex_monthly_targets', JSON.stringify(safeTargets));
-    localStorage.setItem('apex_employees', JSON.stringify(safeEmployees));
+    // Only this device's copy: a full or blocked storage must never stop the cloud save below.
+    try {
+      localStorage.setItem('apex_pools', JSON.stringify(poolsToSave));
+      localStorage.setItem('apex_teams', JSON.stringify(safeTeams));
+      localStorage.setItem('apex_logs', JSON.stringify(safeLogs));
+      localStorage.setItem('apex_inspectors', JSON.stringify(safeInspectors));
+      localStorage.setItem('apex_engineers', JSON.stringify(safeEngineers));
+      localStorage.setItem('apex_planned_pools', JSON.stringify(safePlanned));
+      localStorage.setItem('apex_projects_summary', JSON.stringify(safeProjects));
+      localStorage.setItem('apex_monthly_targets', JSON.stringify(safeTargets));
+      localStorage.setItem('apex_employees', JSON.stringify(safeEmployees));
+    } catch (e) {
+      console.warn('[saveState] could not keep a copy on this device (storage full?)', e);
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // DATA-LOSS FIX (v6): write ONLY the collections that actually changed.
@@ -3897,7 +3902,7 @@ export default function App() {
   };
 
   // 5. Approve Stage (By Quality Inspector)
-  const handleApproveStage = (poolId: string, stageId: StageId, inspectorId: string, notes: string, inspectorPicture?: string, checklistResult?: ChecklistResult) => {
+  const handleApproveStage = (poolId: string, stageId: StageId, inspectorId: string, notes: string, inspectorPicture?: string, checklistResult?: ChecklistResult, photos?: QcPhoto[]) => {
     const poolIndex = poolsRef.current.findIndex(p => p.id === poolId);
     if (poolIndex === -1) return;
 
@@ -3913,6 +3918,7 @@ export default function App() {
     stageHist.inspectorNotes = notes;
     stageHist.inspectionTime = new Date().toISOString();
     stageHist.inspectorPicture = inspectorPicture;
+    stageHist.photos = photos;
     // Structured checklist result, if a template existed for this stage.
     // Left undefined for stages with no active template — nothing above
     // depends on this field being present.
@@ -4000,7 +4006,8 @@ export default function App() {
       teamName: teamsRef.current.find(t => t.id === originalWorkspecTeamId)?.name,
       operatorName: inspectorId,
       notes: `QC APPROVED: ${notes}.${advanced ? ` Unlocked stage: ${unlockedStageName}` : ' Stage signed off.'}${dualWaitingNote}`,
-      inspectorPicture
+      inspectorPicture,
+      photos,
     };
 
     const updatedLogs = [...logsRef.current, newLog];
@@ -4015,7 +4022,7 @@ export default function App() {
   };
 
   // 6. Reject Stage (Sends pool back for rework)
-  const handleRejectStage = (poolId: string, stageId: StageId, inspectorId: string, notes: string, inspectorPicture?: string) => {
+  const handleRejectStage = (poolId: string, stageId: StageId, inspectorId: string, notes: string, inspectorPicture?: string, photos?: QcPhoto[]) => {
     const poolIndex = poolsRef.current.findIndex(p => p.id === poolId);
     if (poolIndex === -1) return;
 
@@ -4034,6 +4041,7 @@ export default function App() {
     stageHist.inspectionTime = new Date().toISOString();
     stageHist.rejectionCount = (stageHist.rejectionCount || 0) + 1;
     stageHist.inspectorPicture = inspectorPicture;
+    stageHist.photos = photos;
     stageHist.startTime = new Date().toISOString();
     stageHist.endTime = null;
 
@@ -4079,7 +4087,8 @@ export default function App() {
       teamName: teamsRef.current.find(t => t.id === originalWorkspecTeamId)?.name,
       operatorName: inspectorId,
       notes: `QC REJECTED: ${notes}. Auto-assigned and auto-started rework on the same team.`,
-      inspectorPicture
+      inspectorPicture,
+      photos,
     };
 
     const updatedLogs = [...logsRef.current, newLog];
@@ -4146,6 +4155,9 @@ export default function App() {
     stageHist.status = 'REJECTED';
     stageHist.inspectorId = inspectorId;
     stageHist.inspectorNotes = notes;
+    // The approval's photos do not show what to fix; they stay in the activity log.
+    stageHist.inspectorPicture = undefined;
+    stageHist.photos = undefined;
     stageHist.inspectionTime = new Date().toISOString();
     stageHist.rejectionCount = (stageHist.rejectionCount || 0) + 1;
     stageHist.startTime = null;
