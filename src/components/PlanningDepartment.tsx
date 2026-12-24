@@ -1,4 +1,5 @@
 import { PageTabs } from './ui/PageTabs';
+import { Pager, usePager } from './ui/Pager';
 import React, { useState, useMemo } from 'react';
 import { useFavoriteNav } from '../lib/favorites';
 import { useTabReset } from '../hooks/useTabReset';
@@ -33,7 +34,9 @@ import {
   UserPlus,
   ShieldCheck,
   Wrench,
-  Lock
+  Lock,
+  ChevronRight,
+  Pencil
 } from 'lucide-react';
 
 interface PlanningDepartmentProps {
@@ -198,7 +201,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
   // Expanded projects dictionary for Dashboard breakdown
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
   // Drill-down modal: which project/type/orientation bucket is being inspected
-  // on the Dashboard's "Project Portfolio Design Auditing" table. null = closed.
+  // on the Dashboard's "Progress by project" table. null = closed.
   const [drillDown, setDrillDown] = useState<{
     projectName: string;
     poolType?: string; // undefined = all types in the project (used for Mirror/Normal column clicks)
@@ -305,7 +308,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
         const rawJson: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
         
         if (rawJson.length === 0) {
-          alert("The uploaded Excel sheet has no records inside.");
+          alert("This Excel file has no rows.");
           setExcelFileName('');
           return;
         }
@@ -359,7 +362,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
         setExcelMapping(detectMapping);
       } catch (err) {
         console.error("Error reading spreadsheet: ", err);
-        alert("Failed to parse file. Make sure it is a valid .xlsx or .xls file.");
+        alert("This file could not be read. Please use an Excel file (.xlsx or .xls).");
         setExcelFileName('');
       }
     };
@@ -423,7 +426,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
     const validImportItems = previewsImportPools.filter(p => !p.isInvalid && !p.isDuplicate);
 
     if (validImportItems.length === 0) {
-      alert("No valid pool designs parsed. All records are either empty on pool codes or exist already on the database.");
+      alert("There are no new pools to add. Every row either has no pool number or is already in the system.");
       return;
     }
 
@@ -467,7 +470,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
         const rawJson: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
         
         if (rawJson.length === 0) {
-          alert("The uploaded Excel sheet has no records inside.");
+          alert("This Excel file has no rows.");
           setDirectExcelFileName('');
           return;
         }
@@ -525,7 +528,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
         setDirectExcelMapping(detectMapping);
       } catch (err) {
         console.error("Error reading override spreadsheet: ", err);
-        alert("Failed to parse file. Make sure it is a valid .xlsx or .xls file.");
+        alert("This file could not be read. Please use an Excel file (.xlsx or .xls).");
         setDirectExcelFileName('');
       }
     };
@@ -717,7 +720,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
     const validItems = previewsDirectImportPools.filter(p => !p.isInvalid);
 
     if (validItems.length === 0) {
-      alert("No valid pool codes parsed to override. Please ensure your Excel file contains valid pool serial numbers.");
+      alert("No pool numbers were found. Please check that your Excel file has a pool number on each row.");
       return;
     }
 
@@ -901,7 +904,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
       XLSX.writeFile(wb, `ApexPools_Overall_Progress_Report_2026.xlsx`);
     } catch (e) {
       console.error(e);
-      alert("Error compilation spreadsheet report failed!");
+      alert("The Excel report could not be made. Please try again.");
     }
   };
 
@@ -1025,13 +1028,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
   const onSubmitSingle = (e: React.FormEvent) => {
     e.preventDefault();
     if (!poolNo.trim()) {
-      alert('Please specify a valid Pool Serial Number.');
+      alert('Please enter a pool number.');
       return;
     }
 
     const finalProject = useCustomProject ? customProject.trim() : singleProject;
     if (!finalProject) {
-      alert('Please select or specify a project name.');
+      alert('Please choose or type a project name.');
       return;
     }
 
@@ -1066,21 +1069,21 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
   const onSubmitBulk = (e: React.FormEvent) => {
     e.preventDefault();
     if (!prefix.trim()) {
-      alert('Please specify a serial designation prefix (e.g., PL-).');
+      alert('Please enter the letters that go before the number, for example PL-.');
       return;
     }
     if (count <= 0) {
-      alert('Generation count must be greater than zero.');
+      alert('The number of pools must be more than zero.');
       return;
     }
     if (count > 500) {
-      alert('For performance, maximum batch size is 500 pools per click.');
+      alert('You can add up to 500 pools at a time.');
       return;
     }
 
     const finalProject = useCustomBulkProject ? customBulkProject.trim() : bulkProject;
     if (!finalProject) {
-      alert('Please select or specify a project name.');
+      alert('Please choose or type a project name.');
       return;
     }
 
@@ -1387,6 +1390,18 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
     [filteredPlannedPools]
   );
 
+  // Long lists are shown one page at a time
+  const registryPage = usePager<PlannedPool>(
+    filteredPlannedPools,
+    [searchQuery, selectedFilterProject, selectedFilterOrientation, selectedFilterStatus].join('|')
+  );
+  const managerPools = useMemo(() => {
+    const q = poolManagerSearch.trim().toLowerCase();
+    if (!q) return pools;
+    return pools.filter(p => p.poolNo.toLowerCase().includes(q) || p.projectName.toLowerCase().includes(q));
+  }, [pools, poolManagerSearch]);
+  const managerPage = usePager<Pool>(managerPools, poolManagerSearch);
+
   const toggleRegistrySelect = (id: string) => {
     setSelectedRegistryIds(prev => {
       const next = new Set(prev);
@@ -1519,9 +1534,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 <Layers className="h-6 w-6" />
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider mb-0.5">Total Planned</span>
+                <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider mb-0.5">Total pools</span>
                 <span className="text-3xl font-black text-slate-800 leading-none">{dashboardStats.total}</span>
-                <span className="text-[10px] text-slate-400 block mt-1">Hulls pre-registered</span>
+                <span className="text-[10px] text-slate-400 block mt-1">Pools in the register</span>
               </div>
             </div>
 
@@ -1533,7 +1548,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider mb-0.5">In Production</span>
                 <span className="text-3xl font-black text-slate-800 leading-none">{dashboardStats.countReleased}</span>
                 <span className="text-[10px] text-emerald-600 block mt-1 font-bold">
-                  {dashboardStats.total > 0 ? Math.round((dashboardStats.countReleased / dashboardStats.total) * 100) : 0}% active load
+                  {dashboardStats.total > 0 ? Math.round((dashboardStats.countReleased / dashboardStats.total) * 100) : 0}% of all pools
                 </span>
               </div>
             </div>
@@ -1543,14 +1558,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 <BarChart3 className="h-6 w-6" />
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider mb-0.5">Ratio Ratios</span>
-                <div className="text-lg font-black text-slate-800 leading-tight">
-                  <span className="text-indigo-600">{dashboardStats.mirrorCount} Mirror</span>
+                <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider mb-0.5">Mirror and normal</span>
+                <div className="text-base font-black text-slate-800 leading-tight whitespace-nowrap">
+                  <span className="text-indigo-600">{dashboardStats.mirrorCount} mirror</span>
                   <span className="text-slate-350 mx-1">/</span>
-                  <span className="text-slate-500">{dashboardStats.normalCount} Norm</span>
+                  <span className="text-slate-500">{dashboardStats.normalCount} normal</span>
                 </div>
                 <span className="text-[10px] text-slate-400 block mt-1">
-                  {dashboardStats.total > 0 ? Math.round((dashboardStats.mirrorCount / dashboardStats.total) * 100) : 0}% Mirror design orientation
+                  {dashboardStats.total > 0 ? Math.round((dashboardStats.mirrorCount / dashboardStats.total) * 100) : 0}% are mirror
                 </span>
               </div>
             </div>
@@ -1560,10 +1575,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 <CheckCircle className="h-6 w-6" />
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider mb-0.5">Fully Completed</span>
+                <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider mb-0.5">Completed</span>
                 <span className="text-3xl font-black text-slate-805 text-slate-800 leading-none">{dashboardStats.countCompleted}</span>
                 <span className="text-[10px] text-emerald-605 text-emerald-600 block mt-1 font-bold">
-                  {dashboardStats.total > 0 ? Math.round((dashboardStats.countCompleted / dashboardStats.total) * 100) : 0}% completion yields
+                  {dashboardStats.total > 0 ? Math.round((dashboardStats.countCompleted / dashboardStats.total) * 100) : 0}% of all pools
                 </span>
               </div>
             </div>
@@ -1575,43 +1590,43 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             <div className="bg-slate-50 py-4 px-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
                 <h3 className="font-black text-slate-80 w text-slate-800 text-sm font-sans tracking-wide">
-                  Project Portfolio Design Auditing
+                  Progress by project
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">Aggregates and filters design specifications by connected development project groups</p>
+                <p className="text-xs text-slate-400 mt-0.5">Click a project to see its pool types. Click a mirror or normal number to see those pools.</p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={downloadExcelProgressReport}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 duration-150 shadow-xs cursor-pointer"
-                  title="Download overall progress and stats report as Excel (.xlsx)"
+                  title="Download this progress report as an Excel file"
                 >
                   <FileSpreadsheet className="h-4.5 w-4.5" />
-                  <span>Download Excel Progress Report</span>
+                  <span>Download Excel</span>
                 </button>
                 <span className="bg-indigo-100 text-indigo-700 font-bold px-2.5 py-1.5 text-xs rounded-xl uppercase tracking-wider block">
-                  {Object.keys(dashboardStats.projectStats).length} Connected Projects
+                  {Object.keys(dashboardStats.projectStats).length} projects
                 </span>
               </div>
             </div>
 
             {Object.keys(dashboardStats.projectStats).length === 0 ? (
               <div className="p-8 text-center text-slate-400 text-xs">
-                No project planning summaries are loaded. Open "Add pools" to register pools.
+                No projects yet. Open "Add pools" to add the first pools.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-slate-650">
                   <thead className="bg-slate-100/30 text-slate-500 uppercase tracking-wider leading-none border-b border-slate-100 text-[10px] font-bold">
                     <tr>
-                      <th className="py-3 px-6">Project Title & Scope</th>
-                      <th className="py-3 px-4">Register Pools</th>
-                      <th className="py-3 px-4">Mirror Orientation</th>
-                      <th className="py-3 px-4">Normal Orientation</th>
-                      <th className="py-3 px-4">Planned/Queue</th>
-                      <th className="py-3 px-4">Active Production</th>
-                      <th className="py-3 px-4">Fitted / Complete</th>
-                      <th className="py-3 px-6 text-right">Fitted Yield Ratio</th>
+                      <th className="py-3 px-6">Project</th>
+                      <th className="py-3 px-4">Total</th>
+                      <th className="py-3 px-4">Mirror</th>
+                      <th className="py-3 px-4">Normal</th>
+                      <th className="py-3 px-4">Planned</th>
+                      <th className="py-3 px-4">In production</th>
+                      <th className="py-3 px-4">Completed</th>
+                      <th className="py-3 px-6 text-right">Done</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1636,13 +1651,11 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                             className="hover:bg-slate-50/75 transition-colors cursor-pointer"
                           >
                             <td className="py-4 px-6 font-bold text-slate-800 text-[13px] flex items-center gap-2">
-                              <span className="text-slate-400 font-bold font-mono">
-                                {isExpanded ? '▼' : '►'}
-                              </span>
+                              <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
                               <div>
                                 <span className="hover:underline text-indigo-700">{projName}</span>
                                 <span className="block text-[10px] text-slate-400 font-bold uppercase mt-0.5 font-mono">
-                                  {totalTypes} Design Type{totalTypes !== 1 ? 's' : ''} Listed
+                                  {totalTypes} pool type{totalTypes !== 1 ? 's' : ''}
                                 </span>
                               </div>
                             </td>
@@ -1654,7 +1667,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                   setDrillDown({ projectName: projName, orientation: 'Mirror', label: `${projName} — Mirror Orientation` });
                                 }}
                                 className="bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded font-mono cursor-pointer hover:bg-indigo-100 transition-colors"
-                                title="Click to view all Mirror-orientation pools"
+                                title="See the mirror pools"
                               >
                                 {stats.mirror} ({stats.total > 0 ? Math.round((stats.mirror / stats.total) * 100) : 0}%)
                               </span>
@@ -1666,7 +1679,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                   setDrillDown({ projectName: projName, orientation: 'Normal', label: `${projName} — Normal Orientation` });
                                 }}
                                 className="cursor-pointer hover:text-slate-800 hover:underline transition-colors"
-                                title="Click to view all Normal-orientation pools"
+                                title="See the normal pools"
                               >
                                 {stats.normal} ({stats.total > 0 ? Math.round((stats.normal / stats.total) * 100) : 0}%)
                               </span>
@@ -1689,14 +1702,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                           {isExpanded && (
                             <tr className="bg-slate-50/60">
-                              <td colSpan={8} className="py-3 px-8 border-t border-b border-slate-105/90 text-left">
+                              <td colSpan={8} className="py-3 px-8 border-t border-b border-slate-200 text-left">
                                 <div className="space-y-2.5">
                                   <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
                                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                                      Configuration breakdown by pool type in {projName}
+                                      Pool types in {projName}
                                     </span>
                                     <span className="text-[9.5px] font-bold text-slate-400">
-                                      Total Types: {totalTypes}
+                                      {totalTypes} in total
                                     </span>
                                   </div>
                                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 pt-1">
@@ -1705,14 +1718,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                         key={typeName}
                                         onClick={() => setDrillDown({ projectName: projName, poolType: typeName, label: `${projName} — ${typeName}` })}
                                         className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-xs flex flex-col justify-between cursor-pointer hover:border-indigo-300 hover:shadow-sm transition-all"
-                                        title="Click to view all pools of this type"
+                                        title="See the pools of this type"
                                       >
                                         <div>
                                           <span className="bg-indigo-50 text-indigo-700 font-black text-[9.5px] px-1.5 py-0.5 rounded uppercase tracking-wider block w-fit">
                                             {typeName}
                                           </span>
                                           <div className="text-[14px] font-extrabold text-slate-800 mt-1.5">
-                                            {tStat.total} <span className="text-[10px] text-slate-400 font-medium font-sans">Moulds</span>
+                                            {tStat.total} <span className="text-[10px] text-slate-400 font-medium font-sans">pools</span>
                                           </div>
                                         </div>
                                         <div className="space-y-1 mt-2 pt-1.5 border-t border-slate-50 text-[10px]">
@@ -1720,14 +1733,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                             onClick={e => { e.stopPropagation(); setDrillDown({ projectName: projName, poolType: typeName, orientation: 'Mirror', label: `${projName} — ${typeName} — Mirror` }); }}
                                             className="flex justify-between font-bold text-indigo-600 hover:bg-indigo-50 rounded px-1 -mx-1 transition-colors"
                                           >
-                                            <span>Mirror (R):</span>
+                                            <span>Mirror</span>
                                             <span>{tStat.mirror}</span>
                                           </div>
                                           <div
                                             onClick={e => { e.stopPropagation(); setDrillDown({ projectName: projName, poolType: typeName, orientation: 'Normal', label: `${projName} — ${typeName} — Normal` }); }}
                                             className="flex justify-between font-medium text-slate-500 hover:bg-slate-50 rounded px-1 -mx-1 transition-colors"
                                           >
-                                            <span>Normal (L):</span>
+                                            <span>Normal</span>
                                             <span>{tStat.normal}</span>
                                           </div>
                                         </div>
@@ -1747,17 +1760,6 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             )}
           </div>
 
-          {/* Quick Informational Notice block */}
-          <div className="bg-indigo-50 border border-indigo-100/60 p-5 rounded-2xl flex items-start gap-4 text-xs text-indigo-800">
-            <Info className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
-            <div className="space-y-1 leading-relaxed">
-              <strong className="text-[13px] text-indigo-955 block font-sans">Did you know? (Production Line Direct Pulling)</strong>
-              <p>
-                Pre-planning pools here eliminates manual data entry on the shop floor! When a <strong>Production Engineer</strong> wants to release a new pool to the floor, they can select and claim any pre-planned pool code registered here. The system instantiates a matched real-time tracking card on the assembly floor queue automatically, syncing state from then on.
-              </p>
-            </div>
-          </div>
-
         </div>
       )}
 
@@ -1775,7 +1777,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search register pool codes, shape or project scopes..."
+                placeholder="Search by pool number, project or shape"
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
             </div>
@@ -1789,7 +1791,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   onChange={(e) => setSelectedFilterProject(e.target.value)}
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 cursor-pointer focus:outline-none"
                 >
-                  <option value="all">All Projects</option>
+                  <option value="all">All projects</option>
                   {knownProjects.map(p => (
                     <option key={p} value={p}>{p}</option>
                   ))}
@@ -1802,9 +1804,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   onChange={(e) => setSelectedFilterOrientation(e.target.value)}
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 cursor-pointer focus:outline-none"
                 >
-                  <option value="all">Orientation: All</option>
-                  <option value="Normal">Normal Orientation</option>
-                  <option value="Mirror">Mirror Orientation</option>
+                  <option value="all">Mirror and normal</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Mirror">Mirror</option>
                 </select>
               </div>
 
@@ -1814,10 +1816,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   onChange={(e) => setSelectedFilterStatus(e.target.value)}
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 cursor-pointer focus:outline-none"
                 >
-                  <option value="all">Lifecycle: All</option>
-                  <option value="PLANNED">Planned (Queue)</option>
-                  <option value="RELEASED">Released (Production)</option>
-                  <option value="COMPLETED">Fitted / Complete</option>
+                  <option value="all">Any status</option>
+                  <option value="PLANNED">Planned</option>
+                  <option value="RELEASED">In production</option>
+                  <option value="COMPLETED">Completed</option>
                 </select>
               </div>
 
@@ -1830,7 +1832,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             
             <div className="bg-slate-50/50 p-4 border-b border-slate-100 flex items-center justify-between text-xs gap-3 flex-wrap">
               <span className="text-slate-500 font-medium">
-                Showing {filteredPlannedPools.length} of {combinedRegistryPools.length} items (pre-planned + active shop-floor pools)
+                {filteredPlannedPools.length === combinedRegistryPools.length ? `${combinedRegistryPools.length} pools` : `${filteredPlannedPools.length} of ${combinedRegistryPools.length} pools`}
               </span>
               <div className="flex items-center gap-3">
                 {selectedRegistryIds.size > 0 && (
@@ -1848,7 +1850,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-1.5 px-3 rounded-xl text-[11px] inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3 shrink-0" />
-                      Delete Selected ({selectedRegistryIds.size})
+                      Delete selected ({selectedRegistryIds.size})
                     </button>
                   </>
                 )}
@@ -1862,7 +1864,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     }}
                     className="text-indigo-600 font-bold hover:underline"
                   >
-                    Reset filters
+                    Clear search and filters
                   </button>
                 )}
               </div>
@@ -1871,7 +1873,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             {filteredPlannedPools.length === 0 ? (
               <div className="p-16 text-center text-slate-400 text-xs flex flex-col items-center justify-center gap-2">
                 <FileSpreadsheet className="h-8 w-8 text-slate-300" />
-                <span>No matching planned pool configurations found in system index.</span>
+                <span>No pools match your search.</span>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -1884,20 +1886,21 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                           checked={allDeletableSelected}
                           onChange={toggleRegistrySelectAll}
                           disabled={deletableFilteredPools.length === 0}
-                          title="Select all deletable rows in current view"
+                          title={`Select all ${deletableFilteredPools.length} planned pools in this list, on every page`}
+                          aria-label="Select all planned pools in this list"
                           className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                         />
                       </th>
-                      <th className="py-3 px-4">Pool Serial</th>
-                      <th className="py-3 px-4">Project Association Name</th>
-                      <th className="py-3 px-4">Design specs</th>
+                      <th className="py-3 px-4">Pool no.</th>
+                      <th className="py-3 px-4">Project</th>
+                      <th className="py-3 px-4">Size and design</th>
                       <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4">Execution Floor Progress / Stage</th>
-                      <th className="py-3 px-6 text-right">Admin Actions</th>
+                      <th className="py-3 px-4">Progress</th>
+                      <th className="py-3 px-6 text-right"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredPlannedPools.map(plan => {
+                    {registryPage.rows.map(plan => {
                       const progressInfo = poolLiveProgressMap[plan.id];
 
                       // BUGFIX: once a planned pool is released, its poolNo/orientation/
@@ -1920,24 +1923,24 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                         <tr key={plan.id} className="hover:bg-slate-50/40 transition-colors">
 
                           {/* Row select checkbox */}
-                          <td className="py-4.5 pl-6 pr-2">
+                          <td className="py-2.5 pl-6 pr-2">
                             <input
                               type="checkbox"
                               checked={selectedRegistryIds.has(plan.id)}
                               onChange={() => isDeletable && toggleRegistrySelect(plan.id)}
                               disabled={!isDeletable}
-                              title={isDeletable ? 'Select for bulk delete' : 'Shop-floor records cannot be deleted here'}
+                              title={isDeletable ? 'Select this pool' : 'Added on the shop floor, so it cannot be deleted here'}
                               className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
                             />
                           </td>
 
                           {/* Pool No */}
-                          <td className="py-4.5 px-4 font-bold text-slate-900 font-mono text-[13px]">
+                          <td className="py-2.5 px-4 font-bold text-slate-900 font-mono text-[13px]">
                             {displayPoolNo}
                           </td>
 
                           {/* Project Source */}
-                          <td className="py-4.5 px-4 font-bold text-slate-700">
+                          <td className="py-2.5 px-4 font-bold text-slate-700">
                             {editProjectId === plan.id ? (
                               <div className="flex items-center gap-1.5">
                                 <input
@@ -1957,11 +1960,11 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                 <button
                                   onClick={() => { onUpdatePlannedPool?.(plan.id, { projectName: editProjectValue.trim() }); setEditProjectId(null); }}
                                   className="text-[10px] bg-indigo-600 text-white px-2 py-1 rounded-lg cursor-pointer font-bold"
-                                >✓</button>
+                                >Save</button>
                                 <button
                                   onClick={() => setEditProjectId(null)}
                                   className="text-[10px] bg-slate-200 text-slate-600 px-2 py-1 rounded-lg cursor-pointer"
-                                >✕</button>
+                                >Cancel</button>
                               </div>
                             ) : (
                               <div className="flex items-center gap-1.5 group">
@@ -1969,49 +1972,50 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                 {plan.status === 'PLANNED' && !plan.id.startsWith('live-') && (
                                   <button
                                     onClick={() => { setEditProjectId(plan.id); setEditProjectValue(plan.projectName); }}
-                                    className="opacity-0 group-hover:opacity-100 text-[9px] text-indigo-400 hover:text-indigo-600 cursor-pointer transition-opacity"
-                                    title="Edit project name"
-                                  >✎</button>
+                                    className="p-1 text-slate-400 hover:text-primary-700 cursor-pointer"
+                                    title="Change project name"
+                                    aria-label={`Change project name of pool ${displayPoolNo}`}
+                                  ><Pencil className="h-3.5 w-3.5" /></button>
                                 )}
                               </div>
                             )}
                           </td>
 
                           {/* Dimensions & shape */}
-                          <td className="py-4.5 px-4">
+                          <td className="py-2.5 px-4">
                             <div className="text-slate-800 font-medium mb-0.5">{displayDimensions}</div>
                             <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1.5 leading-none">
                               <span className={`h-1.5 w-1.5 rounded-full ${displayOrientation === 'Mirror' ? 'bg-indigo-550 bg-indigo-500' : 'bg-slate-400'}`}></span>
-                              <span>{displayOrientation} Orientation • {displayShape}</span>
+                              <span>{displayOrientation}, {displayShape}</span>
                             </div>
                           </td>
 
                           {/* State tag */}
-                          <td className="py-4.5 px-4">
+                          <td className="py-2.5 px-4">
                             {plan.status === 'PLANNED' && (
                               <span className="bg-slate-100 hover:bg-slate-200 font-semibold px-2.5 py-1 text-[10px] text-slate-600 rounded-full inline-flex items-center gap-1">
                                 <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-                                PLANNED
+                                Planned
                               </span>
                             )}
                             {plan.status === 'RELEASED' && (
                               <span className="bg-amber-50 font-bold px-2.5 py-1 text-[10px] text-amber-750/90 text-amber-805 rounded-full inline-flex items-center gap-1">
                                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                ACTIVE BUILD
+                                In production
                               </span>
                             )}
                             {plan.status === 'COMPLETED' && (
                               <span className="bg-emerald-50 font-bold px-2.5 py-1 text-[10px] text-emerald-800 rounded-full inline-flex items-center gap-1">
                                 <CheckCircle className="h-3.5 w-3.5 text-emerald-500 text-emerald-600" />
-                                COMPLETED
+                                Completed
                               </span>
                             )}
                           </td>
 
                           {/* Integration floor checks */}
-                          <td className="py-4.5 px-4">
+                          <td className="py-2.5 px-4">
                             {plan.status === 'PLANNED' ? (
-                              <span className="text-slate-400 italic text-[11px]">Not yet started on floor</span>
+                              <span className="text-slate-400 italic text-[11px]">Not started</span>
                             ) : (
                               <div className="space-y-1.5 max-w-[200px]">
                                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 leading-none">
@@ -2029,7 +2033,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                           </td>
 
                           {/* Actions */}
-                          <td className="py-4.5 px-6 text-right">
+                          <td className="py-2.5 px-6 text-right">
                             <div className="flex items-center justify-end gap-2">
                               {plan.status === 'PLANNED' && (
                                 <button
@@ -2038,25 +2042,25 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                   className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1.5 px-3 rounded-xl text-[11px] inline-flex items-center gap-1 shadow-xs cursor-pointer"
                                 >
                                   <Play className="h-3 w-3 shrink-0" />
-                                  <span>Dispatch Floor</span>
+                                  <span className="whitespace-nowrap">Send to factory</span>
                                 </button>
                               )}
                               {plan.id.startsWith('live-') ? (
                                 <span
                                   className="text-slate-400 italic text-[10px] px-2"
-                                  title="This pool was created directly on the shop floor and has no pre-planned record here to delete."
+                                  title="This pool was added on the shop floor, so there is no plan here to delete."
                                 >
-                                  Shop-floor record
+                                  Added on shop floor
                                 </span>
                               ) : (
                                 <button
                                   onClick={() => onDeletePlannedPool(plan.id)}
                                   data-testid={`delete-planned-${plan.id}`}
-                                  title={plan.status === 'PLANNED' ? 'Delete this planned pool' : 'Delete this pool — also removes its live shop-floor data'}
-                                  className="bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 font-bold py-1.5 px-2.5 rounded-xl text-[11px] inline-flex items-center gap-1 border border-rose-200 cursor-pointer"
+                                  title={plan.status === 'PLANNED' ? 'Delete this planned pool' : 'Delete this pool and its shop floor records'}
+                                  aria-label={`Delete pool ${displayPoolNo}`}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                                 >
-                                  <Trash2 className="h-3 w-3 shrink-0" />
-                                  <span>Delete</span>
+                                  <Trash2 className="h-4 w-4 shrink-0" />
                                 </button>
                               )}
                             </div>
@@ -2067,6 +2071,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     })}
                   </tbody>
                 </table>
+                <Pager {...registryPage.pager} />
               </div>
             )}
           </div>
@@ -2083,9 +2088,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             <div>
               <h3 className="text-sm font-black text-slate-80 w text-slate-800 flex items-center gap-1.5">
                 <Plus className="h-4 w-4 text-indigo-500" />
-                Pre-Register Single Pool Design
+                Add one pool
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">Define layout orientations individually to plan your production schedules in advance.</p>
+              <p className="text-xs text-slate-400 mt-0.5">The pool is saved as Planned until you send it to the factory.</p>
             </div>
 
             <form onSubmit={onSubmitSingle} className="space-y-4">
@@ -2093,7 +2098,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               {/* Project Title Selection */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                  <label>Project Association Name</label>
+                  <label>Project</label>
                   <label className="flex items-center gap-1 cursor-pointer font-bold text-indigo-600 select-none">
                     <input
                       type="checkbox"
@@ -2101,7 +2106,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       onChange={(e) => setUseCustomProject(e.target.checked)}
                       className="rounded text-indigo-600 focus:ring-1 focus:ring-indigo-500"
                     />
-                    <span>Custom Name</span>
+                    <span>New project</span>
                   </label>
                 </div>
                 {useCustomProject ? (
@@ -2110,7 +2115,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     required
                     value={customProject}
                     onChange={(e) => setCustomProject(e.target.value)}
-                    placeholder="Enter brand new project name..."
+                    placeholder="Type the new project name"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
                 ) : (
@@ -2119,7 +2124,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     onChange={(e) => setSingleProject(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-705 cursor-pointer focus:outline-none"
                   >
-                    <option value="">— Select Project —</option>
+                    <option value="">Choose a project</option>
                     {knownProjects.map(p => (
                       <option key={p} value={p}>{p}</option>
                     ))}
@@ -2129,7 +2134,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               {/* Pool No Serial */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Pool Number designation</label>
+                <label className="text-xs font-bold text-slate-500 block">Pool number</label>
                 <input
                   type="text"
                   required
@@ -2142,7 +2147,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               {/* Planning Date */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Planning Date <span className="text-slate-400 font-normal normal-case">(pick any date — past or future)</span></label>
+                <label className="text-xs font-bold text-slate-500 block">Planning Date <span className="text-slate-400 font-normal normal-case">(past or future)</span></label>
                 <input
                   type="date"
                   value={planningDate}
@@ -2154,20 +2159,20 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               <div className="grid grid-cols-2 gap-4">
                 {/* Orientation Selector */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-505 block text-slate-500">Design Orientation</label>
+                  <label className="text-xs font-bold text-slate-505 block text-slate-500">Mirror or normal</label>
                   <select
                     value={orientation}
                     onChange={(e) => setOrientation(e.target.value as PoolOrientation)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-700 cursor-pointer focus:outline-none"
                   >
-                    <option value="Normal">Normal Design</option>
-                    <option value="Mirror">Mirror Design</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Mirror">Mirror</option>
                   </select>
                 </div>
 
                 {/* Dimensions */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Mold Dimensions</label>
+                  <label className="text-xs font-bold text-slate-500 block">Size</label>
                   <input
                     type="text"
                     required
@@ -2181,7 +2186,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               {/* Shape Selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Standard Pool Shape Mould</label>
+                <label className="text-xs font-bold text-slate-500 block">Shape</label>
                 <select
                   value={shape}
                   onChange={(e) => setShape(e.target.value)}
@@ -2198,7 +2203,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               {/* Pool Type and Blueprint configuration */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Pool Type / Model Code</label>
+                  <label className="text-xs font-bold text-slate-500 block">Pool type</label>
                   <input
                     type="text"
                     required
@@ -2210,7 +2215,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Upload Drawing Layout</label>
+                  <label className="text-xs font-bold text-slate-500 block">Drawing</label>
                   <div className="flex gap-2">
                     <input
                       type="file"
@@ -2234,7 +2239,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       htmlFor="single-drawing-upload"
                       className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-755 text-slate-600 font-bold py-2 px-3 rounded-xl text-[10.5px] text-center cursor-pointer border border-slate-200 truncate"
                     >
-                      {drawingUrl ? '✓ Drawing Loaded' : 'Upload Image File'}
+                      {drawingUrl ? '✓ Drawing Loaded' : 'Upload'}
                     </label>
                     <button
                       type="button"
@@ -2243,9 +2248,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                         setDrawingUrl(blueprint);
                       }}
                       className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold px-2.5 py-2 rounded-xl text-[10.2px] border border-indigo-100 shrink-0 cursor-pointer"
-                      title="Generate dynamic technical Blueprint schematic"
+                      title="Make a simple drawing from the size and shape"
                     >
-                      CAD Blueprint
+                      Make a drawing
                     </button>
                   </div>
                 </div>
@@ -2254,13 +2259,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               {drawingUrl && (
                 <div className="border border-indigo-100 bg-indigo-50/20 p-2.5 rounded-xl space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black text-indigo-700 uppercase">Drawing Layout Blueprint Preview:</span>
+                    <span className="text-[10px] font-black text-indigo-700 uppercase">Drawing</span>
                     <button
                       type="button"
                       onClick={() => setDrawingUrl('')}
                       className="text-[9.5px] text-rose-600 hover:underline font-bold"
                     >
-                      Clear specification
+                      Remove drawing
                     </button>
                   </div>
                   <div className="h-28 w-full bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center border border-slate-800">
@@ -2271,9 +2276,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               {/* Specs notes */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-505 block text-slate-500">Additional Build Directives (Optional)</label>
+                <label className="text-xs font-bold text-slate-505 block text-slate-500">Notes (optional)</label>
                 <textarea
-                  placeholder="e.g. Corner stairs reinforcement needed, fiberglass double coatings requested..."
+                  placeholder="e.g. extra strength at the corner stairs"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={2}
@@ -2287,7 +2292,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 className="w-full bg-indigo-650 hover:bg-indigo-750 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs inline-flex items-center justify-center gap-1.5 shadow-sm transition-all duration-150 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
-                <span>Append Pre-Planned Pool Card</span>
+                <span>Add pool</span>
               </button>
 
             </form>
@@ -2298,9 +2303,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             <div>
               <h3 className="text-sm font-black text-slate-850 text-slate-800 flex items-center gap-1.5">
                 <Zap className="h-4.5 w-4.5 text-amber-550 text-amber-500 shrink-0" />
-                High-Volume Serial Generator
+                Add many pools at once
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">Perfect for generating up to 400+ serialized pools consecutively in milliseconds to populate project portfolios.</p>
+              <p className="text-xs text-slate-400 mt-0.5">Makes a run of pool numbers for one project, for example SL-1 to SL-100.</p>
             </div>
 
             <form onSubmit={onSubmitBulk} className="space-y-4">
@@ -2308,7 +2313,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               {/* Project Title Selection */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-505 text-slate-500">
-                  <label>Bulk Target Project Designation</label>
+                  <label>Project</label>
                   <label className="flex items-center gap-1 cursor-pointer font-bold text-indigo-600 select-none">
                     <input
                       type="checkbox"
@@ -2316,7 +2321,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       onChange={(e) => setUseCustomBulkProject(e.target.checked)}
                       className="rounded text-indigo-600 focus:ring-1 focus:ring-indigo-500"
                     />
-                    <span>Custom Name</span>
+                    <span>New project</span>
                   </label>
                 </div>
                 {useCustomBulkProject ? (
@@ -2325,7 +2330,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     required
                     value={customBulkProject}
                     onChange={(e) => setCustomBulkProject(e.target.value)}
-                    placeholder="Enter brand new project name..."
+                    placeholder="Type the new project name"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
                   />
                 ) : (
@@ -2334,7 +2339,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     onChange={(e) => setBulkProject(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-700 cursor-pointer focus:outline-none"
                   >
-                    <option value="">— Select Project —</option>
+                    <option value="">Choose a project</option>
                     {knownProjects.map(p => (
                       <option key={p} value={p}>{p}</option>
                     ))}
@@ -2346,7 +2351,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               <div className="grid grid-cols-3 gap-4">
                 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Prefix Mark</label>
+                  <label className="text-xs font-bold text-slate-500 block">Letters before number</label>
                   <input
                     type="text"
                     required
@@ -2358,7 +2363,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-505 block text-slate-505 text-slate-500">Start Serial</label>
+                  <label className="text-xs font-bold text-slate-505 block text-slate-505 text-slate-500">First number</label>
                   <input
                     type="number"
                     required
@@ -2369,7 +2374,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Total Qty (up to 400+)</label>
+                  <label className="text-xs font-bold text-slate-500 block">How many</label>
                   <input
                     type="number"
                     required
@@ -2386,14 +2391,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               <div className="grid grid-cols-2 gap-4">
                 {/* Orientation Selector */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Orientation Mode</label>
+                  <label className="text-xs font-bold text-slate-500 block">Mirror or normal</label>
                   <select
                     value={bulkOrientation}
                     onChange={(e) => setBulkOrientation(e.target.value as PoolOrientation)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-705 cursor-pointer"
                   >
-                    <option value="Normal">Normal Orientation</option>
-                    <option value="Mirror">Mirror Orientation</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Mirror">Mirror</option>
                   </select>
                 </div>
 
@@ -2412,7 +2417,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               {/* Shape Selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Standard Pool Shape Mould</label>
+                <label className="text-xs font-bold text-slate-500 block">Shape</label>
                 <select
                   value={bulkShape}
                   onChange={(e) => setBulkShape(e.target.value)}
@@ -2429,7 +2434,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               {/* Bulk Pool Type and Blueprint configuration */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Bulk Batch Pool Type</label>
+                  <label className="text-xs font-bold text-slate-500 block">Pool type</label>
                   <input
                     type="text"
                     required
@@ -2441,7 +2446,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Batch Layout Design</label>
+                  <label className="text-xs font-bold text-slate-500 block">Drawing</label>
                   <div className="flex gap-2">
                     <input
                       type="file"
@@ -2465,7 +2470,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       htmlFor="bulk-drawing-upload"
                       className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-755 text-slate-600 font-bold py-2 px-3 rounded-xl text-[10.5px] text-center cursor-pointer border border-slate-200 truncate"
                     >
-                      {bulkDrawingUrl ? '✓ Set on Batch' : 'Assign File'}
+                      {bulkDrawingUrl ? '✓ Set on Batch' : 'Upload'}
                     </label>
                     <button
                       type="button"
@@ -2474,9 +2479,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                         setBulkDrawingUrl(blueprint);
                       }}
                       className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold px-2.5 py-2 rounded-xl text-[10.2px] border border-indigo-100 shrink-0 cursor-pointer"
-                      title="Generate dynamic technical Blueprint schematic"
+                      title="Make a simple drawing from the size and shape"
                     >
-                      CAD Blueprint
+                      Make a drawing
                     </button>
                   </div>
                 </div>
@@ -2485,13 +2490,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               {bulkDrawingUrl && (
                 <div className="border border-indigo-100 bg-indigo-50/20 p-2.5 rounded-xl space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black text-indigo-700 uppercase">Batch Blueprint Design:</span>
+                    <span className="text-[10px] font-black text-indigo-700 uppercase">Drawing</span>
                     <button
                       type="button"
                       onClick={() => setBulkDrawingUrl('')}
                       className="text-[9.5px] text-rose-600 hover:underline font-bold"
                     >
-                      Remove design
+                      Remove drawing
                     </button>
                   </div>
                   <div className="h-28 w-full bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center border border-slate-800">
@@ -2502,9 +2507,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               {/* Specs notes */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Additional Batch Labels (Optional)</label>
+                <label className="text-xs font-bold text-slate-500 block">Notes (optional)</label>
                 <textarea
-                  placeholder="Appended remarks..."
+                  placeholder="Notes for all these pools"
                   value={bulkNotes}
                   onChange={(e) => setBulkNotes(e.target.value)}
                   rows={2}
@@ -2515,10 +2520,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               {/* Action */}
               <button
                 type="submit"
-                className="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-extrabold py-2.5 px-4 rounded-xl text-xs inline-flex items-center justify-center gap-1.5 mt-1 transition-all shadow-xs cursor-pointer"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-2.5 px-4 rounded-xl text-xs inline-flex items-center justify-center gap-1.5 mt-1 transition-all shadow-xs cursor-pointer"
               >
                 <Zap className="h-4 w-4" />
-                <span>Instantiate Batch Records Serial Pool</span>
+                <span>Add these pools</span>
               </button>
 
             </form>
@@ -2530,10 +2535,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               <div>
                 <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5 font-sans uppercase tracking-wide">
                   <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
-                  Excel Smart Sheets Project Spawner
+                  Add pools from Excel
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Pre-register entire seasonal project logs by importing any planning team Excel file directly.
+                  Upload your planning sheet, check the columns, then add all the pools together.
                 </p>
               </div>
               
@@ -2547,7 +2552,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   }}
                   className="bg-slate-105 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-3 rounded-lg text-xs duration-150 flex items-center gap-1 cursor-pointer"
                 >
-                  Clear & Reset Uploader
+                  Choose another file
                 </button>
               )}
             </div>
@@ -2591,10 +2596,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   <Upload className="h-6 w-6" />
                 </div>
                 <div className="text-xs font-bold text-slate-700">
-                  Click to select or drag and drop your project Excel sheet
+                  Click to choose your Excel file, or drop it here
                 </div>
                 <p className="text-[10px] text-slate-400 mt-1">
-                  Processes columns: Project Name, Pool Number, Sizing Dimensions, Orientation, Shape Model, Remarks (Supports .XLSX, .XLS)
+                  Columns it can read: project, pool number, size, orientation, shape and remarks (.xlsx or .xls)
                 </p>
               </div>
             ) : (
@@ -2606,13 +2611,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   <div>
                     <h4 className="text-xs font-extrabold text-slate-800">{excelFileName}</h4>
                     <span className="text-[10px] text-emerald-700 font-bold block bg-emerald-100/50 px-1.5 py-0.5 rounded w-fit mt-0.5">
-                      {excelRawRows.length} rows loaded successfully
+                      {excelRawRows.length} rows found
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase">Ready for column validation</span>
+                  <span className="text-[10px] font-bold text-emerald-700 uppercase">Now check the columns below</span>
                 </div>
               </div>
             )}
@@ -2623,10 +2628,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 <div className="border-t border-slate-100 pt-4">
                   <h4 className="text-xs font-black text-indigo-900 flex items-center gap-1">
                     <Sliders className="h-4 w-4 text-indigo-500" />
-                    Fuzzy Column Matching Configurator
+                    Match the columns
                   </h4>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Map each pool specification parameter below to its corresponding column header detected inside your Excel sheet.
+                    For each item, choose the matching column from your Excel file.
                   </p>
                 </div>
 
@@ -2641,7 +2646,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       onChange={(e) => setExcelMapping(prev => ({ ...prev, projectName: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Click to select column --</option>
+                      <option value="">Choose a column</option>
                       {excelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -2651,14 +2656,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   {/* Field 2: Pool No */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-black text-slate-500 flex items-center gap-1">
-                      <span className="text-red-500">*</span> Pool Code / Serial No
+                      <span className="text-red-500">*</span> Pool number
                     </label>
                     <select
                       value={excelMapping.poolNo}
                       onChange={(e) => setExcelMapping(prev => ({ ...prev, poolNo: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Click to select column --</option>
+                      <option value="">Choose a column</option>
                       {excelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -2667,13 +2672,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                   {/* Field 3: Dimensions */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-500">Pool Dimensions (Sizing)</label>
+                    <label className="text-[11px] font-black text-slate-500">Size</label>
                     <select
                       value={excelMapping.dimensions}
                       onChange={(e) => setExcelMapping(prev => ({ ...prev, dimensions: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Constant 12m x 5m if unmapped) --</option>
+                      <option value="">Not in my file (use 12m x 5m)</option>
                       {excelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -2682,13 +2687,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                   {/* Field 4: Orientation */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-500">Mould Design Orientation</label>
+                    <label className="text-[11px] font-black text-slate-500">Mirror or normal</label>
                     <select
                       value={excelMapping.orientation}
                       onChange={(e) => setExcelMapping(prev => ({ ...prev, orientation: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Constant Normal if unmapped) --</option>
+                      <option value="">Not in my file (use Normal)</option>
                       {excelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -2697,13 +2702,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                   {/* Field 5: Shape */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-500">Fiberglass Shape Modellings</label>
+                    <label className="text-[11px] font-black text-slate-500">Shape</label>
                     <select
                       value={excelMapping.shape}
                       onChange={(e) => setExcelMapping(prev => ({ ...prev, shape: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Constant Rectangle if unmapped) --</option>
+                      <option value="">Not in my file (use Rectangle)</option>
                       {excelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -2712,13 +2717,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                   {/* Field 6: Pool Type */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-500">Pool Model Classification</label>
+                    <label className="text-[11px] font-black text-slate-500">Pool type</label>
                     <select
                       value={excelMapping.poolType}
                       onChange={(e) => setExcelMapping(prev => ({ ...prev, poolType: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Constant Type 3 if unmapped) --</option>
+                      <option value="">Not in my file (use Type 3)</option>
                       {excelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -2731,12 +2736,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   <div className="flex items-center justify-between">
                     <h5 className="text-[11px] font-black text-slate-700 flex items-center gap-1">
                       <Layers className="h-3.5 w-3.5 text-indigo-500" />
-                      Parsed Recordset Validation Audit Ledger
+                      Check the rows
                     </h5>
                     <div className="text-[10px] text-slate-400 font-bold">
-                      Loaded rows: <span className="text-indigo-600 font-black">{excelRawRows.length}</span> | 
-                      Ignored duplicates: <span className="text-amber-600 font-black">{previewsImportPools.filter(p => p.isDuplicate).length}</span> | 
-                      Ready to Spawn: <span className="text-emerald-600 font-black">{previewsImportPools.filter(p => !p.isDuplicate && !p.isInvalid).length}</span>
+                      Rows: <span className="text-indigo-600 font-black">{excelRawRows.length}</span> | 
+                      Already in the system: <span className="text-amber-600 font-black">{previewsImportPools.filter(p => p.isDuplicate).length}</span> | 
+                      Ready to add: <span className="text-emerald-600 font-black">{previewsImportPools.filter(p => !p.isDuplicate && !p.isInvalid).length}</span>
                     </div>
                   </div>
 
@@ -2746,7 +2751,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                         <tr>
                           <th className="py-2.5 px-3 w-10">Row</th>
                           <th className="py-2.5 px-3">Project</th>
-                          <th className="py-2.5 px-3">Pool Code</th>
+                          <th className="py-2.5 px-3">Pool no.</th>
                           <th className="py-2.5 px-2">Type</th>
                           <th className="py-2.5 px-2">Dimensions</th>
                           <th className="py-2.5 px-2">Orientation</th>
@@ -2782,11 +2787,11 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                             <td className="py-2 px-3 text-right">
                               {pool.isInvalid ? (
                                 <span className="inline-flex items-center gap-0.5 text-rose-600 font-extrabold text-[9px] bg-rose-50 py-0.5 px-1.5 rounded uppercase">
-                                  <AlertTriangle className="h-2.5 w-2.5" /> Empty Code
+                                  <AlertTriangle className="h-2.5 w-2.5" /> No pool number
                                 </span>
                               ) : pool.isDuplicate ? (
                                 <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold text-[9px] bg-amber-50 px-1.5 py-0.5 rounded uppercase">
-                                  Duplicate (Skip)
+                                  Already added
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-0.5 text-emerald-700 font-bold text-[9px] bg-emerald-50 px-1.5 py-0.5 rounded uppercase">
@@ -2803,15 +2808,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   {/* Execute block import action panel */}
                   <div className="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
                     <div className="text-[11px] leading-relaxed text-indigo-900">
-                      <span className="block font-black">Spawning Ready Block:</span>
+                      <span className="block font-black">Ready to add</span>
                       <span>
-                        The system will instantiate <strong className="text-indigo-950 text-[12px]">{previewsImportPools.filter(p => !p.isDuplicate && !p.isInvalid).length}</strong> new planned pools.
-                        Duplicates and empty keys ({previewsImportPools.filter(p => p.isDuplicate || p.isInvalid).length}) will be filtered out to protect system indexes safely.
+                        This will add <strong className="text-indigo-950 text-[12px]">{previewsImportPools.filter(p => !p.isDuplicate && !p.isInvalid).length}</strong> new planned pools. Rows that are already in the system or have no pool number ({previewsImportPools.filter(p => p.isDuplicate || p.isInvalid).length}) will be skipped.
                       </span>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-black text-indigo-800 uppercase tracking-wider block">Import Date <span className="font-normal normal-case text-indigo-600">(pick month/date for this batch)</span></label>
+                      <label className="text-[10px] font-black text-indigo-800 uppercase tracking-wider block">Import Date <span className="font-normal normal-case text-indigo-600">(for all these pools)</span></label>
                       <input
                         type="date"
                         value={excelImportDate}
@@ -2831,7 +2835,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       }`}
                     >
                       <Check className="h-4 w-4" />
-                      <span>Execute Excel Block Import</span>
+                      <span>Add these pools</span>
                     </button>
                   </div>
                 </div>
@@ -2851,10 +2855,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             <div className="border-b border-slate-100 pb-3">
               <h3 className="text-base font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
                 <Plus className="h-5 w-5 text-indigo-600" />
-                Add/Update Project Summary
+                Add or change a project
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                Feed bulk statistics for old or newly completed projects directly into the live Cloud database.
+                Use this for old projects, or to set the contract number of pools.
               </p>
             </div>
 
@@ -2872,7 +2876,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Design Orientation</label>
+                  <label className="text-xs font-bold text-slate-500 block">Mirror or normal</label>
                   <select
                     value={newProjOrientation}
                     onChange={(e) => setNewProjOrientation(e.target.value as PoolOrientation)}
@@ -2880,12 +2884,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   >
                     <option value="Normal">Normal</option>
                     <option value="Mirror">Mirror</option>
-                    <option value="Both">Both Orientations</option>
+                    <option value="Both">Both</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Structural Pool Type</label>
+                  <label className="text-xs font-bold text-slate-500 block">Pool type</label>
                   <select
                     value={newProjType}
                     onChange={(e) => setNewProjType(e.target.value)}
@@ -2894,7 +2898,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     <option value="Type 1">Type 1</option>
                     <option value="Type 2">Type 2</option>
                     <option value="Type 3">Type 3</option>
-                    <option value="Custom">Custom Mold</option>
+                    <option value="Custom">Custom</option>
                   </select>
                 </div>
               </div>
@@ -2944,16 +2948,16 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               </div>
 
               <div className="bg-amber-50 border border-amber-100 p-3 rounded-xl flex justify-between items-center text-xs">
-                <span className="font-bold text-amber-800">Remaining Balance:</span>
+                <span className="font-bold text-amber-800">Still to deliver</span>
                 <span className="font-mono font-extrabold text-amber-950 text-sm bg-white px-2.5 py-1 rounded-md border border-amber-200">
                   {Math.max(0, newProjTotal - newProjDelivered)} Pools
                 </span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Project Description Notes</label>
+                <label className="text-xs font-bold text-slate-500 block">Notes (optional)</label>
                 <textarea
-                  placeholder="Insert general contract notes or production specs..."
+                  placeholder="Anything the team should know"
                   rows={3}
                   value={newProjNotes}
                   onChange={(e) => setNewProjNotes(e.target.value)}
@@ -2965,7 +2969,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 type="button"
                 onClick={() => {
                   if (!newProjName.trim()) {
-                    alert('Please enter a valid project name.');
+                    alert('Please enter a project name.');
                     return;
                   }
                   const summaryId = projectsSummary.find(p => projectKey(p.projectName) === projectKey(newProjName))?.id || 'prj-' + Date.now();
@@ -2992,13 +2996,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     setNewProjDelivered(0);
                     setNewProjProduced(0);
                     setNewProjNotes('');
-                    alert('Project summary record saved to Cloud Database!');
+                    alert('Project saved.');
                   }
                 }}
                 className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
               >
                 <CheckCircle className="h-4 w-4" />
-                <span>Save Project Record to Cloud SQL</span>
+                <span>Save project</span>
               </button>
             </div>
           </div>
@@ -3010,10 +3014,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
                 <h3 className="text-base font-extrabold text-slate-800 tracking-tight">
-                  Global Project Allocations Portal
+                  All projects
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Audit orientation ratios, production balances, and shipping pipelines.
+                  Total, produced and delivered pools for each project.
                 </p>
               </div>
 
@@ -3023,7 +3027,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
-                    placeholder="Search project..."
+                    placeholder="Search projects"
                     value={summarySearchQuery}
                     onChange={(e) => setSummarySearchQuery(e.target.value)}
                     className="bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-700 w-44 focus:outline-none"
@@ -3037,10 +3041,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     onChange={(e) => setSummaryFilterOrientation(e.target.value)}
                     className="bg-transparent text-xs text-slate-705 text-slate-700 focus:outline-none cursor-pointer"
                   >
-                    <option value="all">All Orientations</option>
-                    <option value="Normal">Normal Only</option>
-                    <option value="Mirror">Mirror Only</option>
-                    <option value="Both">Both Only</option>
+                    <option value="all">Mirror and normal</option>
+                    <option value="Normal">Normal only</option>
+                    <option value="Mirror">Mirror only</option>
+                    <option value="Both">Both only</option>
                   </select>
                 </div>
               </div>
@@ -3051,8 +3055,8 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               <table className="min-w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-100 text-slate-400 font-bold text-[10px] uppercase tracking-wider">
-                    <th className="py-3 px-3">Project / Client ID</th>
-                    <th className="py-3 px-3">Specs</th>
+                    <th className="py-3 px-3">Project</th>
+                    <th className="py-3 px-3">Type</th>
                     <th className="py-3 px-3 text-center">Total</th>
                     <th className="py-3 px-3 text-center text-emerald-600">Delivered</th>
                     <th className="py-3 px-3 text-center text-amber-600">Produced</th>
@@ -3078,11 +3082,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                         <tr key={proj.id} className="hover:bg-slate-50/50 transition-colors">
                           <td className="py-3 px-3 font-sans">
                             <span className="font-extrabold text-slate-900 block">{proj.projectName}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">ID: {proj.id}</span>
                           </td>
-                          <td className="py-3 px-3 font-mono text-[10px]">
-                            <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-md font-bold uppercase shrink-0 mr-1.5">{proj.poolType || 'Type 3'}</span>
-                            <span className={`px-2 py-0.5 rounded-md font-bold uppercase shrink-0 ${proj.orientation === 'Mirror' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700'}`}>{proj.orientation}</span>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            <span className="block text-slate-700">{proj.poolType || 'Type 3'}</span>
+                            <span className="block text-[10px] text-slate-400">{proj.orientation}</span>
                           </td>
                           <td className="py-3 px-3 text-center font-bold text-slate-800">
                             {proj.totalPools}
@@ -3114,19 +3117,19 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                                   setNewProjNotes(proj.notes || '');
                                 }}
                                 className="p-1 text-slate-400 hover:text-indigo-650 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
-                                title="Edit Project specs"
+                                title="Change this project"
                               >
-                                <Sliders className="h-3.5 w-3.5" />
+                                <Pencil className="h-3.5 w-3.5" />
                               </button>
                               {onDeleteProjectSummary && (
                                 <button
                                   onClick={() => {
-                                    if (window.confirm(`Delete project record "${proj.projectName}" permanently?\n\nThis removes it from the cloud database. The record will go to Recycle Bin for 3 days.`)) {
+                                    if (window.confirm(`Delete the project "${proj.projectName}"?\n\nIt will stay in the Recycle Bin for 3 days.`)) {
                                       onDeleteProjectSummary(proj.id);
                                     }
                                   }}
                                   className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
-                                  title="Delete this project record"
+                                  title="Delete this project"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -3139,21 +3142,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   {projectsSummary.length === 0 && (
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-slate-400 font-mono text-[11px]">
-                        No external completed projects logged in PostgreSQL database. Fill out the left panel to insert records.
+                        No projects yet. Use the form to add one.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
-            </div>
-
-            {/* Info Section Box */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex gap-3 text-xs text-slate-500 leading-relaxed">
-              <Info className="h-4 w-4 text-indigo-650 shrink-0 text-indigo-600 mt-0.5" />
-              <div>
-                <span className="font-bold text-slate-700 block">Persistence Information</span>
-                All project allocations here write directly to PostgreSQL Cloud store. This allows you to log legacy contracts completed prior to system orchestration commissioning alongside newly launched active templates.
-              </div>
             </div>
 
           </div>
@@ -3166,10 +3160,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
           <div className="border-b border-slate-100 pb-4 mb-6">
             <h3 className="text-base font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
               <Calendar className="h-5 w-5 text-indigo-600" />
-              Department Monthly Operational Targets Scheduler
+              Monthly targets
             </h3>
             <p className="text-xs text-slate-450 text-slate-500 mt-1">
-              Planning department should define operational target quotas for each workshop terminal section at the start of the month.
+              Set how many pools each section should finish this month.
             </p>
           </div>
 
@@ -3179,12 +3173,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               <div className="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100/30 space-y-4">
                 <span className="text-xs font-black text-indigo-805 uppercase tracking-wide flex items-center gap-1.5 text-indigo-900">
                   <Sliders className="h-4 w-4" />
-                  Select Active target Month
+                  Month
                 </span>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase">Month Year Code</label>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase">Year and month</label>
                     <input
                       type="text"
                       placeholder="e.g. 2026-06"
@@ -3195,7 +3189,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase">Human Label Name</label>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase">Month name</label>
                     <input
                       type="text"
                       placeholder="e.g. June 2026"
@@ -3225,14 +3219,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                         setTargetAcrylic(found.acrylicTarget || 0);
                         setTargetOee(found.targetOee || 80);
                         setTargetNotes(found.notes || '');
-                        alert(`Loaded previously saved target stats for ${found.monthName}!`);
+                        alert(`Opened the saved targets for ${found.monthName}.`);
                       } else {
-                        alert('No exist record found for this month ID in local index.');
+                        alert('No targets are saved for this month yet.');
                       }
                     }}
                     className="flex-1 bg-white hover:bg-slate-50 text-indigo-600 font-bold py-1 px-3 text-[10.5px] rounded-lg border border-slate-200 block text-center cursor-pointer"
                   >
-                    Load Month Code
+                    Open saved targets
                   </button>
                 </div>
               </div>
@@ -3240,7 +3234,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               {/* Main monthly focus and OEE */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-650 text-slate-700 block">Main Pool target</label>
+                  <label className="text-xs font-bold text-slate-650 text-slate-700 block">Pools this month</label>
                   <input
                     type="number"
                     min={0}
@@ -3251,7 +3245,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="space-y-1.5 font-sans">
-                  <label className="text-xs font-bold text-slate-650 text-slate-700 block">Target OEE Quota (%)</label>
+                  <label className="text-xs font-bold text-slate-650 text-slate-700 block">Efficiency target (OEE %)</label>
                   <input
                     type="number"
                     min={50}
@@ -3264,9 +3258,9 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Planning Strategy Notes</label>
+                <label className="text-xs font-bold text-slate-500 block">Notes</label>
                 <textarea
-                  placeholder="Explain high-level focus parameters..."
+                  placeholder="What matters most this month"
                   rows={2}
                   value={targetNotes}
                   onChange={(e) => setTargetNotes(e.target.value)}
@@ -3278,12 +3272,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             {/* Middle and Right workshop section inputs */}
             <div className="lg:col-span-2 space-y-5">
               <span className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-1">
-                Configure Specific workshop Section Targets
+                Target for each section
               </span>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-105 border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-blue-600 tracking-wider">01. Steel Fabrication</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">1. Steel Fabrication</span>
                   <input
                     type="number"
                     value={targetSteelFab}
@@ -3293,7 +3287,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-indigo-600 tracking-wider">02. Steel Primer</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">2. Steel Primer</span>
                   <input
                     type="number"
                     value={targetSteelPrimer}
@@ -3303,7 +3297,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-cyan-600 tracking-wider">03. Chemical Cladding</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">3. Chemical Cladding</span>
                   <input
                     type="number"
                     value={targetCladding}
@@ -3313,7 +3307,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-orange-600 tracking-wider">04. Skimmer Fitting</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">4. Skimmer Fitting</span>
                   <input
                     type="number"
                     value={targetSkimmerFitting}
@@ -3323,7 +3317,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-pink-600 tracking-wider">05. Structural Lamination</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">5. Structural Lamination</span>
                   <input
                     type="number"
                     value={targetLamination}
@@ -3333,7 +3327,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-violet-600 tracking-wider">06. Mechanical Fittings</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">6. Mechanical Fittings</span>
                   <input
                     type="number"
                     value={targetMechFitting}
@@ -3343,7 +3337,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-sky-600 tracking-wider">07. Plumbing Fittings</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">7. Plumbing Fittings</span>
                   <input
                     type="number"
                     value={targetPlumbing}
@@ -3353,7 +3347,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-amber-600 tracking-wider">08. Mosaic (tiles + grouting)</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">8. Mosaic (tiles + grouting)</span>
                   <input
                     type="number"
                     value={targetMosaic}
@@ -3363,7 +3357,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-teal-600 tracking-wider">09. Door Cutting</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">9. Door Cutting</span>
                   <input
                     type="number"
                     value={targetGrouting}
@@ -3373,7 +3367,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 </div>
 
                 <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100/60 space-y-1">
-                  <span className="text-[10px] uppercase font-black text-rose-600 tracking-wider">10. Acrylic Window Fitting</span>
+                  <span className="text-[10px] uppercase font-black text-slate-700 tracking-wider">10. Acrylic Window Fitting</span>
                   <input
                     type="number"
                     value={targetAcrylic}
@@ -3382,8 +3376,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   />
                 </div>
 
-                <div className="bg-indigo-650 text-white p-4 rounded-xl flex flex-col justify-end gap-1 block bg-indigo-600">
-                  <span className="text-[10px] uppercase font-black tracking-wider text-indigo-200">System Broadcast</span>
+                <div className="md:col-span-3 flex justify-end">
                   <button
                     type="button"
                     onClick={() => {
@@ -3405,22 +3398,22 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                           targetOee: targetOee,
                           notes: targetNotes.trim() || undefined
                         });
-                        alert(`Monthly targets saved for ${targetMonthName}!`);
+                        alert(`Targets saved for ${targetMonthName}.`);
                       }
                     }}
-                    className="bg-white hover:bg-slate-100 text-indigo-900 font-extrabold py-2 px-3 text-xs rounded-lg shadow-sm font-sans transition-all cursor-pointer"
+                    className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-5 text-sm rounded-lg cursor-pointer"
                   >
-                    Broadcast Targets
+                    Save targets
                   </button>
                 </div>
               </div>
 
               {/* Targets directory status table */}
               <div className="border border-slate-150 p-4 rounded-xl space-y-2">
-                <span className="text-[10px] uppercase font-black text-slate-400 block tracking-widest">Logged Monthly Target Indexes ({monthlyTargets.length})</span>
+                <span className="text-[10px] uppercase font-black text-slate-400 block tracking-widest">Saved months ({monthlyTargets.length})</span>
                 <div className="flex flex-wrap gap-2">
                   {monthlyTargets.length === 0 && (
-                    <span className="text-[11px] text-slate-400 font-mono">No monthly targets yet. Fill out the form on the left and click "Broadcast Targets".</span>
+                    <span className="text-[11px] text-slate-400 font-mono">No targets saved yet.</span>
                   )}
                   {monthlyTargets.map(t => (
                     <span
@@ -3478,10 +3471,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
         <div id="direct-stage-portal-content" className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-6 animate-fadeIn">
           <div>
             <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5 uppercase tracking-wide">
-              🕹️ Direct Stage & Status Override Control Panel
+              Change the stage of a pool
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Force-assign any factory pool to a specific manufacturing stage, update design parameters, or record instantaneous field delivery without advancing steps manually.
+              Move a pool straight to any stage, or mark it delivered, without going through each step.
             </p>
           </div>
 
@@ -3496,11 +3489,11 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             e.preventDefault();
             const finalPrj = useCustomDirectProject ? customDirectProjectName.trim() : directProjectName;
             if (!finalPrj) {
-              alert('Please specify a valid Project Association Name.');
+              alert('Please choose or type a project name.');
               return;
             }
             if (!directPoolNo.trim()) {
-              alert('Please specify a valid Pool Number.');
+              alert('Please enter a pool number.');
               return;
             }
 
@@ -3532,12 +3525,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
           >
             {/* Left Column: Association & Identity */}
             <div className="space-y-4">
-              <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider">01. Project & Pool Selectors</h4>
+              <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider">1. Choose the pool</h4>
               
               {/* Project select */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                  <label>Associated Project</label>
+                  <label>Project</label>
                   <label className="flex items-center gap-1 cursor-pointer font-bold text-indigo-600 select-none">
                     <input
                       type="checkbox"
@@ -3548,7 +3541,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       }}
                       className="rounded text-indigo-600 focus:ring-1 focus:ring-indigo-500"
                     />
-                    <span>New Project Name</span>
+                    <span>New project</span>
                   </label>
                 </div>
                 {useCustomDirectProject ? (
@@ -3557,7 +3550,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     required
                     value={customDirectProjectName}
                     onChange={(e) => setCustomDirectProjectName(e.target.value)}
-                    placeholder="Enter brand new project name..."
+                    placeholder="Type the new project name"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
                 ) : (
@@ -3578,14 +3571,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               {/* Pool selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Select Target Pool to Edit / Override</label>
+                <label className="text-xs font-bold text-slate-500 block">Pool</label>
                 <div className="flex items-center gap-2">
                   <select
                     value={selectedPoolIdOrNew}
                     onChange={(e) => setSelectedPoolIdOrNew(e.target.value)}
-                    className="flex-1 bg-indigo-50 border border-indigo-200 rounded-xl px-3.5 py-2 text-xs text-indigo-900 cursor-pointer font-bold focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 cursor-pointer font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   >
-                    <option value="NEW_POOL">+ [CREATE NEW POOL DIRECTLY IN ACTIVE MANUFACTURING STATE]</option>
+                    <option value="NEW_POOL">Add a new pool</option>
                     {projectSpecificPools.map(p => (
                       <option key={p.id} value={p.id}>
                         Pool {p.poolNo} ({p.isDelivered ? 'Delivered' : STAGES[p.currentStageIndex]?.name || 'Assembly Done'})
@@ -3611,7 +3604,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
               {/* Pool No Designation */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-500 block">Pool Number designation</label>
+                <label className="text-xs font-bold text-slate-500 block">Pool number</label>
                 <input
                   type="text"
                   required
@@ -3632,8 +3625,8 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     onChange={(e) => setDirectOrientation(e.target.value as PoolOrientation)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-705 cursor-pointer"
                   >
-                    <option value="Normal">Normal Orientation</option>
-                    <option value="Mirror">Mirror Orientation</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Mirror">Mirror</option>
                   </select>
                 </div>
                 <div className="space-y-1.5">
@@ -3660,7 +3653,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Pool Type Category</label>
+                  <label className="text-xs font-bold text-slate-500 block">Pool type</label>
                   <input
                     type="text"
                     required
@@ -3675,33 +3668,33 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             {/* Right Column: Destined Stage & Metadata */}
             <div className="space-y-4 flex flex-col justify-between">
               <div className="space-y-4">
-                <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider">02. State, Stage & Authorisation Override</h4>
+                <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider">2. Choose the new stage</h4>
                 
                 {/* Stage selector dropdown */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Durable Target State / Stage</label>
+                  <label className="text-xs font-bold text-slate-500 block">New stage</label>
                   <select
                     value={directStageSelect}
                     onChange={(e) => setDirectStageSelect(e.target.value)}
-                    className="w-full bg-indigo-650 border border-indigo-200 rounded-xl px-3.5 py-2 text-xs text-white bg-indigo-600 font-extrabold cursor-pointer focus:outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 font-semibold cursor-pointer focus:outline-none"
                   >
                     {STAGES.map((s, idx) => (
                       <option key={s.id} value={String(idx)} className="bg-white text-slate-800 font-normal">
-                        Active Stage {idx + 1}: {s.name}
+                        {idx + 1}. {s.name}
                       </option>
                     ))}
                     <option value={String(STAGES.length)} className="bg-white text-slate-800 font-normal">
-                      ✅ Fully Produced Pools (Assembly Done)
+                      Finished, in stock
                     </option>
-                    <option value="delivered" className="bg-white text-emerald-800 font-bold">
-                      🚚 MARK AS DELIVERED / COMPLETED OUT-OF-FACTORY
+                    <option value="delivered" className="bg-white text-slate-800 font-normal">
+                      Delivered to site
                     </option>
                   </select>
                 </div>
 
                 {/* Entry Date — backdate support */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Entry Date <span className="text-slate-400 font-normal normal-case">(backdate if needed)</span></label>
+                  <label className="text-xs font-bold text-slate-500 block">Entry Date <span className="text-slate-400 font-normal normal-case">(change it if this happened earlier)</span></label>
                   <input
                     type="date"
                     value={directEntryDate}
@@ -3712,7 +3705,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                 {/* Operator Sign-off Name */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Override Sign-off Operator / planner</label>
+                  <label className="text-xs font-bold text-slate-500 block">Your name</label>
                   <input
                     type="text"
                     required
@@ -3725,12 +3718,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                 {/* Override Notes */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-500 block">Override Reason / Audit Notes</label>
+                  <label className="text-xs font-bold text-slate-500 block">Reason</label>
                   <textarea
                     rows={2}
                     value={directNotes}
                     onChange={(e) => setDirectNotes(e.target.value)}
-                    placeholder="Indicate instructions or reason for direct manufacturing state sync..."
+                    placeholder="Why the stage is being changed"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none resize-none"
                   />
                 </div>
@@ -3743,22 +3736,22 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   className="w-full bg-indigo-650 hover:bg-indigo-750 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 px-4 rounded-xl text-xs text-center duration-150 shadow-md cursor-pointer flex items-center justify-center gap-2 border-0"
                 >
                   <Zap className="h-4 w-4" />
-                  Override & Push State to Active Shop Floor
+                  Change stage
                 </button>
               </div>
             </div>
           </form>
 
           {/* Bento Block: Excel Direct Stage Override Sync */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-150 shadow-sm space-y-6 mt-6 border-t-4 border-t-indigo-500">
+          <div className="bg-white p-6 rounded-2xl border border-slate-150 shadow-sm space-y-6 mt-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
                 <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5 font-sans uppercase tracking-wide">
                   <FileSpreadsheet className="h-5 w-5 text-indigo-600" />
-                  Excel Direct Stage Sync Overrides
+                  Change many pools from Excel
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Synchronize multiple pools at once (including different production stages, completed inventory, or delivered records) from an Excel workbook.
+                  Upload a sheet with pool numbers and their stages to change them all together.
                 </p>
               </div>
               
@@ -3772,7 +3765,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   }}
                   className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-1.5 px-3 rounded-lg text-xs duration-150 flex items-center gap-1 cursor-pointer"
                 >
-                  Clear & Reset Uploader
+                  Choose another file
                 </button>
               )}
             </div>
@@ -3816,10 +3809,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   <Upload className="h-6 w-6" />
                 </div>
                 <div className="text-xs font-bold text-slate-700">
-                  Select or drag and drop status override Excel sheet
+                  Click to choose your Excel file, or drop it here
                 </div>
                 <p className="text-[10px] text-slate-400 mt-1">
-                  Processes columns: Project Name, Pool Number, Sizing Dimensions, Orientation, Shape, Status / Stage, Remarks (Supports .XLSX, .XLS)
+                  Columns it can read: project, pool number, size, orientation, shape, stage and remarks (.xlsx or .xls)
                 </p>
               </div>
             ) : (
@@ -3831,13 +3824,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   <div>
                     <h4 className="text-xs font-extrabold text-slate-800">{directExcelFileName}</h4>
                     <span className="text-[10px] text-indigo-700 font-bold block bg-indigo-100/50 px-1.5 py-0.5 rounded w-fit mt-0.5">
-                      {directExcelRawRows.length} override records loaded
+                      {directExcelRawRows.length} rows found
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-indigo-500 animate-pulse" />
-                  <span className="text-[10px] font-bold text-indigo-700 uppercase">Ready to configure column mapper</span>
+                  <span className="text-[10px] font-bold text-indigo-700 uppercase">Now check the columns below</span>
                 </div>
               </div>
             )}
@@ -3848,10 +3841,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 <div className="border-t border-slate-100 pt-4">
                   <h4 className="text-xs font-black text-indigo-900 flex items-center gap-1">
                     <Sliders className="h-4 w-4 text-indigo-500" />
-                    Fuzzy Column Matching Configurator
+                    Match the columns
                   </h4>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Map each parameter from the Excel sheet below to tell the system how to read projects, pool serials, and their corresponding manufacturing stage status.
+                    For each item, choose the matching column from your Excel file.
                   </p>
                 </div>
 
@@ -3859,14 +3852,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   {/* Field 1: Project Name */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-black text-slate-500 flex items-center gap-1">
-                      <span className="text-red-500">*</span> Project Association
+                      <span className="text-red-500">*</span> Project
                     </label>
                     <select
                       value={directExcelMapping.projectName}
                       onChange={(e) => setDirectExcelMapping(prev => ({ ...prev, projectName: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Click to select column --</option>
+                      <option value="">Choose a column</option>
                       {directExcelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -3876,14 +3869,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   {/* Field 2: Pool No */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-black text-slate-500 flex items-center gap-1">
-                      <span className="text-red-500">*</span> Pool Serial / Code
+                      <span className="text-red-500">*</span> Pool number
                     </label>
                     <select
                       value={directExcelMapping.poolNo}
                       onChange={(e) => setDirectExcelMapping(prev => ({ ...prev, poolNo: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Click to select column --</option>
+                      <option value="">Choose a column</option>
                       {directExcelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -3893,14 +3886,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   {/* Field 3: Status / Stage Mapping */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-black text-indigo-600 flex items-center gap-1">
-                      <span className="text-red-500">*</span> Status / Stage Column
+                      <span className="text-red-500">*</span> Stage
                     </label>
                     <select
                       value={directExcelMapping.status}
                       onChange={(e) => setDirectExcelMapping(prev => ({ ...prev, status: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
                     >
-                      <option value="">-- Click to select column --</option>
+                      <option value="">Choose a column</option>
                       {directExcelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -3915,7 +3908,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       onChange={(e) => setDirectExcelMapping(prev => ({ ...prev, dimensions: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Constant 12m x 5m if unmapped) --</option>
+                      <option value="">Not in my file (use 12m x 5m)</option>
                       {directExcelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -3924,13 +3917,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                   {/* Field 5: Shape */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-500">Mould Shape</label>
+                    <label className="text-[11px] font-black text-slate-500">Shape</label>
                     <select
                       value={directExcelMapping.shape}
                       onChange={(e) => setDirectExcelMapping(prev => ({ ...prev, shape: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Rectangle if unmapped) --</option>
+                      <option value="">Not in my file (use Rectangle)</option>
                       {directExcelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -3945,7 +3938,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                       onChange={(e) => setDirectExcelMapping(prev => ({ ...prev, orientation: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Normal if unmapped) --</option>
+                      <option value="">Not in my file (use Normal)</option>
                       {directExcelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -3954,13 +3947,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                   {/* Field 7: Model Code */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-500">Model Class / Type</label>
+                    <label className="text-[11px] font-black text-slate-500">Pool type</label>
                     <select
                       value={directExcelMapping.poolType}
                       onChange={(e) => setDirectExcelMapping(prev => ({ ...prev, poolType: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Type 3 if unmapped) --</option>
+                      <option value="">Not in my file (use Type 3)</option>
                       {directExcelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -3969,13 +3962,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
                   {/* Field 8: Notes */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-500">Remarks / Audit Notes</label>
+                    <label className="text-[11px] font-black text-slate-500">Remarks</label>
                     <select
                       value={directExcelMapping.notes}
                       onChange={(e) => setDirectExcelMapping(prev => ({ ...prev, notes: e.target.value }))}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none"
                     >
-                      <option value="">-- Optional (Auto-remarks if unmapped) --</option>
+                      <option value="">Not in my file (write it for me)</option>
                       {directExcelRawHeaders.map(h => (
                         <option key={h} value={h}>{h}</option>
                       ))}
@@ -3988,12 +3981,12 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   <div className="flex items-center justify-between">
                     <h5 className="text-[11px] font-black text-slate-700 flex items-center gap-1">
                       <Layers className="h-3.5 w-3.5 text-indigo-500" />
-                      Parsed Overrides Validation Ledger
+                      Check the rows
                     </h5>
                     <div className="text-[10px] text-slate-400 font-bold">
                       Planned: <span className="text-amber-600 font-black">{previewsDirectImportPools.filter(p => !p.isInvalid && p.isPlanned).length}</span> | 
-                      In Factory Production: <span className="text-indigo-650 font-black">{previewsDirectImportPools.filter(p => !p.isInvalid && !p.isPlanned && p.currentStageIndex < STAGES.length).length}</span> | 
-                      Completed Stock: <span className="text-blue-600 font-black">{previewsDirectImportPools.filter(p => !p.isInvalid && !p.isPlanned && p.currentStageIndex === STAGES.length && !p.isDelivered).length}</span> | 
+                      In production: <span className="text-indigo-650 font-black">{previewsDirectImportPools.filter(p => !p.isInvalid && !p.isPlanned && p.currentStageIndex < STAGES.length).length}</span> | 
+                      Finished: <span className="text-blue-600 font-black">{previewsDirectImportPools.filter(p => !p.isInvalid && !p.isPlanned && p.currentStageIndex === STAGES.length && !p.isDelivered).length}</span> | 
                       Delivered: <span className="text-emerald-600 font-black">{previewsDirectImportPools.filter(p => !p.isInvalid && p.isDelivered).length}</span>
                     </div>
                   </div>
@@ -4004,10 +3997,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                         <tr>
                           <th className="py-2.5 px-3 w-10">Row</th>
                           <th className="py-2.5 px-3">Project</th>
-                          <th className="py-2.5 px-3">Pool Serial</th>
-                          <th className="py-2.5 px-2">Sizing / Details</th>
-                          <th className="py-2.5 px-2">Fuzzy Resolved Status (Target Stage)</th>
-                          <th className="py-2.5 px-3 text-right">Mapping Verdict</th>
+                          <th className="py-2.5 px-3">Pool no.</th>
+                          <th className="py-2.5 px-2">Size</th>
+                          <th className="py-2.5 px-2">New stage</th>
+                          <th className="py-2.5 px-3 text-right">Check</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-[11px]">
@@ -4028,7 +4021,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                             <td className="py-2 px-3 font-bold truncate max-w-[120px]" title={p.projectName}>
                               {p.projectName || <span className="text-rose-400 italic font-normal">(No Project)</span>}
                             </td>
-                            <td className="py-2 px-3 font-mono font-black tracking-wide text-indigo-950">{p.poolNo || '(Empty Code)'}</td>
+                            <td className="py-2 px-3 font-mono font-black tracking-wide text-indigo-950">{p.poolNo || '(empty)'}</td>
                             <td className="py-2 px-2 text-[10px] text-slate-500">
                               {p.dimensions} | {p.shape} | {p.orientation} ({p.poolType})
                             </td>
@@ -4049,11 +4042,11 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                               {p.isInvalid ? (
                                 <span className="inline-flex items-center gap-0.5 text-rose-600 font-extrabold text-[9px] bg-rose-50 py-0.5 px-1.5 rounded uppercase">
                                   <AlertTriangle className="h-2.5 w-2.5" />
-                                  {!p.poolNo ? 'Missing Pool Code' : !p.projectName ? 'Missing Project' : 'Invalid Row'}
+                                  {!p.poolNo ? 'No pool number' : !p.projectName ? 'No project' : 'Cannot use this row'}
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-0.5 text-indigo-700 font-black text-[9px] bg-indigo-50 px-1.5 py-0.5 rounded uppercase">
-                                  READY TO SYNC
+                                  Ready
                                 </span>
                               )}
                             </td>
@@ -4067,10 +4060,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   <div className="bg-indigo-50/40 p-4 rounded-xl border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-3">
                     <div className="text-[11px] leading-relaxed text-indigo-900 max-w-xl">
                       <span className="block font-black flex items-center gap-1">
-                        <Zap className="h-3.5 w-3.5 text-amber-500 animate-bounce" /> Save Warning / Synchronizer Preview:
+                        <Zap className="h-3.5 w-3.5 text-amber-500 animate-bounce" /> Please check before you continue
                       </span>
                       <span>
-                        This bulk operation will instantly override states for <strong>{previewsDirectImportPools.filter(p => !p.isInvalid).length}</strong> pool records. Any pools experiencing design stage changes will have their respective digital trail instantly shifted, complete with automatic activity tracking logs.
+                        This will change the stage of <strong>{previewsDirectImportPools.filter(p => !p.isInvalid).length}</strong> pools straight away. Each change is written in the activity log.
                       </span>
                     </div>
 
@@ -4086,7 +4079,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                         }`}
                       >
                         <Check className="h-4 w-4" />
-                        <span>Execute Excel Status Override Sync</span>
+                        <span>Change these pools</span>
                       </button>
                     </div>
                   </div>
@@ -4099,7 +4092,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
           {/* Visual stage progress list */}
           <div className="bg-slate-50 p-4 border border-slate-100 rounded-xl space-y-3">
             <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider font-mono">
-              Override Progression Visual Path Check:
+              Where the pool will be
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {STAGES.map((s, idx) => {
@@ -4131,7 +4124,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   : 'bg-slate-100 text-slate-400 border-slate-150'
               }`}>
                 {directStageSelect === 'delivered' && <CheckCircle className="h-2.5 w-2.5" />}
-                {directStageSelect === 'delivered' ? '🚚 Delivered' : '🏁 Produced'}
+                {directStageSelect === 'delivered' ? 'Delivered' : 'Finished'}
               </div>
             </div>
           </div>
@@ -4158,7 +4151,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                     {drillDown.label}
                   </h3>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    {drillDownPools.length} pool{drillDownPools.length !== 1 ? 's' : ''} matched — current stage & progress shown live
+                    {drillDownPools.length} pool{drillDownPools.length !== 1 ? 's' : ''} found
                   </p>
                 </div>
               </div>
@@ -4173,7 +4166,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             <div className="overflow-y-auto flex-1">
               {drillDownPools.length === 0 ? (
                 <div className="p-8 text-center text-slate-400 text-xs">
-                  No pools found in this bucket.
+                  No pools found.
                 </div>
               ) : (
                 <table className="w-full text-left text-xs">
@@ -4233,10 +4226,10 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               </div>
               <div>
                 <h3 className="text-base font-black text-slate-800 font-sans tracking-wide">
-                  Confirm Deletion
+                  Delete these pools?
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  You are about to permanently delete <strong>{selectedRegistryIds.size}</strong> item(s) from the pool register. This cannot be undone. Enter your username and password to confirm — this action is recorded in the audit log.
+                  You are deleting <strong>{selectedRegistryIds.size}</strong> pool(s) from the register. This cannot be undone. Enter your username and password to confirm. The system records who deleted them.
                 </p>
               </div>
             </div>
@@ -4295,7 +4288,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                {bulkDeleteInFlight ? 'Verifying...' : `Delete ${selectedRegistryIds.size} Item(s)`}
+                {bulkDeleteInFlight ? 'Verifying...' : `Delete ${selectedRegistryIds.size} pools`}
               </button>
             </div>
 
@@ -4314,29 +4307,29 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               </div>
               <div>
                 <h3 className="text-base font-black text-slate-800 font-sans tracking-wide">
-                  Confirm Shop Floor Dispatch Release
+                  Send this pool to the factory?
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Releasing this pool allocation immediately spawns a live manufacturing shell card inside <strong>Steel Fabrication (Stage 1)</strong> on the active factory floor.
+                  It will appear on the shop floor straight away, in <strong>Steel Fabrication (stage 1)</strong>.
                 </p>
               </div>
             </div>
 
             <div className="bg-slate-50 p-3.5 rounded-xl text-xs font-mono space-y-1 text-slate-705 border border-slate-150">
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Pool Serial:</span>
+                <span className="text-slate-400">Pool no.</span>
                 <span className="font-extrabold text-slate-900 text-sm">
                   {plannedPools.find(p => p.id === releasingPlanId)?.poolNo}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Target Project:</span>
+                <span className="text-slate-400">Project</span>
                 <span className="font-bold text-slate-800">
                   {plannedPools.find(p => p.id === releasingPlanId)?.projectName}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">Orientation/Mold:</span>
+                <span className="text-slate-400">Design</span>
                 <span className="text-indigo-600 font-bold">
                   {plannedPools.find(p => p.id === releasingPlanId)?.orientation} ({plannedPools.find(p => p.id === releasingPlanId)?.shape})
                 </span>
@@ -4344,7 +4337,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-505 text-slate-550 block text-slate-500">Assign Sign-off Coordinator Officer</label>
+              <label className="text-xs font-bold text-slate-505 text-slate-550 block text-slate-500">Engineer signing off</label>
               <select
                 value={selectedEngineerId}
                 onChange={(e) => setSelectedEngineerId(e.target.value)}
@@ -4361,13 +4354,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                 onClick={() => setReleasingPlanId(null)}
                 className="flex-1 bg-slate-50 hover:bg-slate-100 border border-slate-205 text-slate-600 font-bold py-2 px-4 rounded-xl text-xs text-center duration-150 cursor-pointer"
               >
-                Abort Release
+                Cancel
               </button>
               <button
                 onClick={handleConfirmRelease}
                 className="flex-1 bg-indigo-650 hover:bg-indigo-750 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-2 px-4 rounded-xl text-xs text-center duration-150 shadow-xs cursor-pointer"
               >
-                Confirm Dispatch
+                Send to factory
               </button>
             </div>
 
@@ -4389,15 +4382,13 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
       {/* ====== TAB 8: DELETE ANY POOL — GLOBAL, UNRESTRICTED BY PROJECT/STAGE ====== */}
       {activeTab === 'pool_manager' && (
-        <div className="bg-white rounded-2xl border border-rose-200 shadow-xs p-6 space-y-5">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
           <div>
-            <h3 className="text-base font-black text-rose-700 flex items-center gap-2">
-              <Trash2 className="h-5 w-5" />
-              Delete Any Pool
+            <h3 className="text-base font-black text-slate-800">
+              Delete pools
             </h3>
             <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-              Search across every pool in the system — any project, any stage, delivered or not — and delete it directly.
-              Unlike the Direct Override tool above, this list is not filtered to a single project. Deleted pools are sent to the Recycle Bin for 3 days.
+              Find any pool from any project and delete it. Deleted pools stay in the Recycle Bin for 3 days.
             </p>
           </div>
 
@@ -4407,7 +4398,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
               type="text"
               value={poolManagerSearch}
               onChange={(e) => setPoolManagerSearch(e.target.value)}
-              placeholder="Search by pool number or project name..."
+              placeholder="Search by pool number or project"
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-500"
             />
           </div>
@@ -4416,19 +4407,14 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
             <table className="w-full text-xs">
               <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider">
                 <tr>
-                  <th className="text-left px-4 py-2.5">Pool No</th>
+                  <th className="text-left px-4 py-2.5">Pool no.</th>
                   <th className="text-left px-4 py-2.5">Project</th>
-                  <th className="text-left px-4 py-2.5">Status / Stage</th>
-                  <th className="text-right px-4 py-2.5">Action</th>
+                  <th className="text-left px-4 py-2.5">Stage</th>
+                  <th className="text-right px-4 py-2.5"><span className="sr-only">Delete</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {pools
-                  .filter(p => {
-                    const q = poolManagerSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    return p.poolNo.toLowerCase().includes(q) || p.projectName.toLowerCase().includes(q);
-                  })
+                {managerPage.rows
                   .map(p => (
                     <tr key={p.id} className="hover:bg-slate-50">
                       <td className="px-4 py-2.5 font-bold text-slate-800">{p.poolNo}</td>
@@ -4441,7 +4427,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                               ? 'bg-indigo-100 text-indigo-700'
                               : 'bg-amber-100 text-amber-700'
                         }`}>
-                          {p.isDelivered ? 'Delivered' : p.completedAt ? 'Completed / In Stock' : (STAGES[p.currentStageIndex]?.name || 'Assembly Done')}
+                          {p.isDelivered ? 'Delivered' : p.completedAt ? 'Finished, in stock' : (STAGES[p.currentStageIndex]?.name || 'Assembly Done')}
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-right">
@@ -4449,11 +4435,11 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                           <button
                             type="button"
                             onClick={() => onDeletePool(p.id, overrideOperatorName.trim() || 'Planning Officer')}
-                            className="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-3 py-1.5 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-all"
-                            title="Delete this pool (sends to Recycle Bin for 3 days)"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            title="Delete this pool (it stays in the Recycle Bin for 3 days)"
+                            aria-label={`Delete pool ${p.poolNo}`}
                           >
-                            <Trash2 className="h-3 w-3" />
-                            Delete
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         )}
                       </td>
@@ -4461,20 +4447,17 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   ))}
                 {pools.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-slate-400">No pools exist in the system.</td>
+                    <td colSpan={4} className="px-4 py-8 text-center text-slate-400">There are no pools yet.</td>
                   </tr>
                 )}
-                {pools.length > 0 && pools.filter(p => {
-                  const q = poolManagerSearch.trim().toLowerCase();
-                  if (!q) return true;
-                  return p.poolNo.toLowerCase().includes(q) || p.projectName.toLowerCase().includes(q);
-                }).length === 0 && (
+                {pools.length > 0 && managerPools.length === 0 && (
                   <tr>
                     <td colSpan={4} className="px-4 py-8 text-center text-slate-400">No pools match your search.</td>
                   </tr>
                 )}
               </tbody>
             </table>
+            <Pager {...managerPage.pager} />
           </div>
         </div>
       )}
@@ -4519,7 +4502,7 @@ const RolesTab: React.FC<RolesTabProps> = ({
             Quality Inspectors ({inspectors.length})
           </h3>
           <p className="text-xs text-slate-400 mt-1">
-            Add real QA inspectors here. They will appear in the Quality Inspector dashboard's selector dropdown.
+            People added here can be chosen on the Quality pages.
           </p>
         </div>
 
@@ -4596,7 +4579,7 @@ const RolesTab: React.FC<RolesTabProps> = ({
             Production Engineers ({engineers.length})
           </h3>
           <p className="text-xs text-slate-400 mt-1">
-            Add real production engineers here. They will appear in the Production Engineer dashboard's selector dropdown.
+            People added here can be chosen on the Production Engineer pages.
           </p>
         </div>
 

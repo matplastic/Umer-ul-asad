@@ -96,7 +96,7 @@ export const BottleneckDashboard: React.FC<BottleneckDashboardProps> = ({ pools,
       <div className="bg-white rounded-2xl border border-slate-100 p-4">
         <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5 mb-3">
           <Layers className="h-4 w-4 text-indigo-500" />
-          Work-in-Progress by Stage
+          Pools in each stage
         </h3>
         <div className="space-y-2">
           {wipByStage.map(({ stage, poolsHere }) => (
@@ -119,12 +119,12 @@ export const BottleneckDashboard: React.FC<BottleneckDashboardProps> = ({ pools,
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
             <Clock className="h-4 w-4 text-emerald-500" />
-            Average Cycle Time by Stage
+            Average time in each stage
           </h3>
           <DateRangeFilter value={dateRange} onChange={setDateRange} />
         </div>
         {cycleTimeByStage.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">Not enough completed stage data yet.</p>
+          <p className="text-xs text-slate-400 py-4 text-center">Not enough finished work to show this yet.</p>
         ) : (
           <div className="divide-y divide-slate-100">
             {cycleTimeByStage.map(s => (
@@ -138,7 +138,7 @@ export const BottleneckDashboard: React.FC<BottleneckDashboardProps> = ({ pools,
           </div>
         )}
         {!activeTarget && (
-          <p className="text-[10px] text-slate-400 mt-2">No monthly KPI target set for comparison — set one in Planning Department to see target vs. actual.</p>
+          <p className="text-[10px] text-slate-400 mt-2">No target is set for this month. Set one in Planning, Monthly targets.</p>
         )}
       </div>
 
@@ -146,10 +146,10 @@ export const BottleneckDashboard: React.FC<BottleneckDashboardProps> = ({ pools,
       <div className="bg-white rounded-2xl border border-slate-100 p-4">
         <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5 mb-3">
           <AlertTriangle className="h-4 w-4 text-rose-500" />
-          Pools Stuck &gt; {STUCK_THRESHOLD_HOURS}h
+          Pools waiting more than {STUCK_THRESHOLD_HOURS}h
         </h3>
         {stuckPools.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">No pools currently stuck past the threshold.</p>
+          <p className="text-xs text-slate-400 py-4 text-center">No pools have waited that long.</p>
         ) : (
           <div className="divide-y divide-slate-100">
             {stuckPools.map(({ pool, stageName, hoursStuck, status }) => (

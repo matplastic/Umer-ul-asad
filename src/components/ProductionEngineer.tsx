@@ -1,3 +1,4 @@
+import { PageTabs } from './ui/PageTabs';
 import React, { useState } from 'react';
 import { Pool, PoolOrientation, PlannedPool, MonthlyTarget } from '../types';
 import { 
@@ -182,11 +183,11 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
     setErrorMsg('');
 
     if (!projectName.trim()) {
-      setErrorMsg('Project Name is required.');
+      setErrorMsg('Please type the project name.');
       return;
     }
     if (!poolNo.trim()) {
-      setErrorMsg('Pool Number/ID is required.');
+      setErrorMsg('Please type the pool number.');
       return;
     }
 
@@ -197,13 +198,13 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
         p.projectName.toLowerCase() === projectName.toLowerCase().trim()
       );
       if (preplannedDuplicate) {
-        setErrorMsg(`Pool ID "${poolNo}" is already registered under project "${projectName}". This pre-planned pool may have already been released.`);
+        setErrorMsg(`Pool ${poolNo} is already in project "${projectName}". It may have been sent to the factory before.`);
         return;
       }
 
       const releaseResultId = onReleasePlannedPool(selectedPlanId, selectedEngineer);
       if (releaseResultId) {
-        setSuccessMsg(`Pre-planned Pool ${poolNo.toUpperCase()} ("${projectName}") successfully launched onto Steel Fabrication stage!`);
+        setSuccessMsg(`Pool ${poolNo.toUpperCase()} (${projectName}) was sent to Steel Fabrication.`);
         setSelectedPlanId('');
         setProjectName('');
         setPoolNo('');
@@ -213,7 +214,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
         setPoolType('');
         setCurrentPage(1);
       } else {
-        setErrorMsg('Failed to release the selected pre-planned pool design.');
+        setErrorMsg('This pool could not be sent. Please try again.');
       }
       return;
     }
@@ -224,7 +225,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
       p.projectName.toLowerCase() === projectName.toLowerCase().trim()
     );
     if (exists) {
-      setErrorMsg(`Pool ID "${poolNo}" is already registered under project "${projectName}". IDs must be unique within a project.`);
+      setErrorMsg(`Pool ${poolNo} is already in project "${projectName}". Please use a different number.`);
       return;
     }
 
@@ -240,7 +241,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
       createdAt: entryDate ? new Date(entryDate + 'T08:00:00').toISOString() : new Date().toISOString()
     });
 
-    setSuccessMsg(`Pool ${poolNo.toUpperCase()} ("${projectName}") successfully registered and released to Steel Fabrication!`);
+    setSuccessMsg(`Pool ${poolNo.toUpperCase()} (${projectName}) was added and sent to Steel Fabrication.`);
     
     // Clear Form
     setProjectName('');
@@ -258,15 +259,15 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
     setErrorMsg('');
 
     if (!batchProjectName.trim()) {
-      setErrorMsg('Project Name is required.');
+      setErrorMsg('Please type the project name.');
       return;
     }
     if (!batchPrefix.trim()) {
-      setErrorMsg('Pool ID Prefix is required.');
+      setErrorMsg('Please type the letters that go before the number.');
       return;
     }
     if (batchCount <= 0 || batchCount > 200) {
-      setErrorMsg('Generation limit is between 1 and 200 pools per batch for performance.');
+      setErrorMsg('You can create 1 to 200 pools at a time.');
       return;
     }
 
@@ -280,7 +281,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
       );
       if (exists) {
         duplicatesFound = true;
-        setErrorMsg(`Conflict: Pool ID "${targetNo}" is already registered under project "${batchProjectName}". Change the start index or suffix prefix.`);
+        setErrorMsg(`Pool ${targetNo} is already in project "${batchProjectName}". Change the first number or the letters.`);
         return;
       }
     }
@@ -298,7 +299,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
       selectedEngineer
     );
 
-    setSuccessMsg(`Project Spawner completed: Successfully generated ${batchCount} pools (${batchPrefix}${batchStartRange} to ${batchPrefix}${batchStartRange + batchCount - 1}) for "${batchProjectName}"! All dispatched to Steel Fabrication.`);
+    setSuccessMsg(`${batchCount} pools (${batchPrefix}${batchStartRange} to ${batchPrefix}${batchStartRange + batchCount - 1}) were created for ${batchProjectName} and sent to Steel Fabrication.`);
     
     // Reset batch form somewhat
     setBatchNotes('');
@@ -309,27 +310,29 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
   return (
     <div className="space-y-6">
       
-      {/* Title block */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between bg-white p-6 rounded-2xl border border-slate-100 shadow-sm gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <ClipboardList className="h-5.5 w-5.5 text-amber-500" />
-            Production Engineer Workflow
-          </h2>
-          <p className="text-sm text-slate-500">
-            Define custom engineering parameters, initialize production slots, and bulk generate high-volume project shells.
-          </p>
-        </div>
-        <div className="flex gap-4">
-          <div className="bg-amber-50 p-4 rounded-xl border border-amber-100/80 text-center min-w-[125px]">
-            <span className="block text-2xl font-black text-amber-600 font-mono">{pools.length}</span>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Global Shells</span>
-          </div>
-          <div className="bg-blue-50 p-4 rounded-xl border border-blue-100/80 text-center min-w-[125px]">
-            <span className="block text-2xl font-black text-blue-600 font-mono">{firstStagePools.length}</span>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">In fabrication</span>
-          </div>
-        </div>
+      {/* Title and tabs */}
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 pt-4">
+        <h2 className="text-lg font-bold text-slate-900">Production Engineer</h2>
+        <p className="text-sm text-slate-500 mb-3">
+          Send pools to the factory. {firstStagePools.length} of {pools.length} pools are now in Steel Fabrication.
+        </p>
+        <PageTabs
+          label="Production Engineer pages"
+          active={formMode}
+          onChange={id => {
+            setFormMode(id as typeof formMode);
+            setSuccessMsg('');
+            setErrorMsg('');
+            if (id === 'bulk_publish') setBulkMsg('');
+            if (id === 'unpublish') { setUnpubMsg(''); setUnpubErr(''); }
+          }}
+          tabs={[
+            { id: 'single', label: 'Send one pool' },
+            { id: 'bulk_publish', label: 'Send planned pools', count: plannedPools?.filter(p => p.status === 'PLANNED').length ?? 0 },
+            { id: 'batch', label: 'Create many pools' },
+            { id: 'unpublish', label: 'Return to Planning' },
+          ]}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -337,57 +340,10 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
         {/* Release Form (Left) */}
         <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm h-fit">
           
-          {/* Form Tabs */}
-          <div className="flex border-b border-slate-100 mb-5 text-sm font-semibold">
-            <button
-              onClick={() => { setFormMode('single'); setSuccessMsg(''); setErrorMsg(''); }}
-              className={`flex-1 pb-3 text-center transition-all border-b-2 cursor-pointer ${
-                formMode === 'single' 
-                  ? 'border-blue-600 text-blue-600 font-bold' 
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              Single Custom Shell
-            </button>
-            <button
-              onClick={() => { setFormMode('batch'); setSuccessMsg(''); setErrorMsg(''); }}
-              className={`flex-1 pb-3 text-center transition-all border-b-2 cursor-pointer flex items-center justify-center gap-1.5 ${
-                formMode === 'batch' 
-                  ? 'border-blue-600 text-blue-600 font-bold' 
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              <FolderPlus className="h-4 w-4" />
-              Project Batch Spawner (100+)
-            </button>
-            <button
-              onClick={() => { setFormMode('bulk_publish'); setSuccessMsg(''); setErrorMsg(''); setBulkMsg(''); }}
-              className={`flex-1 pb-3 text-center transition-all border-b-2 cursor-pointer flex items-center justify-center gap-1.5 ${
-                formMode === 'bulk_publish'
-                  ? 'border-blue-600 text-blue-600 font-bold'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              <CheckSquare className="h-4 w-4" />
-              Bulk Publish Planned
-            </button>
-            <button
-              onClick={() => { setFormMode('unpublish'); setSuccessMsg(''); setErrorMsg(''); setUnpubMsg(''); setUnpubErr(''); }}
-              className={`flex-1 pb-3 text-center transition-all border-b-2 cursor-pointer flex items-center justify-center gap-1.5 ${
-                formMode === 'unpublish'
-                  ? 'border-blue-600 text-blue-600 font-bold'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              <Undo2 className="h-4 w-4" />
-              Back to Planning
-            </button>
-          </div>
-
           {/* Active Releasing Engineer Select */}
           <div className="bg-slate-50 border border-slate-100 p-3.5 rounded-xl mb-4 text-xs">
             <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
-              Active Authorizing Engineer:
+              Engineer
             </label>
             <select
               value={selectedEngineer}
@@ -401,7 +357,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                   </option>
                 ))
               ) : (
-                <option value="" disabled>— No engineers registered yet (add via Planning ▸ Roles) —</option>
+                <option value="" disabled>No engineers yet. Add them in Planning, Inspectors and engineers.</option>
               )}
             </select>
           </div>
@@ -427,7 +383,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
               {plannedPools && plannedPools.length > 0 && (
                 <div className="bg-indigo-50/70 border border-indigo-100 p-3 rounded-xl text-xs space-y-1.5">
                   <div className="flex items-center justify-between font-bold text-indigo-700 uppercase tracking-widest text-[9.5px]">
-                    <span>Import Pre-Planned Allocation:</span>
+                    <span>Choose a planned pool</span>
                     {selectedPlanId && (
                       <button 
                         type="button" 
@@ -444,7 +400,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                         }} 
                         className="text-red-650 hover:underline font-extrabold"
                       >
-                        Reset / Enter Custom
+                        Clear and type my own
                       </button>
                     )}
                   </div>
@@ -511,7 +467,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                               value={planSearch}
                               onFocus={() => setPlanListOpen(true)}
                               onChange={(e) => { setPlanSearch(e.target.value); setPlanListOpen(true); }}
-                              placeholder="Search by pool no, project, type, or orientation..."
+                              placeholder="Search by pool number, project or type"
                               className="w-full bg-white border border-indigo-200 text-slate-800 font-bold pl-8 pr-2.5 py-1.5 rounded-lg focus:outline-none text-xs"
                             />
                           </div>
@@ -552,14 +508,14 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                     );
                   })()}
                   <p className="text-[9.5px] text-indigo-455 text-indigo-500 leading-tight">
-                    {selectedPlanId ? 'Locked to planning department specifications.' : 'Search or browse to see pool type and orientation before selecting.'}
+                    {selectedPlanId ? 'Details come from Planning and cannot be changed here.' : 'Or leave this empty and fill in a new pool below.'}
                   </p>
                 </div>
               )}
 
               <div>
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                  Pool ID / Shell Reference <span className="text-rose-500">*</span>
+                  Pool number <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 font-mono text-sm font-bold">#</span>
@@ -651,7 +607,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                  Shell Dimensions
+                  Size
                 </label>
                 <div className="relative">
                   <Ruler className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
@@ -669,12 +625,12 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                  Technical Specifications & Notes
+                  Notes (optional)
                 </label>
                 <div className="relative">
                   <FileText className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
                   <textarea
-                    placeholder="E.g., custom skimmer placement, load reinforcement..."
+                    placeholder="Anything the factory should know"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-xs h-20 min-h-[80px] focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -684,7 +640,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                  Entry Date <span className="text-slate-400 font-normal normal-case">(backdate if needed)</span>
+                  Date <span className="text-slate-400 font-normal normal-case">(change it if this happened earlier)</span>
                 </label>
                 <input
                   type="date"
@@ -699,7 +655,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                 className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl cursor-pointer transition-all shadow-md shadow-blue-105 flex items-center justify-center gap-2 mt-4"
               >
                 <PlusCircle className="h-4.5 w-4.5" />
-                <span>Publish Shell to Steel Fabrication</span>
+                <span>Send to Steel Fabrication</span>
               </button>
             </form>
           )}
@@ -712,15 +668,15 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                 <div className="flex gap-2">
                   <Info className="h-4.5 w-4.5 text-blue-500 flex-shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold block uppercase text-[10px] tracking-wider mb-0.5">High-Volume Spawner</span>
-                    Instantly generate and schedule up to 200 serialized pools matching a master template configuration. This simulates high-density development phases.
+                    <span className="font-bold block uppercase text-[10px] tracking-wider mb-0.5">Create many pools</span>
+                    Makes up to 200 pools with the same design and sends them all to Steel Fabrication. They are not taken from the plan.
                   </div>
                 </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                  Target Project Name <span className="text-rose-500">*</span>
+                  Project name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -734,8 +690,8 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-1">
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5" title="Pool ID prefix">
-                    ID Prefix <span className="text-rose-50">*</span>
+                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5" title="Letters before the number">
+                    Letters before number <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -749,7 +705,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
                 <div className="col-span-1">
                   <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                    Start ID #
+                    First number
                   </label>
                   <input
                     type="number"
@@ -763,7 +719,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
                 <div className="col-span-1">
                   <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5" title="Number of pools to generate">
-                    Quantity <span className="text-rose-50">*</span>
+                    How many <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="number"
@@ -780,7 +736,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                    Template Orientation
+                    Mirror or normal
                   </label>
                   <div className="relative">
                     <Compass className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
@@ -797,7 +753,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                    Template Shape
+                    Shape
                   </label>
                   <div className="relative">
                     <Layout className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
@@ -814,7 +770,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                  Template Pool Type
+                  Pool type
                 </label>
                 <div className="relative">
                   <Tag className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
@@ -831,7 +787,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                  Template Dimensions
+                  Size
                 </label>
                 <div className="relative">
                   <Ruler className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
@@ -847,10 +803,10 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-wide mb-1.5">
-                  Shared Technical Notes for Batch
+                  Notes (optional)
                 </label>
                 <textarea
-                  placeholder="Shared batch specifications, quality indicators..."
+                  placeholder="Notes for all these pools"
                   value={batchNotes}
                   onChange={(e) => setBatchNotes(e.target.value)}
                   className="w-full p-2.5 border border-slate-200 rounded-xl text-xs h-16 min-h-[50px] focus:outline-none focus:ring-2"
@@ -862,7 +818,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                 className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl cursor-pointer transition-all shadow-md shadow-indigo-200 flex items-center justify-center gap-2 mt-2"
               >
                 <FolderPlus className="h-4.5 w-4.5" />
-                <span>Generate & Publish {batchCount} Active Shells</span>
+                <span>Create {batchCount} pools</span>
               </button>
             </form>
           )}
@@ -903,7 +859,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                 if (plannedOnly.length === 0) {
                   return (
                     <p className="text-xs text-slate-400 text-center py-10">
-                      No pre-planned pools waiting to be published. Add designs via the Planning Department first.
+                      No planned pools are waiting. Add pools in Planning first.
                     </p>
                   );
                 }
@@ -916,7 +872,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                         type="text"
                         value={bulkProjectSearch}
                         onChange={e => setBulkProjectSearch(e.target.value)}
-                        placeholder="Filter by project or pool no..."
+                        placeholder="Search by project or pool number"
                         className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                       />
                     </div>
@@ -974,15 +930,15 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                         const result = onReleaseMultiplePlannedPools(Array.from(bulkSelectedIds), selectedEngineer);
                         setBulkMsg(
                           result.releasedCount > 0
-                            ? `Published ${result.releasedCount} pool${result.releasedCount === 1 ? '' : 's'} to Steel Fabrication.${result.skipped.length ? ` Skipped ${result.skipped.length} (already released): ${result.skipped.join(', ')}` : ''}`
-                            : 'Nothing was published — the selected pools may already be released.'
+                            ? `Sent ${result.releasedCount} pool${result.releasedCount === 1 ? '' : 's'} to Steel Fabrication.${result.skipped.length ? ` Skipped ${result.skipped.length} (already in the factory): ${result.skipped.join(', ')}` : ''}`
+                            : 'Nothing was sent. These pools may already be in the factory.'
                         );
                         setBulkSelectedIds(new Set());
                       }}
                       className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl cursor-pointer transition-all shadow-md shadow-blue-105 flex items-center justify-center gap-2"
                     >
                       <CheckSquare className="h-4.5 w-4.5" />
-                      <span>Publish {selectedCount} Selected Pool{selectedCount === 1 ? '' : 's'}</span>
+                      <span>Send {selectedCount} pool{selectedCount === 1 ? '' : 's'}</span>
                     </button>
                   </>
                 );
@@ -1029,7 +985,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                 return (
                   <>
                     <div className="p-3 bg-amber-50 border border-amber-100 text-amber-800 rounded-xl text-xs font-medium">
-                      Use this to undo a publish done by mistake. Only pools still waiting untouched in Steel Fabrication are listed (nobody has claimed or started them). They go back to the Planning Department as Planned.
+                      Use this if a pool was sent by mistake. The list shows only pools that nobody has started. They go back to Planning as Planned.
                     </div>
 
                     {(() => {
@@ -1075,7 +1031,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
 
                     {eligible.length === 0 ? (
                       <p className="text-xs text-slate-400 text-center py-10">
-                        No untouched pools are waiting in Steel Fabrication.
+                        No pools can be returned. Work has started on all of them.
                       </p>
                     ) : (
                       <>
@@ -1085,7 +1041,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                             type="text"
                             value={unpubSearch}
                             onChange={e => setUnpubSearch(e.target.value)}
-                            placeholder="Filter by project or pool no..."
+                            placeholder="Search by project or pool number"
                             className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                           />
                         </div>
@@ -1202,9 +1158,9 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
               <div>
                 <h3 className="text-base font-bold text-slate-800 tracking-tight flex items-center gap-2">
                   <ClipboardList className="h-5 w-5 text-amber-500" />
-                  First Stage Queue (Steel Fabrication)
+                  Now in Steel Fabrication
                 </h3>
-                <p className="text-xs text-slate-400">Showing {filteredFirstStage.length} queued shells</p>
+                <p className="text-xs text-slate-400">{filteredFirstStage.length} pools</p>
               </div>
 
               {/* Select Project */}
@@ -1228,7 +1184,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
               <Search className="absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
-                placeholder="Quick lookup by Pool ID or Project details..."
+                placeholder="Search by pool number or project"
                 value={qSearch}
                 onChange={(e) => { setQSearch(e.target.value); setCurrentPage(1); }}
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50/50 border border-slate-150 rounded-xl focus:outline-none focus:border-slate-300 transition-colors"
@@ -1238,8 +1194,8 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
             {filteredFirstStage.length === 0 ? (
               <div className="text-center py-16 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
                 <Compass className="h-10 w-10 text-slate-300 mx-auto mb-2 animate-pulse text-slate-400" />
-                <p className="text-sm font-bold text-slate-600">No matching shells in fabrication queue</p>
-                <p className="text-xs text-slate-405 px-6 mt-1 text-slate-400">Launch a new custom pool spec or triggers the batch spawner on the left sidebar.</p>
+                <p className="text-sm font-bold text-slate-600">No pools here</p>
+                <p className="text-xs text-slate-405 px-6 mt-1 text-slate-400">Send a pool from the form, or change your search.</p>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -1255,24 +1211,14 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                           <h4 className="font-bold text-slate-800 line-clamp-1">{pool.projectName}</h4>
                         </div>
                         
-                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-450 text-slate-400 font-medium">
-                          <span>Orient: <strong className="text-slate-600">{pool.orientation}</strong></span>
-                          <span>•</span>
-                          <span>Dim: <strong className="text-slate-600">{pool.dimensions}</strong></span>
-                          <span>•</span>
-                          <span>Shape: <strong className="text-slate-600">{pool.shape}</strong></span>
-                          {pool.poolType && (
-                            <>
-                              <span>•</span>
-                              <span>Type: <strong className="text-slate-600">{pool.poolType}</strong></span>
-                            </>
-                          )}
-                        </div>
+                        <p className="text-xs text-slate-500">
+                          {[pool.orientation, pool.dimensions, pool.shape, pool.poolType].filter(Boolean).join(', ')}
+                        </p>
                       </div>
 
                       <div className="text-right flex-shrink-0 flex items-center gap-3">
                         <div className="hidden sm:block">
-                          <span className="text-[9px] text-slate-400 block font-light">Created Time</span>
+                          <span className="text-[9px] text-slate-400 block font-light">Added</span>
                           <span className="text-[10px] text-slate-500 font-mono">
                             {new Date(pool.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                           </span>
@@ -1281,22 +1227,22 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
                         <div>
                           {hist.status === 'NOT_STARTED' && (
                             <span className="inline-flex items-center px-2 py-1 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold font-mono">
-                              QUEUED
+                              Waiting
                             </span>
                           )}
                           {hist.status === 'IN_PROGRESS' && (
                             <span className="inline-flex items-center px-2 py-1 rounded bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold animate-pulse">
-                              FABRICATING
+                              In work
                             </span>
                           )}
                           {hist.status === 'PENDING_INSPECTION' && (
                             <span className="inline-flex items-center px-2 py-1 rounded bg-amber-50 text-amber-700 border border-amber-100 text-[10px] font-bold">
-                              QA REVIEW
+                              With quality
                             </span>
                           )}
                           {hist.status === 'REJECTED' && (
                             <span className="inline-flex items-center px-2 py-1 rounded bg-rose-55 font-bold bg-rose-50 text-rose-700 border border-rose-100 text-[10px]">
-                              REWORK ({hist.rejectionCount})
+                              Rework ({hist.rejectionCount})
                             </span>
                           )}
                         </div>
@@ -1344,15 +1290,15 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
           <div>
             <h3 className="text-base font-bold text-slate-800 tracking-tight flex items-center gap-2">
               <BarChart3 className="h-5 w-5 text-indigo-500" />
-              Pool Count Explorer
+              Count pools
             </h3>
             <p className="text-xs text-slate-400">
-              Check how many pools exist across the whole plant — filter by pool type, project, orientation, or a specific pool number.
+              See how many pools there are for any project, type or design.
             </p>
           </div>
           <div className="bg-indigo-50 px-4 py-2.5 rounded-xl border border-indigo-100/80 text-center min-w-[110px]">
             <span className="block text-xl font-black text-indigo-600 font-mono">{countFilteredPools.length}</span>
-            <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-widest">Matching Pools</span>
+            <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-widest">Pools found</span>
           </div>
         </div>
 
@@ -1422,7 +1368,7 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
         {countFilteredPools.length === 0 ? (
           <div className="text-center py-10 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
             <Tag className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-bold text-slate-600">No pools match these filters</p>
+            <p className="text-sm font-bold text-slate-600">No pools match</p>
           </div>
         ) : (
           <div className="flex flex-wrap gap-2.5">
@@ -1463,10 +1409,10 @@ export const ProductionEngineer: React.FC<ProductionEngineerProps> = ({
         <div className="border-b border-slate-100 pb-3 mb-4">
           <h3 className="text-base font-bold text-slate-800 tracking-tight flex items-center gap-2">
             <BarChart3 className="h-5 w-5 text-indigo-500" />
-            Capacity & Bottleneck View
+            Where work is slow
           </h3>
           <p className="text-xs text-slate-400">
-            Live work-in-progress by stage, average cycle time, and any pools stuck longer than expected.
+            Pools in each stage, how long each stage takes, and pools that have waited too long.
           </p>
         </div>
         <BottleneckDashboard pools={pools} monthlyTargets={monthlyTargets} />

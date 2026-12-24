@@ -80,7 +80,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({ value, onChang
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-2 ml-auto">
+      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
         <input
           type="date"
           value={value.startDate}

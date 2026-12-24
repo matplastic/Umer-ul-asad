@@ -315,7 +315,7 @@ export const QCDefectPanel: React.FC<QCDefectPanelProps> = ({
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-amber-500" />
           <span className="text-xs font-black text-slate-700 uppercase tracking-wider">
-            Defect Log — {stageName}
+            Defects: {stageName}
           </span>
           {activeDefects.length > 0 && (
             <span className="text-[10px] font-black bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded border border-rose-200">
@@ -330,7 +330,7 @@ export const QCDefectPanel: React.FC<QCDefectPanelProps> = ({
             className="flex items-center gap-1 text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            Log Defect
+            Add defect
           </button>
         )}
       </div>
@@ -339,7 +339,7 @@ export const QCDefectPanel: React.FC<QCDefectPanelProps> = ({
       {isAdding && (
         <div className="p-4 bg-amber-50/40 border-b border-amber-100 space-y-3">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-black text-amber-800 uppercase tracking-wider">New Defect Entry</span>
+            <span className="text-[11px] font-black text-amber-800 uppercase tracking-wider">New defect</span>
             <button
               type="button"
               onClick={() => { setIsAdding(false); setErrorMsg(''); }}
@@ -382,7 +382,7 @@ export const QCDefectPanel: React.FC<QCDefectPanelProps> = ({
               onChange={e => setSelectedDefect(e.target.value)}
               className="w-full bg-white border border-slate-200 text-xs text-slate-800 font-medium px-3 py-2 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-400 cursor-pointer"
             >
-              <option value="">— Select a defect type —</option>
+              <option value="">Choose a defect</option>
               {currentCategoryItems.map(item => (
                 <option key={item} value={item}>{item}</option>
               ))}
@@ -416,7 +416,7 @@ export const QCDefectPanel: React.FC<QCDefectPanelProps> = ({
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
-              placeholder="e.g. Located on front panel, bottom-left corner near pipe fitting."
+              placeholder="Where it is and what it looks like"
               rows={2}
               className="w-full bg-white border border-slate-200 text-xs text-slate-700 px-3 py-2 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-400 resize-none"
             />
@@ -431,7 +431,7 @@ export const QCDefectPanel: React.FC<QCDefectPanelProps> = ({
               className="accent-rose-600 h-4 w-4 rounded cursor-pointer"
             />
             <span className="text-xs font-bold text-rose-700">
-              Place pool on QC HOLD immediately (blocks next stage)
+              Put the pool on hold now (stops the next stage)
             </span>
           </label>
 
@@ -455,7 +455,7 @@ export const QCDefectPanel: React.FC<QCDefectPanelProps> = ({
               onClick={handleSubmit}
               className="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-black rounded-lg cursor-pointer transition-colors"
             >
-              Log Defect
+              Add defect
             </button>
           </div>
         </div>
@@ -465,7 +465,7 @@ export const QCDefectPanel: React.FC<QCDefectPanelProps> = ({
       {poolDefects.length === 0 ? (
         <div className="py-5 text-center">
           <CheckCircle2 className="h-6 w-6 text-emerald-300 mx-auto mb-1" />
-          <p className="text-[11px] text-slate-400 font-medium">No defects logged for this stage.</p>
+          <p className="text-[11px] text-slate-400 font-medium">No defects recorded for this stage.</p>
         </div>
       ) : (
         <div className="divide-y divide-slate-100">

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PageTabs } from './ui/PageTabs';
 import { useFavoriteNav } from '../lib/favorites';
 import { Pool, StageId, ActivityLog, IncomingMaterial, ChecklistTemplate, ChecklistResult } from '../types';
 import { STAGES, DUAL_STAGE_IDS, isAtDualStageGate, getDualGroupForIndex } from '../data/mockData';
@@ -160,14 +161,14 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
   ) => {
     const notes = incomingQcNotes[inc.id] || '';
     if (decision !== 'passed' && !notes.trim()) {
-      if (!confirm(`No reason noted for ${decision === 'failed' ? 'rejecting' : 'holding'} this quantity. Continue anyway?`)) return;
+      if (!confirm(`You have not written a reason for ${decision === 'failed' ? 'rejecting' : 'holding'} this quantity. Continue anyway?`)) return;
     }
     if (!selectedInspector) {
-      alert('Select an Inspector ID before recording a decision.');
+      alert('Please choose the inspector first.');
       return;
     }
     if (!decideQty || decideQty <= 0) {
-      alert('Enter a quantity greater than zero to decide.');
+      alert('Please enter a quantity more than zero.');
       return;
     }
     await dbDecideIncomingQc(inc.id, decision, selectedInspector, notes || null, decideQty, sourceBucket);
@@ -425,7 +426,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                   pendingDispatchAction.kind === 'REVERSE' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-indigo-600 hover:bg-indigo-700'
                 }`}
               >
-                {pendingDispatchAction.kind === 'REVERSE' ? 'Yes, Reverse' : 'Yes, Confirm'}
+                {pendingDispatchAction.kind === 'REVERSE' ? 'Yes, reverse' : 'Yes, continue'}
               </button>
             </div>
           </div>
@@ -438,10 +439,10 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
           <div className="flex items-center gap-2 mb-4">
             <span className="text-lg">⚠</span>
             <h3 className="font-black text-amber-800 text-sm uppercase tracking-wider">
-              Undo Claim Requests ({pendingUndoRequests.length})
+              Teams asking to undo a claim ({pendingUndoRequests.length})
             </h3>
             <span className="ml-auto text-xs text-amber-600 font-semibold">
-              Workers requesting you to unclaim a pool so correct team can pick it
+              Approve to free the pool so the right team can take it
             </span>
           </div>
           <div className="space-y-3">
@@ -463,7 +464,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                 <div className="flex gap-2">
                   <button onClick={() => onApproveUndo && onApproveUndo(req.id, req.poolId, req.stageId as StageId, selectedInspector)}
                     className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Approve Undo
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Approve
                   </button>
                   <button onClick={() => onRejectUndo && onRejectUndo(req.id)}
                     className="flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold px-3 py-2 rounded-lg transition-colors">
@@ -476,114 +477,60 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
         </div>
       )}
 
-      {/* Title Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between bg-white p-6 rounded-2xl border border-slate-100 shadow-sm gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-emerald-500" />
-            Quality Control Inspection Gates
-          </h2>
-          <p className="text-sm text-slate-500 font-sans">
-            Review completed shop floor steps, verify build tolerances, and grant fabrication certificates.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-            <button
-              type="button"
-              onClick={() => selectTab('queue')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-colors cursor-pointer ${
-                activeTab === 'queue' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Inspection Queue
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('incoming_qc')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-colors cursor-pointer ${
-                activeTab === 'incoming_qc' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Incoming Material QC
-              {pendingIncoming.length > 0 && (
-                <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px]">
-                  {pendingIncoming.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('daily_report')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-colors cursor-pointer ${
-                activeTab === 'daily_report' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Daily Defect Report
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('hold_pool')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-colors cursor-pointer ${
-                activeTab === 'hold_pool' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Hold / Release Pool
-              {heldPoolsList.length > 0 && (
-                <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-orange-500 text-white text-[9px]">
-                  {heldPoolsList.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('spc')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-black transition-colors cursor-pointer ${
-                activeTab === 'spc' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              SPC & NCR
-            </button>
+      {/* Title and tabs */}
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 pt-4">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-3">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Quality</h2>
+            <p className="text-sm text-slate-500">Check finished work, approve it or send it back.</p>
           </div>
-          {currentUserName ? (
-            <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-100 p-3 rounded-xl">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Inspector:</label>
-              <span className="bg-white border border-slate-200 text-xs text-slate-700 font-bold px-3 py-1.5 rounded-md">
-                {currentUserName}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-100 p-3 rounded-xl">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Inspector ID:</label>
-              <select
-                value={selectedInspector}
-                onChange={(e) => setSelectedInspector(e.target.value)}
-                className="bg-white border border-slate-200 text-xs text-slate-700 font-bold px-3 py-1.5 cursor-pointer focus:outline-none rounded-md"
+          <div className="flex items-center gap-2 flex-wrap">
+            {currentUserName ? (
+              <span className="text-sm text-slate-600">Inspector: <strong className="text-slate-900">{currentUserName}</strong></span>
+            ) : (
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                Inspector
+                <select
+                  value={selectedInspector}
+                  onChange={(e) => setSelectedInspector(e.target.value)}
+                  className="bg-white border border-slate-200 text-sm text-slate-800 px-3 py-1.5 cursor-pointer rounded-lg"
+                >
+                  {inspectors.length > 0 ? (
+                    inspectors.map((inspector) => (
+                      <option key={inspector.id} value={inspector.name}>
+                        {inspector.name} ({inspector.title})
+                      </option>
+                    ))
+                  ) : (
+                    <option value="" disabled>No inspectors yet. Add them in Planning.</option>
+                  )}
+                </select>
+              </label>
+            )}
+            {onRefresh && (
+              <button
+                onClick={onRefresh}
+                disabled={isSyncing}
+                className="flex items-center gap-1.5 text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-50"
               >
-                {inspectors.length > 0 ? (
-                  inspectors.map((inspector) => (
-                    <option key={inspector.id} value={inspector.name}>
-                      {inspector.name} ({inspector.title})
-                    </option>
-                  ))
-                ) : (
-                  <option value="" disabled>— No inspectors registered yet (add via Planning ▸ Roles) —</option>
-                )}
-              </select>
-            </div>
-          )}
-          {onRefresh && (
-            <button
-              onClick={onRefresh}
-              disabled={isSyncing}
-              className="flex items-center gap-1.5 text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-2 rounded-xl transition-colors disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-              {isSyncing ? 'Syncing...' : 'Sync Latest'}
-            </button>
-          )}
+                <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                {isSyncing ? 'Refreshing...' : 'Refresh'}
+              </button>
+            )}
+          </div>
         </div>
+        <PageTabs
+          label="Quality pages"
+          active={activeTab}
+          onChange={id => selectTab(id as typeof activeTab)}
+          tabs={[
+            { id: 'queue', label: 'Pools to check', count: pendingPools.length },
+            { id: 'incoming_qc', label: 'Incoming material', count: pendingIncoming.length },
+            { id: 'hold_pool', label: 'Pools on hold', count: heldPoolsList.length },
+            { id: 'daily_report', label: 'Daily defects' },
+            { id: 'spc', label: 'Quality numbers' },
+          ]}
+        />
       </div>
 
       {activeTab === 'daily_report' ? (
@@ -598,7 +545,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
             <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
               <div className="text-xs font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-amber-500" />
-                Awaiting Inspection ({pendingIncoming.length})
+                To check ({pendingIncoming.length})
               </div>
               <button
                 onClick={loadIncomingMaterials}
@@ -622,11 +569,11 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                   <tr className="bg-slate-50 text-slate-500 uppercase text-[10px]">
                     <th className="text-left px-4 py-2 font-bold">Received</th>
                     <th className="text-left px-4 py-2 font-bold">Material</th>
-                    <th className="text-right px-4 py-2 font-bold">Total Qty</th>
+                    <th className="text-right px-4 py-2 font-bold">Quantity</th>
                     <th className="text-left px-4 py-2 font-bold">Supplier</th>
                     <th className="text-left px-4 py-2 font-bold">Received By</th>
-                    <th className="text-left px-4 py-2 font-bold">Split So Far</th>
-                    <th className="text-left px-4 py-2 font-bold">Decide Qty + Notes</th>
+                    <th className="text-left px-4 py-2 font-bold">Decided so far</th>
+                    <th className="text-left px-4 py-2 font-bold">Quantity and reason</th>
                     <th className="text-right px-4 py-2 font-bold">Decision</th>
                   </tr>
                 </thead>
@@ -652,8 +599,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                           {passedSoFar > 0 && <div className="text-emerald-700 font-bold">Passed: {passedSoFar} {inc.unit}</div>}
                           {failedSoFar > 0 && <div className="text-rose-700 font-bold">Rejected: {failedSoFar} {inc.unit}</div>}
                           {holdQty > 0 && <div className="text-slate-600 font-bold">On Hold: {holdQty} {inc.unit}</div>}
-                          {pendingQty > 0 && <div className="text-amber-700 font-bold">Awaiting first look: {pendingQty} {inc.unit}</div>}
-                          {passedSoFar === 0 && failedSoFar === 0 && holdQty === 0 && <div className="text-slate-400">Not yet inspected</div>}
+                          {pendingQty > 0 && <div className="text-amber-700 font-bold">To check: {pendingQty} {inc.unit}</div>}
                         </td>
                         <td className="px-4 py-2 space-y-1.5">
                           <div className="flex items-center gap-1.5">
@@ -669,23 +615,23 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                             <span className="text-[10px] text-slate-500">of {availableQty} {inc.unit} {sourceBucket === 'hold' ? 'on hold' : 'pending'}</span>
                           </div>
                           <input
-                            placeholder="Reason (required for hold/reject)"
+                            placeholder="Reason, if you hold or reject"
                             value={incomingQcNotes[inc.id] || ''}
                             onChange={e => setIncomingQcNotes(p => ({ ...p, [inc.id]: e.target.value }))}
                             className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 w-full focus:outline-none focus:ring-2 focus:ring-slate-300"
                           />
                         </td>
                         <td className="px-4 py-2">
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                            <button onClick={() => decideIncomingQc(inc, 'passed', sourceBucket, Number(draftQty))} data-testid={`qc-pass-${inc.id}`} title="Pass this quantity — add to inventory" className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button onClick={() => decideIncomingQc(inc, 'passed', sourceBucket, Number(draftQty))} data-testid={`qc-pass-${inc.id}`} title="Pass this quantity and add it to stock" className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">
                               <CheckCircle2 className="h-3.5 w-3.5" /> Pass
                             </button>
                             {sourceBucket === 'pending' && (
-                              <button onClick={() => decideIncomingQc(inc, 'hold', sourceBucket, Number(draftQty))} data-testid={`qc-hold-${inc.id}`} title="Hold this quantity — needs a re-check" className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-600 hover:bg-slate-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">
+                              <button onClick={() => decideIncomingQc(inc, 'hold', sourceBucket, Number(draftQty))} data-testid={`qc-hold-${inc.id}`} title="Hold this quantity to check again later" className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-600 hover:bg-slate-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">
                                 <PauseCircle className="h-3.5 w-3.5" /> Hold
                               </button>
                             )}
-                            <button onClick={() => decideIncomingQc(inc, 'failed', sourceBucket, Number(draftQty))} data-testid={`qc-fail-${inc.id}`} title="Reject this quantity — will not enter inventory" className="flex items-center gap-1 px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">
+                            <button onClick={() => decideIncomingQc(inc, 'failed', sourceBucket, Number(draftQty))} data-testid={`qc-fail-${inc.id}`} title="Reject this quantity. It will not go into stock" className="flex items-center gap-1 px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">
                               <XCircle className="h-3.5 w-3.5" /> Reject
                             </button>
                           </div>
@@ -694,10 +640,10 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                     );
                   })}
                   {!incomingLoading && pendingIncoming.length === 0 && (
-                    <tr><td colSpan={8} className="text-center text-slate-400 py-10">Nothing waiting on inspection. New GRNs logged by Store will show up here.</td></tr>
+                    <tr><td colSpan={8} className="text-center text-slate-400 py-10">Nothing to check. Material received by Store will show here.</td></tr>
                   )}
                   {incomingLoading && pendingIncoming.length === 0 && (
-                    <tr><td colSpan={8} className="text-center text-slate-400 py-10">Loading incoming material receipts…</td></tr>
+                    <tr><td colSpan={8} className="text-center text-slate-400 py-10">Loading…</td></tr>
                   )}
                 </tbody>
               </table>
@@ -707,7 +653,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
           <div className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden">
             <div className="px-5 py-3 border-b border-slate-100 text-xs font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
               <ShieldAlert className="h-3.5 w-3.5 text-rose-500" />
-              Fully Resolved — audit reference (nothing left pending or on hold)
+              Already decided
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] text-xs">
@@ -715,7 +661,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                   <tr className="bg-slate-50 text-slate-500 uppercase text-[10px]">
                     <th className="text-left px-4 py-2 font-bold">Received</th>
                     <th className="text-left px-4 py-2 font-bold">Material</th>
-                    <th className="text-right px-4 py-2 font-bold">Total Qty</th>
+                    <th className="text-right px-4 py-2 font-bold">Quantity</th>
                     <th className="text-left px-4 py-2 font-bold">Supplier</th>
                     <th className="text-left px-4 py-2 font-bold">Outcome</th>
                     <th className="text-left px-4 py-2 font-bold">Inspector</th>
@@ -744,7 +690,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                     </tr>
                   ))}
                   {heldOrRejectedIncoming.length === 0 && (
-                    <tr><td colSpan={8} className="text-center text-slate-400 py-10">No fully resolved GRNs yet.</td></tr>
+                    <tr><td colSpan={8} className="text-center text-slate-400 py-10">Nothing decided yet.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -763,7 +709,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
             </div>
             <div className="divide-y divide-slate-100">
               {heldPoolsList.length === 0 && (
-                <div className="text-center text-slate-400 py-10 text-sm">No pools are currently on hold.</div>
+                <div className="text-center text-slate-400 py-10 text-sm">No pools are on hold.</div>
               )}
               {heldPoolsList.map(pool => {
                 const stageLabel = STAGES.find(s => s.id === pool.holdInfo?.stageAtHold)?.name || pool.holdInfo?.stageAtHold || '—';
@@ -806,7 +752,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
               <input
                 value={holdSearch}
                 onChange={(e) => setHoldSearch(e.target.value)}
-                placeholder="Search by Pool No or Project Name..."
+                placeholder="Search by pool number or project"
                 className="w-full text-xs font-semibold text-slate-700 focus:outline-none"
               />
             </div>
@@ -843,7 +789,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                           <input
                             value={holdReasonDraft[pool.id] || ''}
                             onChange={(e) => setHoldReasonDraft(prev => ({ ...prev, [pool.id]: e.target.value }))}
-                            placeholder="Optional reason..."
+                            placeholder="Reason (optional)"
                             className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 w-40 focus:outline-none"
                           />
                           <button
@@ -895,7 +841,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                       confirmHoldAction.type === 'HOLD' ? 'bg-orange-600 hover:bg-orange-700' : 'bg-emerald-600 hover:bg-emerald-700'
                     }`}
                   >
-                    {confirmHoldAction.type === 'HOLD' ? 'Confirm Hold' : 'Confirm Release'}
+                    {confirmHoldAction.type === 'HOLD' ? 'Yes, hold' : 'Yes, release'}
                   </button>
                 </div>
               </div>
@@ -917,7 +863,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
               }`}
             >
               <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-              Awaiting Review ({pendingPools.length})
+              To check ({pendingPools.length})
             </button>
             <button
               onClick={() => { setFilterMode('all'); setSearchQuery(''); }}
@@ -926,7 +872,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
               }`}
             >
               <Filter className="h-3.5 w-3.5 text-indigo-400" />
-              All Pools ({pools.length})
+              All pools ({pools.length})
             </button>
           </div>
 
@@ -934,7 +880,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
             <Search className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Filter by No. or project name..."
+              placeholder="Search by pool number or project"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:outline-none focus:bg-white text-slate-800"
@@ -944,8 +890,8 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
           {displayedPools.length === 0 ? (
             <div className="text-center py-20 my-auto">
               <ShieldCheck className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-              <p className="text-sm font-bold text-slate-500">No pools fit criteria</p>
-              <p className="text-xs text-slate-400 max-w-[240px] mx-auto mt-1">There are no fabrication items to retrieve in this queue.</p>
+              <p className="text-sm font-bold text-slate-500">No pools here</p>
+              <p className="text-xs text-slate-400 max-w-[240px] mx-auto mt-1">Pools show here when a team finishes a stage.</p>
             </div>
           ) : (
             <div className="space-y-2 overflow-y-auto pr-1 flex-1">
@@ -995,16 +941,16 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                       </span>
                       {activeStage ? (
                         <span className="text-[10px] font-black px-2 py-0.5 rounded text-white" style={{ backgroundColor: activeStage.color }}>
-                          {activeStage.name} {isUrgent ? '• PENDING' : ''}
+                          {activeStage.name} {isUrgent ? '(to check)' : ''}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded text-white bg-emerald-600 font-sans uppercase">COMPLETED</span>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded text-white bg-emerald-600 font-sans">Completed</span>
                       )}
                     </div>
 
                     <h4 className="text-sm font-bold text-slate-800 line-clamp-1">{pool.projectName}</h4>
                     <div className="flex items-center justify-between text-[10px] text-slate-400 mt-2 font-mono">
-                      <span>Orient: <strong>{pool.orientation}</strong></span>
+                      <span>{pool.orientation}</span>
                       <span>{team ? `Team: ${team.name}` : (activeStage ? 'Unassigned' : 'Completed')}</span>
                     </div>
                     {/* Defect badge on list item */}
@@ -1030,7 +976,6 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                 <div className="border-b border-slate-100 pb-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="font-mono text-xs font-bold text-slate-400 block tracking-wider uppercase">Quality Inspection File</span>
                       <h3 className="text-base font-black text-slate-800 tracking-tight mt-0.5">
                         {activeReviewPool.projectName} &nbsp;
                         <span className="font-mono text-sm font-extrabold text-indigo-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded">
@@ -1046,8 +991,8 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                       <CheckCircle2 className="h-4 w-4" />
                       <span>
                         {activeReviewStage 
-                          ? `${activeReviewStage.name} ${isPendingInspection ? '(Awaiting QA)' : '(In Progress)'}` 
-                          : 'Certification Clear: Fully Built'}
+                          ? `${activeReviewStage.name} ${isPendingInspection ? '(to check)' : '(in work)'}` 
+                          : 'All stages approved'}
                       </span>
                     </div>
                   </div>
@@ -1061,16 +1006,16 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                       </strong>
                     </div>
                     <div>
-                      <span className="text-slate-400 block font-medium">Shell Dimension</span>
+                      <span className="text-slate-400 block font-medium">Size</span>
                       <strong className="text-slate-800 flex items-center gap-1 mt-0.5 font-bold">
                         <Ruler className="h-3.5 w-3.5 text-emerald-500" />
                         {activeReviewPool.dimensions}
                       </strong>
                     </div>
                     <div>
-                      <span className="text-slate-400 block font-medium">Active Team</span>
+                      <span className="text-slate-400 block font-medium">Team</span>
                       <strong className="text-slate-800 mt-0.5 block truncate font-bold">
-                        {activeReviewTeam ? activeReviewTeam.name : 'No Assigned Team'}
+                        {activeReviewTeam ? activeReviewTeam.name : 'No team yet'}
                       </strong>
                     </div>
                   </div>
@@ -1078,7 +1023,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                   {/* Stage pipeline selector */}
                   <div className="mt-4 pt-3 border-t border-slate-100 text-left">
                     <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block mb-2 font-mono">
-                      Workstation Stage Routing (Click to Inspect / Sign-Off)
+                      Stages (click one to open it)
                     </span>
                     <div className="flex flex-wrap gap-1.5 font-sans">
                       {STAGES.map((s, sIdx) => {
@@ -1159,7 +1104,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                               className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-lg text-center cursor-pointer transition-colors shadow-sm flex items-center justify-center gap-1.5"
                             >
                               <RefreshCw className="h-3.5 w-3.5" />
-                              <span>Reverse — Put Stage Back</span>
+                              <span>Reverse this mark</span>
                             </button>
                           )}
                         </div>
@@ -1169,11 +1114,10 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                     return (
                       <div className="mt-4 p-4 bg-indigo-50/70 border border-indigo-100 rounded-xl space-y-2 text-slate-800 font-sans text-left">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-indigo-800">Off-Sequence Delivery Alternatives</span>
-                          <span className="text-[9px] font-bold text-indigo-500 bg-white border border-indigo-100 px-1.5 py-0.5 rounded">Actionable Zone</span>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-indigo-800">Not doing this stage now?</span>
                         </div>
                         <p className="text-xs text-slate-600 leading-tight font-medium">
-                          For these stages, we occasionally skip them or perform the carry on-site during ship dispatch. Select an option to record the status and unlock the next sequence:
+                          You can skip this stage for now, or finish it on site after delivery. The pool then moves to the next stage.
                         </p>
                         <div className="grid grid-cols-2 gap-3 pt-1">
                           <button
@@ -1181,7 +1125,8 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                             onClick={() => setPendingDispatchAction({ kind: 'SKIPPED', poolId: activeReviewPool.id, poolNo: activeReviewPool.poolNo, stageId: activeReviewStage.id, stageName: activeReviewStage.name })}
                             className="py-2 bg-white hover:bg-slate-50 text-slate-700 font-black text-xs rounded-lg border border-slate-200 text-center cursor-pointer transition-colors shadow-xs"
                           >
-                            Skip For Now
+                            Skip for now
+
                           </button>
                           <button
                             type="button"
@@ -1235,10 +1180,10 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                     <div className="space-y-2.5 pt-2">
                       <label className="block text-xs font-black text-slate-600 uppercase tracking-widest flex items-center gap-1">
                         <FileText className="h-4 w-4 text-indigo-500" />
-                        Inspector Detailed Notes & Verdict Reasons <span className="text-slate-400 font-normal normal-case tracking-normal">(optional to approve — required to reject)</span>
+                        Notes <span className="text-slate-400 font-normal normal-case tracking-normal">(needed only if you reject)</span>
                       </label>
                       <textarea
-                        placeholder="e.g., Welds pass pristine visual scan, core shape alignment verified, ready to advance to primer."
+                        placeholder="What you checked, or what must be fixed"
                         value={reviewerNotes}
                         onChange={(e) => setReviewerNotes(e.target.value)}
                         className="w-full text-slate-800 border p-3 border-slate-200 rounded-xl text-xs min-h-[100px] focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium bg-slate-50 focus:bg-white"
@@ -1248,7 +1193,7 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                     <div className="space-y-2.5 pt-1">
                       <label className="block text-xs font-black text-slate-600 uppercase tracking-widest flex items-center gap-1">
                         <Camera className="h-4 w-4 text-indigo-500" />
-                        Quality Inspection Evidence Photo (Optional)
+                        Photo (optional)
                       </label>
                       {!uploadedPicture ? (
                         <div className="border border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/50 rounded-xl p-3.5 transition-all text-center relative hover:bg-slate-50">
@@ -1267,8 +1212,8 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                           />
                           <div className="flex flex-col items-center justify-center space-y-1.5">
                             <UploadCloud className="h-6 w-6 text-slate-400" />
-                            <p className="text-xs font-bold text-slate-700">Click or drag to select build photo</p>
-                            <p className="text-[10px] text-slate-400">Device camera or image files (up to 10MB)</p>
+                            <p className="text-xs font-bold text-slate-700">Take or choose a photo</p>
+                            <p className="text-[10px] text-slate-400">Up to 10 MB</p>
                           </div>
                         </div>
                       ) : (
@@ -1295,14 +1240,14 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                         className="py-2.5 px-4 bg-slate-50 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider"
                       >
                         <XCircle className="h-4 w-4" />
-                        <span>Reject & Rework</span>
+                        <span>Reject and send back</span>
                       </button>
                       <button
                         onClick={handleApprove}
                         className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>Certify & Approve</span>
+                        <span>Approve</span>
                       </button>
                     </div>
                   </>
@@ -1310,10 +1255,10 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                   <div className="space-y-4 font-sans">
                     <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 space-y-1.5">
                       <p className="font-black uppercase tracking-wider flex items-center gap-1.5">
-                        <CheckCircle2 className="h-4 w-4" /> Already Certified &amp; Approved
+                        <CheckCircle2 className="h-4 w-4" /> Already approved
                       </p>
                       <p>
-                        Signed off by <strong>{activeReviewHistory?.inspectorId || 'Unknown Inspector'}</strong>
+                        Approved by <strong>{activeReviewHistory?.inspectorId || 'Unknown Inspector'}</strong>
                         {activeReviewHistory?.inspectionTime
                           ? ` on ${new Date(activeReviewHistory.inspectionTime).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}`
                           : ''}.
@@ -1327,10 +1272,10 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                       <div className="space-y-2.5 pt-1">
                         <label className="block text-xs font-black text-slate-600 uppercase tracking-widest flex items-center gap-1">
                           <RefreshCw className="h-4 w-4 text-rose-500" />
-                          Undo Reason (required)
+                          Reason for undoing (needed)
                         </label>
                         <textarea
-                          placeholder="e.g., Approved by mistake — weld voids were missed on first pass, needs rework before it can pass again."
+                          placeholder="For example: approved by mistake, the weld needs repair"
                           value={reviewerNotes}
                           onChange={(e) => setReviewerNotes(e.target.value)}
                           className="w-full text-slate-800 border p-3 border-slate-200 rounded-xl text-xs min-h-[90px] focus:outline-none focus:ring-1 focus:ring-rose-500 font-medium bg-slate-50 focus:bg-white"
@@ -1346,10 +1291,10 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                           className="w-full py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider"
                         >
                           <XCircle className="h-4 w-4" />
-                          <span>Undo Approval — Send Back to Rework</span>
+                          <span>Undo approval and send back</span>
                         </button>
                         <p className="text-[10px] text-slate-400 text-center">
-                          Only works if no work has started on the next stage yet. If it's blocked, use the Management Portal for a manual correction.
+                          This works only if the next stage has not started. If it has, ask Management to correct it.
                         </p>
                       </div>
                     ) : null}
@@ -1357,9 +1302,9 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                 ) : (
                   <div className="bg-slate-50 border border-slate-100 p-5 rounded-xl text-center space-y-2 mt-4 font-sans">
                     <AlertCircle className="h-7 w-7 text-indigo-400 mx-auto" />
-                    <h4 className="text-xs font-bold text-slate-700 uppercase tracking-widest">Active Monitoring Mode</h4>
+                    <h4 className="text-xs font-bold text-slate-700 uppercase tracking-widest">Nothing to approve now</h4>
                     <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                      This pool record is currently at <strong className="text-slate-800">{activeReviewStage ? activeReviewStage.name : 'Fully Completed'}</strong> and is not awaiting active inspection in the queue.
+                      This pool is at <strong className="text-slate-800">{activeReviewStage ? activeReviewStage.name : 'all stages completed'}</strong> and is not waiting for a check.
                     </p>
                     <div className="text-slate-500 text-[10px] font-mono py-1 px-3 bg-white border border-slate-100 rounded inline-block font-bold">
                       Manufacturing Index: {activeReviewPool.currentStageIndex} of 7 • Completed: {activeReviewPool.completedAt ? 'Yes' : 'No'}
@@ -1373,14 +1318,14 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
                   <div className="text-left flex-1">
                     <p className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5 uppercase tracking-wider">
                       <ShieldAlert className="h-4 w-4 text-amber-500" />
-                      Defect Scrap & Purge Records
+                      Delete this pool
                     </p>
                     <p className="text-[10px] text-slate-500 mt-1 max-w-md font-medium">
-                      Scrapping pool cards or purging manufacturing records is restricted to authorization levels held in the <strong>Management Portal</strong>.
+                      Only Management can delete a pool. Use the <strong>Management Portal</strong>.
                     </p>
                   </div>
                   <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-2.5 py-1 rounded border border-slate-200">
-                    🔒 Restricted to Management
+                    Management only
                   </span>
                 </div>
               </div>
@@ -1388,8 +1333,8 @@ export const QualityInspector: React.FC<QualityInspectorProps> = ({
           ) : (
             <div className="my-auto text-center py-20 flex flex-col items-center justify-center space-y-3 font-sans">
               <ShieldCheck className="h-16 w-16 text-slate-200" />
-              <h4 className="text-base font-bold text-slate-500">No active review selection</h4>
-              <p className="text-xs text-slate-400 max-w-sm">Select an item awaiting approval or toggle to "All Pools" in the list on the left to verify its build tolerances.</p>
+              <h4 className="text-base font-bold text-slate-500">Choose a pool</h4>
+              <p className="text-xs text-slate-400 max-w-sm">Click a pool in the list to check it.</p>
             </div>
           )}
         </div>
