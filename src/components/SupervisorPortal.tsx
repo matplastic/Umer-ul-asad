@@ -1,9 +1,10 @@
+import { PageTabs } from './ui/PageTabs';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useFavoriteNav } from '../lib/favorites';
 import {
-  HardHat, PackagePlus, Send, CheckCircle2, XCircle, Clock, Factory, ClipboardList,
-  RefreshCw, AlertTriangle, Filter, Plus, Trash2, TrendingUp, Boxes,
-  ShoppingCart, Receipt, Paperclip, Printer, X, Save, DollarSign, Download, Recycle,
+  Send, CheckCircle2,
+  RefreshCw, AlertTriangle, Plus, Trash2, TrendingUp,
+  ShoppingCart, Receipt, Paperclip, Printer, X, Save, DollarSign, Download,
 } from 'lucide-react';
 import {
   dbFetchMaterials, dbFetchBomItems, dbSubmitMaterialRequestBatch, dbFetchMaterialRequests,
@@ -543,38 +544,63 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
     : s === 'Rejected' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-700 border-amber-200';
 
   return (
-    <div className="w-full max-w-none mx-auto px-1 sm:px-2 py-6" data-testid="supervisor-portal">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-xl bg-amber-600/20 border border-amber-300 flex items-center justify-center">
-            <HardHat className="h-5 w-5 text-amber-700" />
-          </div>
+    <div className="w-full max-w-none mx-auto" data-testid="supervisor-portal">
+      {/* Title, section and tabs */}
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 pt-4 mb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Section Supervisor Portal</h1>
-            <p className="text-xs text-slate-500">
-              Log daily material consumption, pools produced, and request materials
-              {currentUserName && <span className="text-slate-500"> · Signed in as <span className="text-amber-700 font-semibold">{currentUserName}</span></span>}
+            <h1 className="text-lg font-bold text-slate-900">Materials and production</h1>
+            <p className="text-sm text-slate-500">
+              Record work and ask for materials.
+              {onSwitchUser && currentUserName && <> Signed in as <span className="font-semibold text-slate-700">{currentUserName}</span></>}
             </p>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {onSwitchUser && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg border border-slate-300 overflow-hidden" role="group" aria-label="Section">
+              {SUPERVISOR_SECTIONS.map(sec => (
+                <button
+                  key={sec.id as string}
+                  onClick={() => selectSection(sec.id as string)}
+                  data-testid={`section-tab-${sec.id}`}
+                  aria-pressed={section === sec.id}
+                  className={`px-3 py-1.5 text-sm font-medium cursor-pointer ${
+                    section === sec.id ? 'bg-primary-600 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {sec.name}
+                </button>
+              ))}
+            </div>
+            {onSwitchUser && (
+              <button
+                onClick={onSwitchUser}
+                data-testid="supervisor-switch-user"
+                className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium cursor-pointer">
+                Change supervisor
+              </button>
+            )}
             <button
-              onClick={onSwitchUser}
-              data-testid="supervisor-switch-user"
-              className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium cursor-pointer">
-              Switch Supervisor
+              onClick={() => loadAll()}
+              data-testid="supervisor-refresh"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium cursor-pointer">
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
             </button>
-          )}
-          <button
-            onClick={() => loadAll()}
-            data-testid="supervisor-refresh"
-            className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium cursor-pointer">
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+          </div>
         </div>
+        <PageTabs
+          label="Section Supervisor pages"
+          active={tab}
+          onChange={id => selectTab(id as Tab)}
+          tabs={[
+            { id: 'consumption', label: 'Materials used' },
+            { id: 'production', label: 'Add production' },
+            { id: 'request', label: 'Ask for material' },
+            { id: 'purchases', label: 'Purchases', count: purchaseRequests.filter(r => r.status === 'Pending').length || undefined },
+            { id: 'history', label: 'Today and plan' },
+            { id: 'scrap', label: 'Scrap' },
+          ]}
+        />
       </div>
 
       {error && (
@@ -588,65 +614,17 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
         </div>
       )}
 
-      {/* Section switcher */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5">
-        <div className="flex items-center gap-2 mb-2 text-xs font-bold uppercase text-slate-500">
-          <Filter className="h-3.5 w-3.5" /> Working Section
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {SUPERVISOR_SECTIONS.map(sec => (
-            <button
-              key={sec.id as string}
-              onClick={() => selectSection(sec.id as string)}
-              data-testid={`section-tab-${sec.id}`}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                section === sec.id
-                  ? 'bg-amber-600 text-white border-amber-500 shadow-md shadow-amber-200'
-                  : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
-              }`}
-            >
-              {sec.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-2 mb-5">
-        <button onClick={() => selectTab('consumption')} data-testid="tab-consumption" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'consumption' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Boxes className="h-4 w-4" /> Consumption
-        </button>
-        <button onClick={() => selectTab('production')} data-testid="tab-production" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'production' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Factory className="h-4 w-4" /> Log Production
-        </button>
-        <button onClick={() => selectTab('request')} data-testid="tab-request" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'request' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <PackagePlus className="h-4 w-4" /> Request Material
-        </button>
-        <button onClick={() => selectTab('purchases')} data-testid="tab-purchases" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'purchases' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <ShoppingCart className="h-4 w-4" /> Purchases
-          {purchaseRequests.filter(r => r.status === 'Pending').length > 0 && (
-            <span className="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">{purchaseRequests.filter(r => r.status === 'Pending').length}</span>
-          )}
-        </button>
-        <button onClick={() => selectTab('history')} data-testid="tab-history" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'history' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <ClipboardList className="h-4 w-4" /> Today vs Plan
-        </button>
-        <button onClick={() => selectTab('scrap')} data-testid="tab-scrap" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'scrap' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Recycle className="h-4 w-4" /> Scrap
-        </button>
-      </div>
-
       <React.Fragment key={`${sectionResetKey}-${tabResetKey}`}>
       {/* CONSUMPTION TAB */}
       {tab === 'consumption' && (
         <div>
           <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 mb-5 text-xs text-slate-500">
-            Consumption is recorded automatically: when the Store Manager confirms a delivery for {sectionName}, the quantity he enters appears here straight away.
+            You do not need to type anything here. When Store confirms a delivery for {sectionName}, it shows below.
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto overflow-y-auto max-h-[70vh]">
             <div className="px-4 py-2 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
-              My recent consumption ({sectionName})
+              Materials used ({sectionName})
             </div>
             <table className="w-full min-w-[700px] text-xs">
               <thead>
@@ -671,7 +649,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                   </tr>
                 ))}
                 {myConsumption.length === 0 && (
-                  <tr><td colSpan={6} className="text-center text-slate-500 py-8">No consumption yet — it appears here once Store confirms a delivery.</td></tr>
+                  <tr><td colSpan={6} className="text-center text-slate-500 py-8">Nothing yet. It shows here when Store confirms a delivery.</td></tr>
                 )}
               </tbody>
             </table>
@@ -688,23 +666,23 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
               {SECTION_DEFINITIONS.map(s => <option key={s.id as string} value={s.id as string}>{s.name}</option>)}
             </select>
             <select value={pProject} onChange={e => { setPProject(e.target.value); setPPoolType(''); }} data-testid="prod-project" className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900">
-              <option value="">Project…</option>
+              <option value="">Choose a project</option>
               {projectNames.map(p => <option key={p} value={p}>{p}</option>)}
             </select>
             <select value={pPoolType} onChange={e => setPPoolType(e.target.value)} disabled={!pProject} data-testid="prod-pool-type" className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900">
-              <option value="">Pool type…</option>
+              <option value="">Choose a pool type</option>
               {(poolTypesByProject[pProject] || []).map(t => <option key={t} value={t}>{t}</option>)}
             </select>
-            <input placeholder="Pool No. (optional)" value={pPoolNo} onChange={e => setPPoolNo(e.target.value)} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900" />
+            <input placeholder="Pool number (optional)" value={pPoolNo} onChange={e => setPPoolNo(e.target.value)} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900" />
             <input type="number" step="1" min="1" data-testid="prod-qty" placeholder="Qty" value={pQty} onChange={e => setPQty(e.target.value)} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900" />
             <button onClick={submitProduction} data-testid="prod-submit" className="flex items-center justify-center gap-1.5 px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-bold cursor-pointer">
-              <Plus className="h-3.5 w-3.5" /> Log
+              <Plus className="h-3.5 w-3.5" /> Add
             </button>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto overflow-y-auto max-h-[70vh]">
             <div className="px-4 py-2 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
-              My recent production ({SECTION_DEFINITIONS.find(s => s.id === pStage)?.name || pStage})
+              Recent production ({SECTION_DEFINITIONS.find(s => s.id === pStage)?.name || pStage})
             </div>
             <table className="w-full min-w-[700px] text-xs">
               <thead>
@@ -731,7 +709,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                   </tr>
                 ))}
                 {myProduction.length === 0 && (
-                  <tr><td colSpan={7} className="text-center text-slate-500 py-8">No production logged yet.</td></tr>
+                  <tr><td colSpan={7} className="text-center text-slate-500 py-8">No production added yet.</td></tr>
                 )}
               </tbody>
             </table>
@@ -744,24 +722,24 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
         <div>
           <div className="bg-white border border-slate-200 rounded-xl p-4 mb-3 grid grid-cols-1 md:grid-cols-6 gap-2">
             <select value={rProject} onChange={e => { setRProject(e.target.value); setRPoolType(''); }} data-testid="req-project" className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900">
-              <option value="">Project…</option>
+              <option value="">Choose a project</option>
               {projectNames.map(p => <option key={p} value={p}>{p}</option>)}
             </select>
             <select value={rPoolType} onChange={e => setRPoolType(e.target.value)} disabled={!rProject} data-testid="req-pool-type" className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900">
-              <option value="">Pool type…</option>
+              <option value="">Choose a pool type</option>
               {(poolTypesByProject[rProject] || []).map(t => <option key={t} value={t}>{t}</option>)}
             </select>
             <select value={rGroup} onChange={e => setRGroup(e.target.value as any)} data-testid="req-material-group" className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900">
-              <option value="all">All Portals</option>
-              <option value="mep">MEP Materials</option>
-              <option value="civil">Civil Materials</option>
-              <option value="other">Other Materials</option>
+              <option value="all">All materials</option>
+              <option value="mep">MEP</option>
+              <option value="civil">Civil</option>
+              <option value="other">Other</option>
             </select>
             <div className="relative md:col-span-2">
               <input
                 type="text"
                 data-testid="req-material-search"
-                placeholder="Search material — name, ERP code, brand, supplier…"
+                placeholder="Search material by name, code, brand or supplier"
                 value={rSearch}
                 onChange={e => { setRSearch(e.target.value); setRMaterialId(''); setRDropdownOpen(true); }}
                 onFocus={() => setRDropdownOpen(true)}
@@ -801,7 +779,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
             </div>
             <input type="number" step="any" data-testid="req-qty" placeholder="Qty" value={rQty} onChange={e => setRQty(e.target.value)} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900" />
             <button onClick={addToCart} data-testid="req-add-line" className="flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-900 rounded-lg text-xs font-bold cursor-pointer">
-              <Plus className="h-3.5 w-3.5" /> Add to Cart
+              <Plus className="h-3.5 w-3.5" /> Add to list
             </button>
           </div>
 
@@ -827,21 +805,21 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                   </tr>
                 ))}
                 {rCart.length === 0 && (
-                  <tr><td colSpan={3} className="text-center text-slate-500 py-6">Cart is empty — add materials above, then send them all at once.</td></tr>
+                  <tr><td colSpan={3} className="text-center text-slate-500 py-6">The list is empty. Add materials above, then send them together.</td></tr>
                 )}
               </tbody>
             </table>
             <div className="p-3 border-t border-slate-200 flex flex-col md:flex-row gap-2">
-              <input placeholder="Reason (optional, applies to the whole request)" value={rReason} onChange={e => setRReason(e.target.value)} className="flex-1 bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900" />
+              <input placeholder="Reason (optional)" value={rReason} onChange={e => setRReason(e.target.value)} className="flex-1 bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs text-slate-900" />
               <button onClick={submitRequest} data-testid="req-submit" className="flex items-center justify-center gap-1.5 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" disabled={rCart.length === 0}>
-                <Send className="h-3.5 w-3.5" /> Send {rCart.length > 0 ? `${rCart.length} Item${rCart.length === 1 ? '' : 's'}` : 'Request'} for Approval
+                <Send className="h-3.5 w-3.5" /> Send {rCart.length > 0 ? `${rCart.length} Item${rCart.length === 1 ? '' : 's'}` : 'Request'} for approval
               </button>
             </div>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto overflow-y-auto max-h-[70vh]">
             <div className="px-4 py-2 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
-              My recent requests
+              Recent requests
             </div>
             <table className="w-full min-w-[700px] text-xs">
               <thead>
@@ -910,7 +888,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
 
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
-                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Spend History (Approved with cost)</h4>
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Spending</h4>
                   <button onClick={pPrintSpendReport} className="text-xs font-bold text-primary-700 hover:text-primary-700 flex items-center gap-1 cursor-pointer">
                     <Download className="h-3.5 w-3.5" /> Download PDF
                   </button>
@@ -925,7 +903,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {pSpendSorted.length === 0 ? (
-                      <tr><td colSpan={5} className="text-center py-12 text-slate-500 text-sm">No spending recorded yet — costs are counted once a request is Approved with an Estimated Cost.</td></tr>
+                      <tr><td colSpan={5} className="text-center py-12 text-slate-500 text-sm">No spending yet. A cost is counted when a request is approved.</td></tr>
                     ) : pSpendSorted.map(r => (
                       <tr key={r.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 text-slate-500">{fmtDate(pSpendDate(r))}</td>
@@ -968,12 +946,12 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                 </div>
                 <button onClick={() => setPShowForm(true)}
                   className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors cursor-pointer">
-                  <Plus className="h-4 w-4" /> New Purchase Request
+                  <Plus className="h-4 w-4" /> New purchase request
                 </button>
               </div>
 
               <p className="text-xs text-slate-500 mb-3">
-                Request tools, equipment, or site items here — the manager gets an email to Approve/Reject (decisions are made by the manager only). Once approved, print the Purchase Order for the purchaser, then upload the bill after buying.
+                Ask for tools, equipment or site items. The manager approves by email. After that, print the purchase order and add the bill when the item is bought.
               </p>
 
               {purchaseFiltered.length === 0 ? (
@@ -1027,7 +1005,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {r.status === 'Pending' && (
-                            <span className="text-[11px] font-semibold text-slate-500 italic">Awaiting manager decision by email</span>
+                            <span className="text-[11px] font-semibold text-slate-500 italic">Waiting for the manager</span>
                           )}
                           {r.status === 'Approved' && showBatchActions && (
                             <>
@@ -1057,7 +1035,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
               <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-black text-slate-900 flex items-center gap-2"><ShoppingCart className="h-5 w-5 text-primary-700" /> New Purchase Request</h3>
+                  <h3 className="font-black text-slate-900 flex items-center gap-2"><ShoppingCart className="h-5 w-5 text-primary-700" /> New purchase request</h3>
                   <button onClick={() => { setPShowForm(false); setPCart([]); setPDraftItem({ category: 'Tools', qty: 1, unit: 'pcs' }); }}><X className="h-5 w-5 text-slate-500" /></button>
                 </div>
 
@@ -1095,7 +1073,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                               const match = materials.find(m => m.name.toLowerCase() === name.trim().toLowerCase());
                               setPDraftItem(p => ({ ...p, itemName: name, unit: match ? match.unit : p.unit, erpCode: match ? match.erpCode : null }));
                             }}
-                            placeholder="Start typing — must match Store inventory (e.g. Mask, Drill machine)"
+                            placeholder="Start typing, for example mask or drill"
                             className="w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                           <datalist id="pr-item-suggestions">
                             {suggestions.map(m => <option key={m.id} value={m.name} />)}
@@ -1107,12 +1085,12 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                               </p>
                             ) : suggestions.length === 0 ? (
                               <p className="text-[10px] text-amber-700 font-semibold mt-1">
-                                Not found in Store inventory — this item can't be requested yet. Please contact the Store department to add it to inventory first.
+                                Store does not have this item in its list yet. Please ask Store to add it first.
 
                               </p>
                             ) : (
                               <p className="text-[10px] text-slate-500 mt-1">
-                                Pick a match from the suggestions, or keep typing to request a new item name.
+                                Choose an item from the list.
                               </p>
                             )
                           )}
@@ -1242,14 +1220,14 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
           <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto overflow-y-auto max-h-[70vh]">
             <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-700" />
-              <div className="text-sm font-bold text-slate-900">Today: planned vs actual</div>
+              <div className="text-sm font-bold text-slate-900">Today: plan and actual</div>
               <div className="text-xs text-slate-500">{sectionName} · {todayStr()}</div>
             </div>
             <table className="w-full min-w-[700px] text-xs">
               <thead>
                 <tr className="sticky top-0 z-10 bg-slate-50 text-slate-500 uppercase text-[10px] font-semibold">
                   <th className="text-left px-4 py-2">Material</th>
-                  <th className="text-right px-4 py-2">Planned (BOM)</th>
+                  <th className="text-right px-4 py-2">Plan</th>
                   <th className="text-right px-4 py-2">Actual</th>
                   <th className="text-right px-4 py-2">Diff</th>
                 </tr>
@@ -1269,7 +1247,7 @@ export const SupervisorPortal: React.FC<SupervisorPortalProps> = ({ currentUserN
                   );
                 })}
                 {todayComparison.length === 0 && (
-                  <tr><td colSpan={4} className="text-center text-slate-500 py-8">Log production + consumption today to see the comparison.</td></tr>
+                  <tr><td colSpan={4} className="text-center text-slate-500 py-8">Add production today to see this.</td></tr>
                 )}
               </tbody>
             </table>

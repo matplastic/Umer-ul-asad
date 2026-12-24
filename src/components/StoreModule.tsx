@@ -1,3 +1,4 @@
+import { PageTabs } from './ui/PageTabs';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useFavoriteNav } from '../lib/favorites';
 import {
@@ -1213,20 +1214,36 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
       )}
 
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-xl bg-primary-600/20 border border-primary-200 flex items-center justify-center">
-            <Boxes className="h-5 w-5 text-primary-700" />
-          </div>
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 pt-4 mb-4">
+        <div className="flex items-start justify-between gap-3 mb-3">
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Store &amp; BOM Portal</h1>
-            <p className="text-xs text-slate-500">Inventory, section-wise materials, GRN, BOM, requests &amp; consumption reports</p>
+            <h1 className="text-lg font-bold text-slate-900">Store</h1>
+            <p className="text-sm text-slate-500">Materials in stock, requests from supervisors, and deliveries from suppliers.</p>
           </div>
+          <button onClick={() => loadAll()} data-testid="store-refresh" className="flex items-center gap-1.5 text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg cursor-pointer">
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
         </div>
-        <button onClick={() => loadAll()} data-testid="store-refresh" className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium cursor-pointer">
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <PageTabs
+          label="Store pages"
+          active={tab}
+          onChange={id => selectTab(id as typeof tab)}
+          tabs={[
+            { id: 'inventory', label: 'Inventory' },
+            { id: 'key', label: 'Key materials' },
+            { id: 'requests', label: 'Requests', count: (pendingApprovalCount + pendingPrintCount) || undefined },
+            { id: 'incoming', label: 'Incoming' },
+            { id: 'reorder', label: 'Reorder', count: reorderBadge.total || undefined },
+            { id: 'quality', label: 'Quality check', count: pendingQcCount || undefined },
+            { id: 'assets', label: 'Company assets' },
+            { id: 'bom', label: 'Materials per pool' },
+            { id: 'reports', label: 'Materials used' },
+            { id: 'ledger', label: 'Stock history' },
+            { id: 'traceability', label: 'Delivery history' },
+            { id: 'suppliers', label: 'Suppliers' },
+          ]}
+        />
       </div>
 
       {error && (
@@ -1243,7 +1260,7 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
       {(tab === 'incoming' || tab === 'reports' || tab === 'inventory' || tab === 'traceability') && (
         <div className="mb-4 flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-xl p-3">
           <Clock className="h-3.5 w-3.5 text-slate-500" />
-          <span className="text-xs font-bold uppercase text-slate-500">Period:</span>
+          <span className="text-xs font-bold uppercase text-slate-500">Dates:</span>
           {(['today', 'week', 'month', 'custom'] as const).map(p => (
             <button
               key={p}
@@ -1251,7 +1268,7 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
               data-testid={`period-${p}`}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border transition-all ${quickPeriod === p ? 'bg-primary-600 border-primary-600 text-white' : 'bg-slate-100 border-slate-300 text-slate-500 hover:text-slate-800'}`}
             >
-              {p === 'today' ? 'Daily' : p === 'week' ? 'Weekly' : p === 'month' ? 'Monthly' : 'Custom'}
+              {p === 'today' ? 'Today' : p === 'week' ? 'This week' : p === 'month' ? 'This month' : 'Custom'}
             </button>
           ))}
           <input type="date" data-testid="date-filter-from" value={fromDate} onChange={e => { setFromDate(e.target.value); setQuickPeriod('custom'); }} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-900" />
@@ -1262,54 +1279,6 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
           )}
         </div>
       )}
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
-        <button onClick={() => selectTab('key')} data-testid="tab-key" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'key' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Star className="h-4 w-4" /> Key Materials
-        </button>
-        <button onClick={() => selectTab('inventory')} data-testid="tab-inventory" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'inventory' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Package className="h-4 w-4" /> Inventory
-        </button>
-        <button onClick={() => selectTab('reorder')} data-testid="tab-reorder" className={`relative flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'reorder' ? 'bg-primary-600 text-white shadow-md' : reorderBadge.total > 0 ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <ShoppingCart className="h-4 w-4" /> Reorder
-          {reorderBadge.total > 0 && (
-            <span data-testid="reorder-tab-badge" className={`ml-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black flex items-center justify-center ${reorderBadge.urgent > 0 ? 'bg-rose-600 text-white' : 'bg-rose-100 text-rose-800'}`}>{reorderBadge.total}</span>
-          )}
-        </button>
-        <button onClick={() => selectTab('assets')} data-testid="tab-assets" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'assets' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Wrench className="h-4 w-4" /> Company Assets
-        </button>
-        <button onClick={() => selectTab('incoming')} data-testid="tab-incoming" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'incoming' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Truck className="h-4 w-4" /> Incoming
-        </button>
-        <button onClick={() => selectTab('quality')} data-testid="tab-quality" className={`relative flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'quality' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <ShieldCheck className="h-4 w-4" /> Quality Status
-          {pendingQcCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-slate-950 text-[10px] font-black rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center">{pendingQcCount}</span>
-          )}
-        </button>
-        <button onClick={() => selectTab('traceability')} data-testid="tab-traceability" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'traceability' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Search className="h-4 w-4" /> Material Traceability
-        </button>
-        <button onClick={() => selectTab('bom')} data-testid="tab-bom" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'bom' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <ListChecks className="h-4 w-4" /> Bill of Materials
-        </button>
-        <button onClick={() => selectTab('requests')} data-testid="tab-requests" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'requests' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <ClipboardCheck className="h-4 w-4" /> Requests
-          {pendingApprovalCount > 0 && <span className="ml-1 bg-amber-500 text-slate-950 rounded-full px-1.5 text-[10px]">{pendingApprovalCount}</span>}
-          {pendingPrintCount > 0 && <span className="ml-1 bg-emerald-500 text-slate-950 rounded-full px-1.5 text-[10px]">{pendingPrintCount} print</span>}
-        </button>
-        <button onClick={() => selectTab('reports')} data-testid="tab-reports" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'reports' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <BarChart3 className="h-4 w-4" /> Consumption Reports
-        </button>
-        <button onClick={() => selectTab('ledger')} data-testid="tab-ledger" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'ledger' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <BookOpen className="h-4 w-4" /> Inventory Ledger
-        </button>
-        <button onClick={() => selectTab('suppliers')} data-testid="tab-suppliers" className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${tab === 'suppliers' ? 'bg-primary-600 text-white shadow-md' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
-          <Building2 className="h-4 w-4" /> Suppliers
-        </button>
-      </div>
 
       <React.Fragment key={tabResetKey}>
       {/* ---------- INVENTORY TAB ----------
@@ -1366,7 +1335,7 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
               <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search name, ERP code, brand, supplier, location…"
+                placeholder="Search material, code, brand or supplier"
                 value={inventorySearch}
                 onChange={e => setInventorySearch(e.target.value)}
                 data-testid="inventory-search"
@@ -1574,7 +1543,7 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
           <div className="relative mb-3 max-w-md">
             <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              placeholder="Search assets — name, asset number, ERP No, or who it's issued to…"
+              placeholder="Search asset, number or person"
               data-testid="asset-search"
               value={assetSearch}
               onChange={e => setAssetSearch(e.target.value)}
@@ -1891,7 +1860,7 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
             <div className="relative flex-1 min-w-[220px]">
               <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
-                placeholder="Search by material, supplier, invoice, or inspector…"
+                placeholder="Search material, supplier, invoice or inspector"
                 value={traceSearch}
                 onChange={e => setTraceSearch(e.target.value)}
                 data-testid="traceability-search"
@@ -1906,7 +1875,7 @@ export const StoreModule: React.FC<StoreModuleProps> = ({ currentUserName, proje
             </button>
           </div>
           <div className="mb-4 text-[11px] text-slate-500">
-            One combined record of every GRN — what was received, when, by whom — and its full inspection history: who decided, when, and why. Uses the period set above (or all-time if none selected).
+            Every delivery: what came, when, who received it, and what Quality decided.
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto overflow-y-auto max-h-[70vh]">
@@ -2620,12 +2589,12 @@ const ConsumptionReports: React.FC<{
         <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center gap-2">
           <ListChecks className="h-4 w-4 text-primary-700" />
           <div className="text-sm font-bold text-slate-900">Consumption Log</div>
-          <div className="text-xs text-slate-500">Every consumption entry, most recent first</div>
+          <div className="text-xs text-slate-500">Newest first</div>
           <div className="ml-auto relative">
             <Search className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search material, section, logged by…"
+              placeholder="Search material, section or person"
               value={logSearch}
               onChange={e => onLogSearch(e.target.value)}
               data-testid="consumption-log-search"
@@ -2674,7 +2643,7 @@ const ConsumptionReports: React.FC<{
         <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center gap-2">
           <BarChart3 className="h-4 w-4 text-primary-700" />
           <div className="text-sm font-bold text-slate-900">Stock Ledger</div>
-          <div className="text-xs text-slate-500">Previous stock → delivered → consumed → balance, for the date range above</div>
+          <div className="text-xs text-slate-500">Stock before, delivered, used and left, for the dates above</div>
         </div>
         <table className="w-full min-w-[760px] text-xs">
           <thead>
@@ -2792,7 +2761,7 @@ const ConsumptionReports: React.FC<{
 
       {/* Per pool type: planned vs actual */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto overflow-y-auto max-h-[70vh]">
-        <div className="px-4 py-3 border-b border-slate-200 text-sm font-bold text-slate-900">Per-Pool-Type: Planned (BOM) vs Actual (attributed)</div>
+        <div className="px-4 py-3 border-b border-slate-200 text-sm font-bold text-slate-900">Planned and used, for each pool type</div>
         {perPoolType.length === 0 ? (
           <div className="text-center text-slate-500 py-8 text-sm">Log production and consumption to see this comparison.</div>
         ) : perPoolType.map((row: any) => {

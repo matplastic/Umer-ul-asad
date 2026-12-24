@@ -70,7 +70,9 @@ html:not(.dark) .app-ui .text-neutral-500 { color: var(--ui-muted); }
 .app-ui .bg-white.border-neutral-200 { border-color: var(--ui-line); }
 
 /* Some screens use grey shades that do not exist, which showed as black borders */
-.app-ui :is(.border-slate-105, .border-slate-150, .border-slate-205, .border-slate-250):not(:focus) { border-color: var(--ui-line); }
+.app-ui :is(.border-slate-105, .border-slate-150, .border-slate-205, .border-slate-250, .border-blue-105,
+  .border-indigo-150, .border-emerald-150, .border-amber-150, .border-rose-105, .border-rose-150, .border-teal-150,
+  .border-violet-150, .border-purple-150, .border-cyan-150):not(:focus) { border-color: var(--ui-line); }
 .app-ui .divide-slate-150 > * { border-color: var(--ui-line); }
 
 /* ---- Tables ---- */

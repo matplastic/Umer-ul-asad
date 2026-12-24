@@ -98,7 +98,7 @@ export const AutoBackupsPanel: React.FC<Props> = ({ onRestore, api, pollMs = 600
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h4 className="text-sm font-black text-slate-500 uppercase tracking-wider flex items-center gap-2">
-            <DatabaseBackup className="h-4 w-4 text-emerald-500" /> Automatic Daily Backups
+            <DatabaseBackup className="h-4 w-4 text-emerald-500" /> Automatic backup every night
           </h4>
           <p className="text-[11px] text-slate-500 mt-1">
             A full copy of the database (Store, requests, ledger records, production, QC, HR, pools, teams) is saved automatically every night — no Google sign-in needed.

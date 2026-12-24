@@ -4806,7 +4806,7 @@ export default function App() {
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-black text-slate-700 uppercase flex items-center gap-1.5">
                       <HardHat className="h-3.5 w-3.5 text-amber-500" />
-                      Supervisor Code
+                      Supervisor code
                     </span>
                     <button
                       onClick={() => { setShowSupervisorCodeBox(false); setSupervisorCodeError(''); setSupervisorCodeInput(''); }}
@@ -4833,7 +4833,7 @@ export default function App() {
                     disabled={supervisorCodeChecking}
                     className="w-full mt-2.5 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white font-bold text-xs rounded-xl cursor-pointer"
                   >
-                    {supervisorCodeChecking ? 'Checking…' : 'Open Supervisor Portal'}
+                    {supervisorCodeChecking ? 'Checking…' : 'Open'}
                   </button>
                 </div>
               ) : (
@@ -4842,7 +4842,7 @@ export default function App() {
                   className="flex items-center gap-1.5 px-3.5 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-full shadow-lg cursor-pointer"
                 >
                   <HardHat className="h-3.5 w-3.5" />
-                  Supervisor Login
+                  Supervisor sign in
                 </button>
               )}
             </div>
@@ -4874,9 +4874,9 @@ export default function App() {
                 <div className="h-12 w-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center mx-auto mb-3 font-black text-lg">
                   #
                 </div>
-                <h3 className="text-sm font-black text-slate-800">Enter Your Team Code</h3>
+                <h3 className="text-sm font-black text-slate-800">Enter your team code</h3>
                 <p className="text-xs text-slate-400 mt-1 mb-5">
-                  Ask Syed Umer for your team's login code. You'll only see your own section and your own pool.
+                  You will see only your own section and pools. If you do not have a code, ask Syed Umer.
                 </p>
                 <input
                   type="password"
@@ -4895,7 +4895,7 @@ export default function App() {
                   onClick={handleTeamCodeSubmit}
                   className="w-full mt-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl cursor-pointer"
                 >
-                  Check In
+                  Open my section
                 </button>
               </div>
             </div>
@@ -5101,9 +5101,9 @@ export default function App() {
                 <div className="h-12 w-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center mx-auto mb-3 font-black text-lg">
                   #
                 </div>
-                <h3 className="text-sm font-black text-slate-800">Enter Your Code</h3>
+                <h3 className="text-sm font-black text-slate-800">Enter your code</h3>
                 <p className="text-xs text-slate-400 mt-1 mb-5">
-                  Enter your personal supervisor code.
+                  This is your personal supervisor code.
                 </p>
                 <input
                   type="password"

@@ -257,7 +257,7 @@ const CandidateModal: React.FC<{ c: HRCandidate; user?: string; letters: HRLette
           <button className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-2 rounded-lg" onClick={() => { if (!reject.trim()) { hrToast('Give a reason', 'err'); return; } update({ stage: 'Rejected', rejectReason: reject.trim() }, 'Candidate rejected', 'Rejected candidate'); }}>Reject</button>
         </div>
       )}
-      {c.stage === 'Hired' && <p className="text-xs text-emerald-700 bg-emerald-50 rounded-lg p-2">Hired. Add them to the Directory, then open Employee 360 → Onboarding to start their checklist.</p>}
+      {c.stage === 'Hired' && <p className="text-xs text-emerald-700 bg-emerald-50 rounded-lg p-2">Hired. Add them to Employees, then open Employee 360 → Onboarding to start their checklist.</p>}
       <div className="flex justify-between pt-1">
         <button className="text-xs text-rose-500 hover:text-rose-700 font-bold" onClick={remove}>Delete candidate</button>
         {(c.stage === 'Rejected') && <button className={btnGhost} onClick={() => update({ stage: 'Applied', rejectReason: undefined }, 'Reopened', 'Reopened candidate')}>Reopen</button>}

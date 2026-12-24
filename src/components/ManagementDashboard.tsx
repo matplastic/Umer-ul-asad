@@ -1,3 +1,5 @@
+import { PageTabs } from './ui/PageTabs';
+import { Paged, Pager } from './ui/Pager';
 import React, { useState, useEffect, useRef } from 'react';
 import type { MosaicSectionKey } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
@@ -140,6 +142,10 @@ interface ManagementDashboardProps {
   lastSyncTime?: string | null;
 }
 
+const HISTORY_WORDS: Record<string, string> = {
+  NOT_STARTED: 'Not started', IN_PROGRESS: 'In work', PENDING_INSPECTION: 'With Quality', APPROVED: 'Approved', REJECTED: 'Rejected',
+};
+
 export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
   pools,
   teams,
@@ -249,8 +255,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
     setActiveTab(id as typeof activeTab);
   };
 
-  // KPI stat-card drill-down modal: which bucket ("Active in fabrication",
-  // "Despatched and clear", "Total rework holds", "Assigned teams rate") is
+  // KPI stat-card drill-down modal: which bucket ("Pools in production",
+  // "Pools finished", "Times rejected", "Teams working") is
   // currently being inspected, mirroring the Planning Department's
   // click-a-stat -> see pool numbers pattern. null = closed.
   const [statDrillDown, setStatDrillDown] = useState<'active' | 'completed' | 'rejections' | 'teams' | null>(null);
@@ -579,7 +585,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
     }
   };
 
-  // 30-Day Attendance Consistency Trend Data & Statistics Computation
+  // Attendance in the last 30 days Data & Statistics Computation
   const computedAttendanceTrend = React.useMemo(() => {
     const totalEmployees = employees.length || 15; // default limit if empty
     const anchorDateStr = selectedPunchDate || new Date().toISOString().split('T')[0];
@@ -1804,7 +1810,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
     setTimeout(() => setForceStageMsg(''), 2500);
   };
 
-  // Daily Stage-wise Progress: pick any date and see exactly which pools were
+  // Daily progress: pick any date and see exactly which pools were
   // marked done (QA approved) in each stage on that day, and which team did them.
   const todayStr = (() => {
     const d = new Date();
@@ -2096,12 +2102,12 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
   }, 0);
 
   // Pools that currently have at least one stage with a recorded rejection —
-  // backs the "Total rework holds" stat card drill-down.
+  // backs the "Times rejected" stat card drill-down.
   const rejectedPools = dateFilteredPools.filter(p =>
     (Object.values(p.stageHistory) as any[]).some(h => (h.rejectionCount || 0) > 0)
   );
 
-  // Live team -> current pool assignment, for the "Assigned teams rate"
+  // Live team -> current pool assignment, for the "Teams working"
   // drill-down. A team counts as assigned to whichever pool/stage its
   // stageHistory entry is actively IN_PROGRESS / PENDING_INSPECTION /
   // REJECTED on right now.
@@ -2130,13 +2136,13 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
   }, [statDrillDown, activePools, completedPools, rejectedPools]);
 
   const statDrillDownMeta = {
-    active: { label: 'Active in fabrication', icon: Layers, iconBg: 'bg-primary-50', iconColor: 'text-primary-600' },
-    completed: { label: 'Despatched and clear', icon: TrendingUp, iconBg: 'bg-success-50', iconColor: 'text-success-600' },
-    rejections: { label: 'Total rework holds', icon: ThumbsDown, iconBg: 'bg-danger-50', iconColor: 'text-danger-600' },
-    teams: { label: 'Assigned teams rate', icon: Users, iconBg: 'bg-neutral-100', iconColor: 'text-neutral-600' },
+    active: { label: 'Pools in production', icon: Layers, iconBg: 'bg-primary-50', iconColor: 'text-primary-600' },
+    completed: { label: 'Pools finished', icon: TrendingUp, iconBg: 'bg-success-50', iconColor: 'text-success-600' },
+    rejections: { label: 'Times rejected', icon: ThumbsDown, iconBg: 'bg-danger-50', iconColor: 'text-danger-600' },
+    teams: { label: 'Teams working', icon: Users, iconBg: 'bg-neutral-100', iconColor: 'text-neutral-600' },
   } as const;
 
-  // Departments for the "Active workloads by Employee Assignment Department"
+  // Departments for the "Departments and their work"
   // panel mirror the shop-floor stage names 1:1 (STAGES is the same source
   // of truth the floor boards and Section OEE tracker use), so a name/color
   // change on the floor automatically reflects here. Hoisted to component
@@ -2415,8 +2421,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             <Clock className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-sm font-semibold text-neutral-800 block">Shop floor date range</span>
-            <span className="text-xs text-neutral-400 font-sans">Filters statistics and pool listings by production release date</span>
+            <span className="text-sm font-semibold text-neutral-800 block">Choose dates</span>
+            <span className="text-xs text-neutral-400 font-sans">Only count pools sent to the factory between these dates</span>
           </div>
         </div>
 
@@ -2480,7 +2486,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
           </div>
           <div>
             <span className="block text-2xl font-semibold text-neutral-800 font-mono tracking-tight">{activePools.length}</span>
-            <span className="text-xs font-medium text-neutral-400">Active in fabrication</span>
+            <span className="text-xs font-medium text-neutral-400">Pools in production</span>
           </div>
         </div>
 
@@ -2493,7 +2499,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
           </div>
           <div>
             <span className="block text-2xl font-semibold text-neutral-800 font-mono tracking-tight">{completedPools.length}</span>
-            <span className="text-xs font-medium text-neutral-400">Despatched and clear</span>
+            <span className="text-xs font-medium text-neutral-400">Pools finished</span>
           </div>
         </div>
 
@@ -2506,7 +2512,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
           </div>
           <div>
             <span className="block text-2xl font-semibold text-neutral-800 font-mono tracking-tight">{totalRejections}</span>
-            <span className="text-xs font-medium text-neutral-400">Total rework holds</span>
+            <span className="text-xs font-medium text-neutral-400">Times rejected</span>
           </div>
         </div>
 
@@ -2521,7 +2527,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             <span className="block text-2xl font-semibold text-neutral-800 font-mono tracking-tight">
               {teams.filter(t => isTeamBusy(t.id)).length} / {teams.length}
             </span>
-            <span className="text-xs font-medium text-neutral-400">Assigned teams rate</span>
+            <span className="text-xs font-medium text-neutral-400">Teams working</span>
           </div>
         </div>
 
@@ -2535,7 +2541,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="h-4.5 w-4.5 text-primary-600 animate-pulse" />
-            <span className="text-sm font-semibold text-neutral-800">Real-time factory summary and bottleneck KPIs</span>
+            <span className="text-sm font-semibold text-neutral-800">The factory now</span>
           </div>
           <span className="text-[11px] font-mono text-neutral-500 bg-white border border-neutral-200 px-2 py-0.5 rounded-[var(--radius-control)] font-medium">Live</span>
         </div>
@@ -2546,8 +2552,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
           <div className="bg-white p-5 rounded-[var(--radius-control)] border border-neutral-200 flex flex-col justify-between space-y-3.5 transition-shadow hover:shadow-[var(--shadow-elevation-1)]">
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
-                <span className="text-[11px] font-medium text-neutral-400 block">Operational workload</span>
-                <span className="text-lg font-semibold text-neutral-800 font-mono tracking-tight">{activePools.length} active pools</span>
+                <span className="text-[11px] font-medium text-neutral-400 block">In production</span>
+                <span className="text-lg font-semibold text-neutral-800 font-mono tracking-tight">{activePools.length} pools</span>
               </div>
               <div className="bg-primary-50 text-primary-600 p-2.5 rounded-[var(--radius-control)]">
                 <Layers className="h-4.5 w-4.5" />
@@ -2555,7 +2561,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             </div>
 
             <div className="space-y-2">
-              <span className="text-[11px] font-medium text-neutral-400 block">Stage distribution</span>
+              <span className="text-[11px] font-medium text-neutral-400 block">Pools in each stage</span>
               <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1">
                 {stageStats.map(s => {
                   const stageIndex = STAGES.findIndex(st => st.id === s.stage.id);
@@ -2580,8 +2586,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
           <div className="bg-white p-5 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-between space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Line Velocity</span>
-                <span className="text-xl font-black text-slate-800 font-mono tracking-tight">Cycle Times Per Stage</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Speed</span>
+                <span className="text-xl font-black text-slate-800 font-mono tracking-tight">Average time</span>
               </div>
               <div className="bg-blue-50 text-blue-600 p-2.5 rounded-lg border border-blue-100">
                 <Clock className="h-4.5 w-4.5" />
@@ -2589,7 +2595,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             </div>
 
             <div className="space-y-2">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Average Duration Track:</span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Minutes in each stage</span>
               <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1">
                 {stageStats.map(s => (
                   <div key={s.stage.id} className="flex items-center justify-between text-xs">
@@ -2616,13 +2622,13 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
           <div className="bg-white p-5 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-between space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Quality Sign-Offs</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Quality</span>
                 <span className="text-xl font-black text-amber-700 font-mono tracking-tight">
                   {pools.filter(p => {
                     if (p.currentStageIndex >= STAGES.length) return false;
                     const currentStageId = STAGES[p.currentStageIndex].id;
                     return p.stageHistory[currentStageId]?.status === 'PENDING_INSPECTION';
-                  }).length} Pending QA
+                  }).length} to check
                 </span>
               </div>
               <div className="bg-amber-50 text-amber-600 p-2.5 rounded-lg border border-amber-100">
@@ -2631,7 +2637,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             </div>
 
             <div className="space-y-2">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Active Quality Backlog:</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Waiting for Quality</span>
               <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1">
                 {pools.filter(p => {
                   if (p.currentStageIndex >= STAGES.length) return false;
@@ -2669,8 +2675,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 ) : (
                   <div className="text-center py-5 my-auto">
                     <ShieldCheck className="h-7 w-7 text-emerald-400 mx-auto mb-1" />
-                    <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide block">All Sign-offs Clear</span>
-                    <span className="text-[9px] text-slate-400 font-medium font-sans">No pools are currently jammed in QA checks.</span>
+                    <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide block">Nothing waiting</span>
+                    <span className="text-[9px] text-slate-400 font-medium font-sans">Quality has checked everything.</span>
                   </div>
                 )}
               </div>
@@ -2823,29 +2829,20 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
             {/* Analytics sub-navigation — splits the five reports that used
                 to stack in one long scroll into focused, switchable views */}
-            <div className="flex flex-wrap gap-2 bg-slate-50 border border-slate-100 rounded-2xl p-1.5">
-              {([
-                { id: 'overview', label: 'Overview', icon: BarChart2 },
-                { id: 'kpi_oee', label: 'KPI & Section OEE', icon: TrendingUp },
-                { id: 'ledger', label: 'Activity Ledger', icon: Activity },
-                { id: 'workforce', label: 'Workforce', icon: Users },
-                { id: 'registry', label: 'Pool Registry', icon: Layers },
-              ] as const).map(sub => {
-                const Icon = sub.icon;
-                const isActive = analyticsSubTab === sub.id;
-                return (
-                  <button
-                    key={sub.id}
-                    onClick={() => setAnalyticsSubTab(sub.id)}
-                    className={`relative flex-1 min-w-[130px] py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                      isActive ? 'bg-white text-slate-800 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-700 hover:bg-white/60'
-                    }`}
-                  >
-                    <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-                    {sub.label}
-                  </button>
-                );
-              })}
+            <div className="bg-white border border-slate-200 rounded-xl px-3">
+              <PageTabs
+                label="Summary pages"
+                idPrefix="summary-tab"
+                active={analyticsSubTab}
+                onChange={id => setAnalyticsSubTab(id as typeof analyticsSubTab)}
+                tabs={[
+                  { id: 'overview', label: 'Stages' },
+                  { id: 'kpi_oee', label: 'Monthly targets' },
+                  { id: 'ledger', label: 'Work by day' },
+                  { id: 'workforce', label: 'Departments and teams' },
+                  { id: 'registry', label: 'Charts' },
+                ]}
+              />
             </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -2858,9 +2855,9 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div>
                   <h3 className="text-sm font-black text-slate-800 flex items-center gap-2">
                     <BarChart2 className="h-4.5 w-4.5 text-blue-500" />
-                    Line Section Throughput & Efficiency
+                    Work in each stage
                   </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Live active load and rejection rate per production stage.</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Pools there now, average time and rejections.</p>
                 </div>
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider bg-slate-50 border border-slate-100 px-2 py-1 rounded-full shrink-0">
                   {stageStats.length} stages
@@ -2910,7 +2907,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             width: `${totalPools > 0 ? (rejections / totalPools) * 15 : 0}%`,
                             minWidth: '4px'
                           }}
-                          title={`Fail Rate Area: ${rejections} total rework flags`}
+                          title={`Rejected ${rejections} times`}
                         />
                       )}
                     </div>
@@ -2923,15 +2920,15 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             <div className="lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
               <h3 className="text-sm font-black text-slate-800 border-b border-slate-100 pb-3.5 mb-4 flex items-center gap-2">
                 <Activity className="h-4.5 w-4.5 text-indigo-500" />
-                Factory Health Index
+                Factory health
               </h3>
 
               <div className="space-y-2.5">
 
                 <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 px-4 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="text-xs font-bold text-slate-800 block">Quality Inspection Rate</span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">Ratio of passes vs rework holds</span>
+                    <span className="text-xs font-bold text-slate-800 block">Pass rate</span>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">Passes compared with rejections</span>
                   </div>
                   <span className="text-lg font-black text-emerald-600 font-mono shrink-0">
                     {totalRejections === 0 ? '100%' : `${Math.round(((totalPools + 2) / (totalPools + totalRejections + 2)) * 100)}%`}
@@ -2940,8 +2937,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
                 <div className="rounded-xl border border-amber-100 bg-amber-50/40 px-4 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="text-xs font-bold text-slate-800 block">Backlog Rate</span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">Pools in early structural stages</span>
+                    <span className="text-xs font-bold text-slate-800 block">Early stages</span>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">Pools still in the first three stages</span>
                   </div>
                   <span className="text-lg font-black text-amber-600 font-mono shrink-0">
                     {pools.length > 0 ? `${Math.round((pools.filter(p => p.currentStageIndex <= 2).length / pools.length) * 100)}%` : '0%'}
@@ -2950,11 +2947,11 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
                 <div className="rounded-xl border border-rose-100 bg-rose-50/40 px-4 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="text-xs font-bold text-slate-800 block">Critical Stage Blockages</span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">Stages with over 2 rejections</span>
+                    <span className="text-xs font-bold text-slate-800 block">Most rejections</span>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">The stage rejected most often</span>
                   </div>
                   <span className="text-[10px] font-black text-rose-600 font-mono tracking-wider bg-white px-2.5 py-1 rounded-lg border border-rose-200 uppercase shrink-0">
-                    {stageStats.some(s => s.rejections > 1) ? 'PLUMBING' : 'HEALTHY'}
+                    {stageStats.some(s => s.rejections > 0) ? stageStats.reduce((a, b) => (b.rejections > a.rejections ? b : a)).stage.name : 'None'}
                   </span>
                 </div>
 
@@ -2971,17 +2968,17 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="space-y-1">
                   <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
                     <TrendingUp className="h-5 w-5 text-indigo-600" />
-                    Month-to-Date KPI & Section OEE Tracker
+                    This month against the target
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Comparing target quotas declared in the Planning Department at the start of the month against actual shop floor completions in real time.
+                    Targets set in Planning, compared with the pools finished so far.
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2 self-start md:self-center kpi-print-hide">
                   {/* Dropdown for Month Selection */}
                   <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
-                    <span className="text-xs text-slate-500 font-bold">Billing/Target Month:</span>
+                    <span className="text-xs text-slate-500 font-bold">Month</span>
                     <select
                       value={selectedTargetMonthId}
                       onChange={(e) => setSelectedTargetMonthId(e.target.value)}
@@ -3128,7 +3125,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {/* OEE Metric */}
                       <div className="bg-slate-50 p-5 rounded-xl border border-slate-100 flex flex-col justify-between">
                         <div>
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Overall Equipment Effectiveness (OEE)</span>
+                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Overall score (OEE)</span>
                           <span className="text-xs text-slate-500 block mt-0.5">Target: <strong>{activeTarget.targetOee}%</strong> | Actual Floor</span>
                         </div>
                         <div className="flex items-baseline gap-2.5 mt-3">
@@ -3145,8 +3142,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {/* Main Section Target count */}
                       <div className="bg-slate-50 p-5 rounded-xl border border-slate-100 flex flex-col justify-between">
                         <div>
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Core Main Target Pools</span>
-                          <span className="text-xs text-slate-500 block mt-0.5">Assigned Target: <strong>{activeTarget.mainTarget}</strong> units</span>
+                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Pools</span>
+                          <span className="text-xs text-slate-500 block mt-0.5">Target: <strong>{activeTarget.mainTarget}</strong> units</span>
                         </div>
                         <div className="flex items-baseline gap-2 mt-3">
                           <span className="text-4xl font-black font-mono text-slate-800 tracking-tight">{mainProduced}</span>
@@ -3160,14 +3157,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {/* Strategy & Comments */}
                       <div className="bg-indigo-50/40 p-5 rounded-xl border border-indigo-100/40 flex flex-col justify-between text-xs">
                         <div>
-                          <span className="text-[10px] font-black text-indigo-900 uppercase tracking-widest block">Strategic Planning Notes</span>
+                          <span className="text-[10px] font-black text-indigo-900 uppercase tracking-widest block">Notes from Planning</span>
                           <p className="text-slate-600 mt-2 italic leading-relaxed">
                             "{activeTarget.notes || 'High efficiency operational target rules are applied for active shop terminals.'}"
                           </p>
                         </div>
                         <div className="pt-2 text-[10px] text-indigo-700 font-medium flex items-center gap-1">
                           <Info className="h-3.5 w-3.5 shrink-0" />
-                          <span>Declared in Planning Department</span>
+                          <span>Written in Planning</span>
                         </div>
                       </div>
                     </div>
@@ -3176,10 +3173,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     <div className="bg-slate-50/50 p-6 rounded-xl border border-slate-100">
                       <div className="flex items-center justify-between border-b border-slate-200/70 pb-3 mb-5">
                         <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">
-                          Individual Sections & Workshops — Target Performance Ratio
+                          Each section against its target
                         </span>
                         <span className="text-[10px] font-bold text-slate-400">
-                          {sections.length} stations tracked
+                          {sections.length} sections
                         </span>
                       </div>
 
@@ -3233,10 +3230,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/50 pb-3">
                         <div className="space-y-1">
                           <span className="text-[11px] font-black text-indigo-900 uppercase tracking-widest block">
-                            Monthly OEE Trend & Performance Index
+                            Score by month
                           </span>
                           <p className="text-xs text-slate-500">
-                            Analyzing target OEE quotas vs actual floor efficiency metrics over consecutive operational months.
+                            Target score and real score, month by month.
                           </p>
                         </div>
                         <div className="flex items-center gap-4 text-[10.5px]">
@@ -3331,9 +3328,9 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                       </div>
                                       <div className="pt-1 text-[9px] font-bold flex items-center gap-1">
                                         {isAchieved ? (
-                                          <span className="text-emerald-400 font-extrabold">✓ Target Achieved</span>
+                                          <span className="text-emerald-400 font-extrabold">Target reached</span>
                                         ) : (
-                                          <span className="text-rose-400 font-extrabold">⚠ Deficit: {Math.round(targetVal - actualVal)}%</span>
+                                          <span className="text-rose-400 font-extrabold">Below target by {Math.round(targetVal - actualVal)}%</span>
                                         )}
                                       </div>
                                     </div>
@@ -3366,7 +3363,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </div>
                     </div>
 
-                    {/* Bottleneck Stage Drill-Down: avg dwell time per stage across all pools */}
+                    {/* Slowest stages: avg dwell time per stage across all pools */}
                     {(() => {
                       const dwellByStage: Record<string, { totalMinutes: number; count: number }> = {};
                       STAGES.forEach(s => { dwellByStage[s.id] = { totalMinutes: 0, count: 0 }; });
@@ -3393,15 +3390,15 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/50 pb-3">
                             <div className="space-y-1">
                               <span className="text-[11px] font-black text-indigo-900 uppercase tracking-widest block">
-                                Bottleneck Stage Drill-Down
+                                Slowest stages
                               </span>
                               <p className="text-xs text-slate-500">
-                                Average time pools spend in each stage, based on real stage-completion data. Longest bar = current floor bottleneck.
+                                Average hours a pool spends in each stage. The longest bar is the slowest.
                               </p>
                             </div>
                             {worst && (
                               <div className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
-                                ⚠ Bottleneck: {worst.name} ({worst.avgHrs.toFixed(1)}h avg)
+                                Slowest: {worst.name} ({worst.avgHrs.toFixed(1)}h avg)
                               </div>
                             )}
                           </div>
@@ -3514,7 +3511,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         <div className="bg-slate-50/70 p-6 rounded-xl border border-slate-100 space-y-4">
                           <div className="space-y-1 border-b border-slate-200/50 pb-3">
                             <span className="text-[11px] font-black text-indigo-900 uppercase tracking-widest block">
-                              QC Defect Heatmap — Stage × Team
+                              Defects by stage and team
                             </span>
                             <p className="text-xs text-slate-500">
                               Combines logged QC defects and stage rejection counts, regardless of whether the pool ultimately passed or was rejected. Top 6 teams by total in the selected range. Darker red = higher frequency.
@@ -3658,10 +3655,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="space-y-1">
                   <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
                     <Calendar className="h-5 w-5 text-pink-600" />
-                    Daily Production Tracker (Date-wise Records)
+                    Work done on one day
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Audit and control tool to check date-specific shop floor records, log timings, worker submittals, and defect parameters.
+                    Choose a date to see what each pool and team did.
                   </p>
                 </div>
 
@@ -3749,7 +3746,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     {/* Metrics Grid */}
                     <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                       <div className="bg-slate-50/60 p-4 border border-slate-100 rounded-xl">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Released Pools</span>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Sent to factory</span>
                         <div className="flex items-baseline gap-2 mt-1">
                           <span className="text-2xl font-black font-mono text-slate-800">{releases.length}</span>
                           <span className="text-[10px] text-slate-400">new units</span>
@@ -3757,7 +3754,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </div>
 
                       <div className="bg-slate-50/60 p-4 border border-slate-100 rounded-xl">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Stage Transitions</span>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Stages finished</span>
                         <div className="flex items-baseline gap-2 mt-1">
                           <span className="text-2xl font-black font-mono text-blue-600">{stageCompletions.length}</span>
                           <span className="text-[10px] text-slate-405 text-slate-400">completed</span>
@@ -3765,7 +3762,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </div>
 
                       <div className="bg-slate-50/60 p-4 border border-slate-100 rounded-xl">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">QA approvals</span>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Approved by Quality</span>
                         <div className="flex items-baseline gap-2 mt-1">
                           <span className="text-2xl font-black font-mono text-emerald-600">{approvedQA.length}</span>
                           <span className="text-[10px] text-slate-400">passed</span>
@@ -3773,7 +3770,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </div>
 
                       <div className="bg-slate-50/60 p-4 border border-slate-100 rounded-xl">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Defects/Rework</span>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Rejected</span>
                         <div className="flex items-baseline gap-2 mt-1">
                           <span className="text-2xl font-black font-mono text-rose-600">{rejectsCount.length}</span>
                           <span className="text-[10px] text-slate-400">rejections</span>
@@ -3781,7 +3778,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </div>
 
                       <div className="col-span-2 lg:col-span-1 bg-indigo-50/40 p-4 border border-indigo-100/50 rounded-xl">
-                        <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider block">Total Ledger Entries</span>
+                        <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider block">All records</span>
                         <div className="flex items-baseline gap-2 mt-1">
                           <span className="text-2xl font-black font-mono text-indigo-700">{dateLogs.length}</span>
                           <span className="text-[10px] text-indigo-500">records</span>
@@ -3794,10 +3791,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       <div className="lg:col-span-5 space-y-3">
                         <div className="flex items-center justify-between border-b pb-2">
                           <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">
-                            Units Processed on this Day ({activePoolIds.length})
+                            Pools worked on this day ({activePoolIds.length})
                           </h4>
                           <span className="text-[10px] font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-bold">
-                            Active registry
+                            Pools
                           </span>
                         </div>
 
@@ -3857,7 +3854,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
                                   <div className="text-[11px] text-slate-500 space-y-1">
                                     <span className="text-[10px] font-semibold text-slate-400 block uppercase tracking-wider">
-                                      Registered actions on this day:
+                                      What happened this day:
                                     </span>
                                     {poolLogs.map((pl, idx) => (
                                       <div key={idx} className="flex items-center gap-1.5 pl-1 border-l-2 border-indigo-200">
@@ -3880,8 +3877,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         ) : (
                           <div className="text-center py-10 bg-slate-50/20 border border-dashed rounded-xl">
                             <Info className="h-6 w-6 text-slate-350 text-slate-400 mx-auto mb-2" />
-                            <p className="text-xs text-slate-500 font-semibold">No pool updates recorded</p>
-                            <p className="text-[10px] text-slate-400 font-medium">Select a date with active factory shifts.</p>
+                            <p className="text-xs text-slate-500 font-semibold">Nothing recorded</p>
+                            <p className="text-[10px] text-slate-400 font-medium">Choose another date.</p>
                           </div>
                         )}
                       </div>
@@ -3890,10 +3887,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       <div className="lg:col-span-7 space-y-3">
                         <div className="flex items-center justify-between border-b pb-2">
                           <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">
-                            Daily Chronological Dispatch Timelines
+                            The day, step by step
                           </h4>
                           <span className="text-[10px] font-mono text-indigo-650 text-indigo-600 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded font-bold">
-                            Live system ledger
+                            By time
                           </span>
                         </div>
 
@@ -3957,8 +3954,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         ) : (
                           <div className="text-center py-10 bg-slate-50/20 border border-dashed rounded-xl">
                             <Clock className="h-6 w-6 text-slate-400 mx-auto mb-2" />
-                            <p className="text-xs text-slate-500 font-semibold">No audit entries for this date</p>
-                            <p className="text-[10px] text-slate-400 font-medium">Use the Calendar selector above to inspect other days.</p>
+                            <p className="text-xs text-slate-500 font-semibold">Nothing recorded on this date</p>
+                            <p className="text-[10px] text-slate-400 font-medium">Choose another date above.</p>
                           </div>
                         )}
                       </div>
@@ -3981,14 +3978,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div>
                     <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
                       <Layers className="h-5 w-5 text-indigo-600" />
-                      Active workloads by Employee Assignment Department
+                      Departments and their work
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Correlating registered staff counts with real-time active building loads per shop floor workshop.
+                      How many people and pools each department has now.
                     </p>
                   </div>
                   <span className="text-[10px] uppercase font-mono font-black text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full inline-block">
-                    Operational Matrix
+                    Now
                   </span>
                 </div>
 
@@ -3998,8 +3995,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {/* Column headers — pinned once, so every row below aligns to the same grid instead of re-labeling per row */}
                       <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_170px_150px] gap-4 px-3 text-[9.5px] font-black text-slate-400 uppercase tracking-wider">
                         <span>Department</span>
-                        <span>Assigned Personnel</span>
-                        <span className="text-right">Department Load</span>
+                        <span>People</span>
+                        <span className="text-right">Pools now</span>
                       </div>
 
                       <div className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto pr-1">
@@ -4053,7 +4050,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                   </div>
                                 </div>
 
-                                {/* Assigned Personnel — real teams currently on this stage (busy ones first) */}
+                                {/* People — real teams currently on this stage (busy ones first) */}
                                 <div className="flex items-center sm:justify-start min-w-0">
                                   {!rosterEmpty ? (
                                     hasTeams ? (
@@ -4233,10 +4230,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </div>
                       <div>
                         <h3 className="text-sm font-black text-slate-800 tracking-tight">
-                          Executive Nomination Center
+                          Awards
                         </h3>
                         <p className="text-[11px] text-slate-500">
-                          Annual distinction awards and live factory section-wise performance tracking.
+                          Best team in each section, and employee of the month or year.
                         </p>
                       </div>
                     </div>
@@ -4253,7 +4250,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                           : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      Section Best Teams
+                      Best teams
                     </button>
                     <button
                       onClick={() => setActiveNominationSubTab('employee_of_the_year')}
@@ -4372,7 +4369,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                           {nominee.kpiScore >= 90 && (
                             <div className="absolute top-2.5 right-2.5 flex items-center gap-1 bg-amber-50 border border-amber-200/75 px-1.5 py-0.5 rounded-md shadow-2xs">
                               <Crown className="h-3 w-3 text-amber-500 shrink-0" />
-                              <span className="text-[8px] font-black text-amber-700 font-mono">ELITE</span>
+                              <span className="text-[8px] font-black text-amber-700 font-mono">Best</span>
                             </div>
                           )}
 
@@ -4393,7 +4390,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                           {/* Progress gauge metrics */}
                           <div className="space-y-1">
                             <div className="flex justify-between items-center text-[10px] text-slate-500">
-                              <span className="font-medium">OEE Quality Index</span>
+                              <span className="font-medium">Quality score</span>
                               <span className={`font-mono font-black border px-1 rounded-sm ${scoreColor}`}>{nominee.kpiScore}%</span>
                             </div>
                             <div className="h-1.5 w-full bg-slate-200/60 rounded-full overflow-hidden">
@@ -4409,7 +4406,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             </div>
                             <div className="flex items-center gap-1 bg-white border border-slate-200/80 px-1.5 py-0.5 rounded text-[9.5px] font-semibold text-slate-600 shadow-3xs">
                               <AlertCircle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                              <span>{nominee.rejections} Rework Checks</span>
+                              <span>{nominee.rejections} Rejected</span>
                             </div>
                           </div>
 
@@ -4476,7 +4473,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {/* Registration of nominee select box */}
                       <div className="space-y-1 relative z-10">
                         <label className="text-[9.5px] font-black text-slate-500 uppercase tracking-wider block">
-                          Select Employee Profile
+                          Employee
                         </label>
                         <select
                           value={nominatedEmployeeId}
@@ -4502,7 +4499,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {/* Citation input block */}
                       <div className="space-y-1 relative z-10">
                         <label className="text-[9.5px] font-black text-slate-500 uppercase tracking-wider block">
-                          Achievement Nomination Citation
+                          Reason for the award
                         </label>
                         <textarea
                           rows={2}
@@ -4512,7 +4509,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             setIsAwardConferred(false);
                           }}
                           className="w-full bg-slate-100 border-slate-300 border text-slate-800 text-[10.5px] leading-relaxed rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-amber-400"
-                          placeholder="State the technical achievement or citation details..."
+                          placeholder="What did this person do well?"
                         />
                       </div>
 
@@ -4592,7 +4589,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         ) : (
                           <>
                             <CheckCircle2 className="h-4 w-4" />
-                            Confer Award
+                            Give award
                           </>
                         )}
                       </button>
@@ -4664,7 +4661,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     <BarChart2 className="h-4 w-4 text-indigo-500" /> Pools by Stage
                   </h4>
                   <span className="text-[10px] font-bold text-slate-400">
-                    {selectedProjectFilter === 'ALL' ? 'All projects' : selectedProjectFilter} · {filteredPools.length} shells
+                    {selectedProjectFilter === 'ALL' ? 'All projects' : selectedProjectFilter} · {filteredPools.length} pools
                   </span>
                 </div>
                 <div className="h-56">
@@ -4686,7 +4683,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
               <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
                 <h4 className="text-xs font-black text-slate-700 uppercase tracking-wide flex items-center gap-1.5 mb-3">
-                  <Layers className="h-4 w-4 text-emerald-500" /> Status Mix
+                  <Layers className="h-4 w-4 text-emerald-500" /> Finished and in work
                 </h4>
                 <div className="h-56 flex items-center">
                   <ResponsiveContainer width="100%" height="100%">
@@ -4725,7 +4722,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     <Search className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
                     <input
                       type="text"
-                      placeholder="Search project name or pool ID..."
+                      placeholder="Search project or pool number"
                       value={searchTerm}
                       onChange={(e) => {
                         setSearchTerm(e.target.value);
@@ -4753,7 +4750,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       }}
                       className="w-full text-xs bg-slate-50 border border-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-semibold outline-none focus:border-slate-300"
                     >
-                      <option value="ALL">All Active Projects ({uniqueProjectsList.length})</option>
+                      <option value="ALL">All projects ({uniqueProjectsList.length})</option>
                       {uniqueProjectsList.map(proj => (
                         <option key={proj} value={proj}>{proj}</option>
                       ))}
@@ -4764,7 +4761,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 {/* Paginated list */}
                 <div className="space-y-1.5 max-h-[380px] overflow-y-auto">
                   {paginatedPools.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-10">No matching pool registrations.</p>
+                    <p className="text-xs text-slate-400 text-center py-10">No pools found.</p>
                   ) : (
                     paginatedPools.map((pool) => {
                       const isSelected = pool.id === selectedPoolId || (!selectedPoolId && pool.id === pools[0]?.id);
@@ -4797,13 +4794,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             <span className={`text-[9.5px] font-bold ${
                               isSelected ? 'text-slate-300' : 'text-slate-500'
                             }`}>
-                              {currentStage ? currentStage.name : 'Completed & Dispatched'}
+                              {currentStage ? currentStage.name : 'Finished'}
                             </span>
                           </div>
                           <h4 className="text-xs font-extrabold mt-1.5 tracking-tight truncate">{pool.projectName}</h4>
-                          <p className={`text-[9px] font-mono mt-0.5 truncate ${isSelected ? 'text-slate-400' : 'text-slate-300'}`}>
-                            {pool.id}
-                          </p>
                         </button>
                       );
                     })
@@ -4815,7 +4809,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               {totalPoolsPages > 1 && (
                 <div className="flex items-center justify-between border-t border-slate-150 pt-3 text-xs">
                   <span className="text-slate-400 font-medium">
-                    Showing {paginatedPools.length} of {filteredPools.length} shells
+                    Showing {paginatedPools.length} of {filteredPools.length} pools
                   </span>
                   <div className="flex gap-1">
                     <button
@@ -4871,10 +4865,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                           }
                         }}
                         className="px-3 py-1.5 bg-rose-50 border border-rose-100 text-rose-600 hover:bg-rose-100 text-xs font-extrabold uppercase rounded-lg cursor-pointer transition-all flex items-center gap-1 shrink-0 shadow-2xs"
-                        title="Scrap and delete pool record"
+                        title="Delete this pool"
                       >
                         <Trash2 className="h-3.5 w-3.5 animate-pulse" />
-                        <span>Scrap Pool</span>
+                        <span>Delete pool</span>
                       </button>
                     </div>
                     
@@ -4887,20 +4881,20 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         </strong>
                       </div>
                       <div>
-                        <span className="text-slate-400 block font-bold">Base Dimensions</span>
+                        <span className="text-slate-400 block font-bold">Size</span>
                         <strong className="text-slate-700 flex items-center gap-1 mt-0.5">
                           <Ruler className="h-4 w-4 text-blue-500" />
                           {selectedPool.dimensions}
                         </strong>
                       </div>
                       <div>
-                        <span className="text-slate-400 block font-bold">Curvature Shape</span>
+                        <span className="text-slate-400 block font-bold">Shape</span>
                         <strong className="text-slate-700 mt-0.5 block truncate">
                           {selectedPool.shape}
                         </strong>
                       </div>
                       <div>
-                        <span className="text-slate-400 block font-bold">Release Timestamp</span>
+                        <span className="text-slate-400 block font-bold">Sent to factory</span>
                         <strong className="text-slate-500 mt-0.5 block truncate font-mono text-[10px]">
                           {new Date(selectedPool.createdAt).toLocaleDateString()}
                         </strong>
@@ -4912,7 +4906,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="space-y-4">
                     <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-1">
                       <Layers className="h-4 w-4" />
-                      Stage Clearance Progress Ledger
+                      Stages
                     </h4>
 
                     <div className="space-y-5 relative pl-4 before:absolute before:inset-y-1 before:left-1.5 before:w-[1px] before:bg-slate-100">
@@ -4938,15 +4932,15 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             <div className="space-y-1 md:max-w-xs">
                               <h5 className="font-bold text-slate-900 flex items-center gap-1.5">
                                 {stage.name}
-                                {isActive && <span className="bg-blue-100 text-blue-800 text-[9px] font-bold px-1.5 py-0.2 rounded font-mono animate-pulse">Floor Active</span>}
+                                {isActive && <span className="bg-blue-100 text-blue-800 text-[9px] font-bold px-1.5 py-0.2 rounded font-mono animate-pulse">Now</span>}
                               </h5>
                               <p className="text-[11px] text-slate-505 text-slate-500 font-medium">
-                                status: <strong className="text-slate-700">{hist ? hist.status : 'NOT_STARTED'}</strong>
-                                {hist?.rejectionCount > 0 && <span className="text-rose-600 font-bold ml-2">({hist.rejectionCount} rework loops)</span>}
+                                <strong className="text-slate-700">{HISTORY_WORDS[hist ? hist.status : 'NOT_STARTED'] || hist?.status}</strong>
+                                {hist?.rejectionCount > 0 && <span className="text-rose-600 font-bold ml-2">({hist.rejectionCount} rejections)</span>}
                               </p>
                               {hist?.startTime && (
                                 <p className="text-[10px] text-slate-400 font-mono">
-                                  Time frame: {new Date(hist.startTime).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 
+                                  Time: {new Date(hist.startTime).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 
                                   {hist.endTime ? ` → ${new Date(hist.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ' (Ongoing)'}
                                 </p>
                               )}
@@ -4961,7 +4955,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                   )}
                                   {hist.inspectorId && (
                                     <div className="border-t border-slate-200/50 pt-1 mt-1 font-sans text-slate-500 text-[10.5px]">
-                                      <p className="font-bold text-emerald-700">QC signed: {hist.inspectorId}</p>
+                                      <p className="font-bold text-emerald-700">Checked by: {hist.inspectorId}</p>
                                       <p className="italic text-[9.5px] line-clamp-2" title={hist.inspectorNotes}>&quot;{hist.inspectorNotes}&quot;</p>
                                       {hist.inspectorPicture && (
                                         <div className="mt-1 flex justify-end relative group">
@@ -4999,7 +4993,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 </div>
               ) : (
                 <div className="py-24 text-center">
-                  <span className="text-xs text-slate-400">Select a pool to inspect historical details</span>
+                  <span className="text-xs text-slate-400">Choose a pool to see its stages</span>
                 </div>
               )}
             </div>
@@ -5008,14 +5002,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
           </div>
         )}
 
-        {/* Tab: Pool Release Log — when each pool was released to the Steel section, date-wise */}
+        {/* Tab: Pools sent to factory — when each pool was released to the Steel section, date-wise */}
         {activeTab === 'release_log' && (
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-sm font-bold text-slate-800">Pool Release Log</h3>
+                <h3 className="text-sm font-bold text-slate-800">Pools sent to factory</h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Date-wise record of when each pool was released to the Steel section from Planning.
+                  When Planning sent each pool to the factory.
                 </p>
               </div>
               <Calendar className="h-4 w-4 text-slate-400" />
@@ -5027,7 +5021,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <Search className="absolute top-2.5 left-3 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search pool no or project name..."
+                  placeholder="Search pool number or project"
                   value={releaseLogSearch}
                   onChange={(e) => setReleaseLogSearch(e.target.value)}
                   className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-slate-400"
@@ -5066,7 +5060,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-slate-50 text-slate-500 text-[10.5px] uppercase tracking-wide">
-                    <th className="text-left px-3 py-2 font-semibold">Release Date</th>
+                    <th className="text-left px-3 py-2 font-semibold">Date sent</th>
                     <th className="text-left px-3 py-2 font-semibold">Pool No</th>
                     <th className="text-left px-3 py-2 font-semibold">Project Name</th>
                     <th className="text-left px-3 py-2 font-semibold">Type</th>
@@ -5097,13 +5091,17 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       return (
                         <tr>
                           <td colSpan={5} className="text-center py-10 text-slate-400 text-xs">
-                            No pool releases match these filters.
+                            No pools found.
                           </td>
                         </tr>
                       );
                     }
 
-                    return filtered.map((p) => (
+                    return (
+                      <Paged<Pool> items={filtered} resetKey={`${releaseLogSearch}|${releaseLogFrom}|${releaseLogTo}`}>
+                        {(rows, pager) => (
+                          <>
+                    {rows.map((p) => (
                       <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50">
                         <td className="px-3 py-2 text-slate-600">
                           {new Date(p.createdAt).toLocaleDateString()}{' '}
@@ -5120,7 +5118,12 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         </td>
                         <td className="px-3 py-2 text-slate-600">{p.orientation}</td>
                       </tr>
-                    ));
+                    ))}
+                            {pager.pageCount > 1 && <tr><td colSpan={5}><Pager {...pager} /></td></tr>}
+                          </>
+                        )}
+                      </Paged>
+                    );
                   })()}
                 </tbody>
               </table>
@@ -5128,7 +5131,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
           </div>
         )}
 
-        {/* Tab: Daily Stage-wise Progress (date filter shows which pools finished each stage that day, and which team) */}
+        {/* Tab: Daily progress (date filter shows which pools finished each stage that day, and which team) */}
         {activeTab === 'daily_progress' && (
           <div className="space-y-6">
 
@@ -5137,10 +5140,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               <div>
                 <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                   <Calendar className="h-4 w-4 text-blue-500" />
-                  Daily Stage-wise Progress
+                  Daily progress
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Pick a date to see exactly which pools were QA-approved in each stage that day, and which team did the work.
+                  Choose a date to see which pools Quality approved in each stage, and which team did the work.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -5181,8 +5184,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             {totalDonePoolsOnDate === 0 ? (
               <div className="text-center py-16 bg-white border border-slate-100 rounded-2xl">
                 <Calendar className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                <p className="text-sm font-bold text-slate-500">No stage sign-offs recorded on this date.</p>
-                <p className="text-xs text-slate-400 mt-1">Try another date, or check that stages were QA-approved (not just started) that day.</p>
+                <p className="text-sm font-bold text-slate-500">Nothing was approved on this date.</p>
+                <p className="text-xs text-slate-400 mt-1">Try another date.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -5271,10 +5274,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div>
                   <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                     <AlertTriangle className="h-4 w-4 text-red-500" />
-                    Rejection Log
+                    Rejected pools
                   </h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Every pool rejected at QC inspection — pool number, stage, team, inspector notes. Filter by day or by a date range.
+                    Pools that Quality sent back, with the reason.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -5373,7 +5376,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 {/* Detailed rejection list */}
                 <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                   <div className="px-4 py-3 bg-slate-50 border-b border-slate-100">
-                    <span className="text-xs font-bold text-slate-700">Rejection Details</span>
+                    <span className="text-xs font-bold text-slate-700">What was wrong</span>
                   </div>
                   <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
                     {rejectionRows.map((r) => (
@@ -5418,7 +5421,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 {/* Side breakdown: most-rejected pools */}
                 <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                   <div className="px-4 py-3 bg-slate-50 border-b border-slate-100">
-                    <span className="text-xs font-bold text-slate-700">Most Rejected Pools (this filter)</span>
+                    <span className="text-xs font-bold text-slate-700">Rejected most often</span>
                   </div>
                   <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
                     {rejectionsByPool.map((p, idx) => (
@@ -5474,10 +5477,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               <div>
                 <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5 uppercase">
                   <HardDrive className="h-3.5 w-3.5 text-blue-500" />
-                  Teams Allocation Backup
+                  Backup of the team list
                 </h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Download a snapshot of just this Teams list. If it ever disappears, restore it here — nothing else gets touched.
+                  Save a copy of the team list. You can put it back here. Nothing else changes.
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
@@ -5515,7 +5518,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5 uppercase">
                 <KeyRound className="h-3.5 w-3.5 text-amber-500" />
-                Section Supervisor Codes
+                Section supervisor codes
               </h4>
               <button
                 onClick={loadSupervisorAccounts}
@@ -5526,7 +5529,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               </button>
             </div>
             <p className="text-[11px] text-slate-400 mb-3">
-              Each supervisor gets their own 4-6 digit code so they can identify themselves on the shared shop-floor computer without typing a full password. Supervisor accounts are created in HR Portal → Accounts.
+              Each supervisor signs in on the shared factory computer with their own 4 to 6 digit code. Supervisor accounts are created in HR Portal → Accounts.
             </p>
 
             {supervisorAccountsError && (
@@ -5623,14 +5626,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                               <span className={`text-[9px] px-1.5 rounded-full font-black ${
                                 !isBusy ? 'bg-emerald-50 border border-emerald-100 text-emerald-700' : 'bg-amber-50 border border-amber-100 text-amber-750 text-amber-700'
                               }`}>
-                                {isBusy ? 'BUSY' : 'IDLE'}
+                                {isBusy ? 'Working' : 'Free'}
                               </span>
                             </div>
                             {busyPool && (
-                              <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                                <span className="truncate max-w-[100px]">Pool: {busyPool.projectName}</span>
-                                <span className="flex items-center gap-1">
-                                  No: {busyPool.poolNo}
+                              <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                                <span className="truncate min-w-0">{busyPool.projectName}</span>
+                                <span className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+                                  {busyPool.poolNo}
                                   <span className="text-[9px] font-bold px-1 py-0.2 bg-indigo-50 text-indigo-700 rounded uppercase">
                                     {busyPool.poolType || 'Type 3'}
                                   </span>
@@ -5640,7 +5643,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             {reworkPools.map(reworkPool => (
                               <div key={reworkPool.id} className="mt-1.5 flex items-center justify-between text-[10px] text-rose-600 font-mono bg-rose-50 border border-rose-100 rounded px-1.5 py-0.5">
                                 <span className="truncate max-w-[100px] font-bold">Rework: {reworkPool.projectName}</span>
-                                <span>No: {reworkPool.poolNo}</span>
+                                <span className="shrink-0">{reworkPool.poolNo}</span>
                               </div>
                             ))}
                             <div className="mt-1.5 flex items-center justify-between text-[10px]">
@@ -5686,10 +5689,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               <div>
                 <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                   <TrendingUp className="h-4 w-4 text-blue-500" />
-                  Team Performance
+                  Team results
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  See how many pools each section team passed vs rejected, either for one day or for a full month.
+                  How many pools each team passed, and how many were rejected.
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -5700,7 +5703,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       perfMode === 'daily' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
                     }`}
                   >
-                    Day-wise
+                    Day
                   </button>
                   <button
                     onClick={() => setPerfMode('weekly')}
@@ -5708,7 +5711,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       perfMode === 'weekly' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
                     }`}
                   >
-                    Week-wise
+                    Week
                   </button>
                   <button
                     onClick={() => setPerfMode('monthly')}
@@ -5716,7 +5719,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       perfMode === 'monthly' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
                     }`}
                   >
-                    Month-wise
+                    Month
                   </button>
                   <button
                     onClick={() => setPerfMode('yearly')}
@@ -5724,7 +5727,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       perfMode === 'yearly' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
                     }`}
                   >
-                    Year-wise
+                    Year
                   </button>
                 </div>
                 {perfMode === 'daily' ? (
@@ -5917,10 +5920,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
               <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                 <Search className="h-4 w-4 text-blue-500" />
-                Team Search
+                Find a team
               </h3>
               <p className="text-xs text-slate-400 mt-1 mb-4">
-                Search a team by name, pick a date range, and see how many pools they made and how many were rejected.
+                See how many pools a team made and how many were rejected.
               </p>
 
               {/* Team name search */}
@@ -5929,7 +5932,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   type="text"
                   value={teamSearchQuery}
                   onChange={(e) => { setTeamSearchQuery(e.target.value); setTeamSearchSelectedId(''); }}
-                  placeholder="Type a team name…"
+                  placeholder="Type a team name"
                   className="w-full text-sm border border-slate-200 rounded-xl px-4 py-2.5 font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-400"
                 />
                 {teamSearchQuery.trim() && !teamSearchSelectedId && (
@@ -6028,7 +6031,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             {!teamSearchSelectedTeam ? (
               <div className="text-center py-16 bg-white border border-slate-100 rounded-2xl">
                 <Search className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                <p className="text-sm font-bold text-slate-500">Search and pick a team above to see their pool count and rejections.</p>
+                <p className="text-sm font-bold text-slate-500">Choose a team above.</p>
               </div>
             ) : (
               <>
@@ -6128,10 +6131,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="space-y-1">
                   <h3 className="text-base font-black text-slate-800 tracking-tight flex items-center gap-2">
                     <Users className="h-5 w-5 text-pink-650 text-pink-500" />
-                    Factory Employee Directory Portal
+                    Employees
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Maintain the authoritative worker roster for all workflow departments. Manage names, roles, contact cards, and shift assignments.
+                    Everyone who works in the factory. Add, change or search people here.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -6141,14 +6144,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     id="manage-custom-depts-btn"
                   >
                     <SlidersHorizontal className="h-4 w-4 text-indigo-500" />
-                    <span>⚙️ Custom Departments</span>
+                    <span>Departments</span>
                   </button>
                   <button
                     onClick={openAddEmployeeModal}
                     className="px-4 py-2 bg-primary-600 border border-primary-600 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm hover:bg-primary-700 transition-all cursor-pointer font-sans"
                   >
                     <Plus className="h-4 w-4" />
-                    Register New Employee
+                    Add employee
                   </button>
                 </div>
               </div>
@@ -6156,58 +6159,45 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               {/* Mini cards for roster insights */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
                 <div className="bg-slate-50 p-4 border border-slate-100 rounded-xl">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Workforce</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">All employees</span>
                   <span className="text-2xl font-black font-mono text-slate-800">{employees.length}</span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">Active profiles</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">in the list</span>
                 </div>
                 <div className="bg-slate-50 p-4 border border-slate-100 rounded-xl">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Planning Division</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Planning</span>
                   <span className="text-2xl font-black font-mono text-emerald-600">
                     {employees.filter(e => e.department === 'Planning').length}
                   </span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">Schedulers & Dispatchers</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">people</span>
                 </div>
                 <div className="bg-slate-50 p-4 border border-slate-100 rounded-xl">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Structural Assembly</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Steel and lamination</span>
                   <span className="text-2xl font-black font-mono text-indigo-600">
                     {employees.filter(e => ['Steel Fabrication', 'Steel Primer', 'Structural Lamination'].includes(e.department)).length}
                   </span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5 font-sans">Fabrication & Moulding</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5 font-sans">people</span>
                 </div>
                 <div className="bg-slate-50 p-4 border border-slate-100 rounded-xl">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Quality Control</span>
                   <span className="text-2xl font-black font-mono text-pink-650 text-pink-600">
                     {employees.filter(e => e.department === 'Quality Control').length}
                   </span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">Inspectors & Supervisors</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">people</span>
                 </div>
               </div>
             </div>
 
-            {/* Sub Tabs Selector inside Employee Portal */}
-            <div className="flex border-b border-slate-200">
-              <button
-                onClick={() => setEmployeePortalSubTab('roster')}
-                className={`py-3 px-6 text-xs font-black tracking-wider uppercase border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
-                  employeePortalSubTab === 'roster'
-                    ? 'border-indigo-650 text-indigo-700 bg-slate-50/50'
-                    : 'border-transparent text-slate-400 hover:text-slate-600'
-                }`}
-              >
-                <Users className="h-4 w-4" />
-                Staff Directory ({employees.length})
-              </button>
-              <button
-                onClick={() => setEmployeePortalSubTab('punches')}
-                className={`py-3 px-6 text-xs font-black tracking-wider uppercase border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
-                  employeePortalSubTab === 'punches'
-                    ? 'border-indigo-650 text-indigo-700 bg-slate-50/50'
-                    : 'border-transparent text-slate-400 hover:text-slate-600'
-                }`}
-              >
-                <Clock className="h-4 w-4" />
-                Time Card Machine Punches & Shift Attendance
-              </button>
+            <div className="bg-white border border-slate-200 rounded-xl px-3">
+              <PageTabs
+                label="Employee pages"
+                idPrefix="employee-tab"
+                active={employeePortalSubTab}
+                onChange={id => setEmployeePortalSubTab(id as typeof employeePortalSubTab)}
+                tabs={[
+                  { id: 'roster', label: 'Employees', count: employees.length },
+                  { id: 'punches', label: 'Attendance' },
+                ]}
+              />
             </div>
 
             {employeePortalSubTab === 'roster' && (
@@ -6218,7 +6208,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search by worker name, role description, or notes..."
+                  placeholder="Search name, job or notes"
                   value={employeeSearchTerm}
                   onChange={(e) => setEmployeeSearchTerm(e.target.value)}
                   className="w-full pl-9 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-slate-450 focus:ring-slate-400 transition-all font-medium text-slate-800"
@@ -6228,7 +6218,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               {/* Department filtering selector */}
               <div className="flex items-center gap-2">
                 <Filter className="h-3.5 w-3.5 text-slate-400" />
-                <span className="text-xs text-slate-500 font-bold">Line Filter:</span>
+                <span className="text-xs text-slate-500 font-bold">Department</span>
                 <select
                   value={employeeDeptFilter}
                   onChange={(e) => setEmployeeDeptFilter(e.target.value)}
@@ -6257,9 +6247,11 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               });
 
               return (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <Paged<Employee> items={filtered} resetKey={`${query}|${employeeDeptFilter}`} size={24}>
+                {(rows, pager) => (<>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filtered.length > 0 ? (
-                    filtered.map(emp => {
+                    rows.map(emp => {
                       const initials = emp.name.split(' ').map(s => s[0]).join('').toUpperCase().slice(0, 2);
                       
                       // Assign color based on department text hash or specific matches
@@ -6301,7 +6293,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             {/* Role / Subtitle */}
                             <div className="space-y-1 text-xs">
                               <div className="flex items-baseline gap-1.5">
-                                <span className="text-slate-400 font-bold text-[10px] uppercase tracking-wider">Role Title:</span>
+                                <span className="text-slate-400 font-bold text-[10px] uppercase tracking-wider">Job:</span>
                                 <span className="text-slate-700 font-medium">{emp.role || 'General Operator'}</span>
                               </div>
 
@@ -6335,7 +6327,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                           {/* Actions edit and delete */}
                           <div className="flex items-center gap-2 pt-3 border-t border-slate-50 justify-end">
                             <span className="text-[9px] text-slate-400 font-mono font-medium block mr-auto">
-                              Registered: {emp.createdAt ? emp.createdAt.split('T')[0] : '—'}
+                              Added: {emp.createdAt ? emp.createdAt.split('T')[0] : '—'}
                             </span>
                             <button
                               onClick={() => openEditEmployeeModal(emp)}
@@ -6350,10 +6342,11 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                   if (onDeleteEmployee) onDeleteEmployee(emp.id);
                                 }
                               }}
-                              className="p-1 px-2.5 bg-rose-50 border border-rose-100 hover:bg-rose-105 text-rose-600 font-bold text-[10px] rounded-lg cursor-pointer flex items-center gap-1 transition-all"
+                              aria-label={`Delete ${emp.name}`}
+                              title="Delete"
+                              className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
                             >
-                              <Trash2 className="h-3 w-3" />
-                              <span>Delete</span>
+                              <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
                         </div>
@@ -6362,11 +6355,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   ) : (
                     <div className="col-span-1 md:col-span-3 text-center py-16 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-2">
                       <HelpCircle className="h-10 w-10 text-slate-400 mx-auto" />
-                      <p className="text-sm font-bold text-slate-700">No employees match filters</p>
-                      <p className="text-xs text-slate-400">Try modifying your search or registry choice.</p>
+                      <p className="text-sm font-bold text-slate-700">No employees found</p>
+                      <p className="text-xs text-slate-400">Change the search or department.</p>
                     </div>
                   )}
                 </div>
+                <Pager {...pager} />
+                </>)}
+                </Paged>
               );
             })()}
               </>
@@ -6378,7 +6374,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                   <div className="bg-emerald-50/75 border border-emerald-200 p-5 rounded-2xl flex flex-col justify-between shadow-xs">
                     <div className="flex justify-between items-start">
-                      <span className="text-[10px] font-black text-emerald-800 uppercase tracking-widest">Came / Present Today</span>
+                      <span className="text-[10px] font-black text-emerald-800 uppercase tracking-widest">Present</span>
                       <span className="text-xs font-mono font-bold text-emerald-600 bg-emerald-100/50 px-2 py-0.5 rounded-full">Present</span>
                     </div>
                     <div className="mt-3">
@@ -6394,7 +6390,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
                   <div className="bg-rose-50/75 border border-rose-200 p-5 rounded-2xl flex flex-col justify-between shadow-xs">
                     <div className="flex justify-between items-start">
-                      <span className="text-[10px] font-black text-rose-800 uppercase tracking-widest">Absent Workers</span>
+                      <span className="text-[10px] font-black text-rose-800 uppercase tracking-widest">Absent</span>
                       <span className="text-xs font-mono font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">Absent</span>
                     </div>
                     <div className="mt-3">
@@ -6409,12 +6405,12 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </span>
                       <span className="text-slate-500 font-bold text-xs ml-2">/ {employees.length} workers</span>
                     </div>
-                    <p className="text-[10px] text-rose-700 mt-2 font-medium">No check-in punches recorded for this date. Excludes Non-Punching staff, Site/Factory Deployment, approved Leave & Medical (managed in HR Portal).</p>
+                    <p className="text-[10px] text-rose-700 mt-2 font-medium">No punch on this date. People on leave, on medical, working at site or who do not punch are not counted.</p>
                   </div>
 
                   <div className="bg-white border border-slate-200 p-5 rounded-2xl flex flex-col justify-between shadow-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Shift Date Target</span>
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Date</span>
                       <Calendar className="h-4 w-4 text-indigo-500" />
                     </div>
                     <div className="mt-3">
@@ -6428,34 +6424,34 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         className="w-full text-xs font-black font-mono bg-slate-50 border border-slate-200 text-slate-800 px-3.5 py-2 rounded-xl focus:outline-none cursor-pointer"
                       />
                     </div>
-                    <p className="text-[10px] text-slate-400 mt-2">Filter statistics list and punches by calendar date.</p>
+                    <p className="text-[10px] text-slate-400 mt-2">Attendance for this day.</p>
                   </div>
                 </div>
 
-                {/* 30-Day Attendance Consistency Trend Chart */}
+                {/* Attendance in the last 30 days Chart */}
                 <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6 font-sans">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-100 pb-4 gap-4">
                     <div className="space-y-1">
                       <h4 className="text-sm font-black text-slate-850 uppercase tracking-wide flex items-center gap-2">
                         <TrendingUp className="h-5 w-5 text-indigo-600 animate-pulse" />
-                        30-Day Attendance Consistency Trend
+                        Attendance in the last 30 days
                       </h4>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        Rolling 30-day labor presence and workforce consistency tracking ending on <span className="font-bold text-slate-700">{selectedPunchDate}</span>.
+                        The 30 days up to <span className="font-bold text-slate-700">{selectedPunchDate}</span>.
                       </p>
                     </div>
                     {/* Insights Summary Pills */}
                     <div className="flex flex-wrap items-center gap-2.5 text-xs">
                       <div className="bg-indigo-50 border border-indigo-100 px-3 py-1.5 rounded-xl flex items-center gap-2">
-                        <span className="text-[9px] font-black text-indigo-700 uppercase tracking-widest leading-none">30-Day Avg Presence Rate</span>
+                        <span className="text-[9px] font-black text-indigo-700 uppercase tracking-widest leading-none">Average</span>
                         <span className="font-mono font-black text-indigo-900 leading-none">{trendStats.avgRate}%</span>
                       </div>
                       <div className="bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-xl flex items-center gap-2">
-                        <span className="text-[9px] font-black text-emerald-700 uppercase tracking-widest leading-none">Peak Day</span>
+                        <span className="text-[9px] font-black text-emerald-700 uppercase tracking-widest leading-none">Highest</span>
                         <span className="font-mono font-black text-emerald-950 leading-none">{trendStats.peakRate}% <span className="text-[10px] font-medium font-sans text-emerald-600">({trendStats.peakDate})</span></span>
                       </div>
                       <div className="bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-xl flex items-center gap-2">
-                        <span className="text-[9px] font-black text-amber-700 uppercase tracking-widest leading-none">Floor Low</span>
+                        <span className="text-[9px] font-black text-amber-700 uppercase tracking-widest leading-none">Lowest</span>
                         <span className="font-mono font-black text-amber-950 leading-none">{trendStats.lowRate}% <span className="text-[10px] font-medium font-sans text-amber-600">({trendStats.lowDate})</span></span>
                       </div>
                     </div>
@@ -6494,20 +6490,20 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{data.date}</p>
                                   <div className="h-px bg-slate-800 my-1" />
                                   <div className="flex justify-between items-center text-xs gap-4">
-                                    <span className="text-slate-400 font-medium">Presence Rate:</span>
+                                    <span className="text-slate-400 font-medium">Present:</span>
                                     <span className="font-extrabold text-indigo-400 font-mono">{data.rate}%</span>
                                   </div>
                                   <div className="flex justify-between items-center text-xs gap-4">
-                                    <span className="text-slate-400 font-medium">Present Workers:</span>
+                                    <span className="text-slate-400 font-medium">People:</span>
                                     <span className="font-semibold text-slate-200 font-mono">{data.present}</span>
                                   </div>
                                   <div className="flex justify-between items-center text-xs gap-4">
-                                    <span className="text-slate-400 font-medium">Registry limit:</span>
+                                    <span className="text-slate-400 font-medium">Out of:</span>
                                     <span className="font-medium text-slate-400 font-mono">{data.total} total</span>
                                   </div>
                                   {data.isSimulated && (
                                     <div className="text-[9px] text-slate-500 italic mt-1 font-sans">
-                                      * Simulated attendance baseline
+                                      No punches this day. This number is an estimate, not real.
                                     </div>
                                   )}
                                 </div>
@@ -6535,18 +6531,16 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     </ResponsiveContainer>
                   </div>
                   <div className="text-[10px] text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between border-t border-slate-50 pt-3.5 gap-2">
-                    <p>💡 <span className="font-semibold text-slate-500">Analysis:</span> Daily attendance rate should ideally hover above <span className="font-extrabold text-slate-600">85%</span> to ensure optimal station floor throughput.</p>
-                    <p className="font-mono text-[9px] text-indigo-500 bg-indigo-50/50 border border-indigo-150 px-2.5 py-0.5 rounded-full font-bold self-start sm:self-auto">PostgreSQL Real-Time Synchronized Logs</p>
+                    <p>💡 <span className="font-semibold text-slate-500">Good level:</span> above <span className="font-extrabold text-slate-600">85%</span> each day.</p>
+                    <p className="font-mono text-[9px] text-indigo-500 bg-indigo-50/50 border border-indigo-150 px-2.5 py-0.5 rounded-full font-bold self-start sm:self-auto">Days with no punches show an estimate, not real attendance.</p>
                   </div>
                 </div>
 
                 {/* Attendance uploads & manual punch entry now live in the HR Portal */}
                 <div className="bg-indigo-50/60 border border-indigo-200 rounded-2xl p-6 text-center space-y-2">
-                  <p className="text-xs font-black text-indigo-700 uppercase tracking-wider">Attendance Overview Only</p>
+                  <p className="text-xs font-black text-indigo-700 uppercase tracking-wider">View only</p>
                   <p className="text-[11px] text-indigo-600 max-w-xl mx-auto">
-                    Uploading daily attendance sheets, Bio Cloud sync, manual punch entry, and the Site/Factory
-                    Deployment list are now managed from the <span className="font-bold">HR Portal → Attendance</span> tab.
-                    This view stays as a read-only snapshot for Management.
+                    To upload or change attendance, open <span className="font-bold">HR Portal → Attendance</span> .
                   </p>
                 </div>
               </div>
@@ -6559,7 +6553,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h4 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
                       <UserPlus className="h-4.5 w-4.5 text-pink-500" />
-                      {editingEmployee ? 'Modify Employee Profile' : 'Register New Employee Roster'}
+                      {editingEmployee ? 'Change employee' : 'Add employee'}
                     </h4>
                     <button
                       onClick={() => setIsEmployeeModalOpen(false)}
@@ -6573,14 +6567,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     {/* Worker name */}
                     <div className="space-y-1">
                       <label className="block text-[10px] font-black text-slate-600 uppercase tracking-wider">
-                        Employee Full Name *
+                        Full name *
                       </label>
                       <input
                         type="text"
                         required
                         value={formEmpName}
                         onChange={(e) => setFormEmpName(e.target.value)}
-                        placeholder="e.g. Marcus Chen"
+                        placeholder="Full name"
                         className="w-full bg-slate-50 border border-slate-205 px-3 py-2 text-xs rounded-xl focus:outline-none focus:ring-1 focus:ring-slate-400 font-bold text-slate-800"
                       />
                     </div>
@@ -6590,7 +6584,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
                           <label className="block text-[10px] font-black text-slate-600 uppercase tracking-wider">
-                            Department Line
+                            Department
                           </label>
                           <button
                             type="button"
@@ -6607,7 +6601,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             required
                             value={formEmpDept}
                             onChange={(e) => setFormEmpDept(e.target.value)}
-                            placeholder="e.g. Administration"
+                            placeholder="Department name"
                             className="w-full bg-slate-50 border border-indigo-200 px-3 py-2 text-xs rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-505 font-bold text-slate-800 animate-fadeIn"
                           />
                         ) : (
@@ -6626,13 +6620,13 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {/* Title/Role */}
                       <div className="space-y-1">
                         <label className="block text-[10px] font-black text-slate-600 uppercase tracking-wider">
-                          Role/Title
+                          Job
                         </label>
                         <input
                           type="text"
                           value={formEmpRole}
                           onChange={(e) => setFormEmpRole(e.target.value)}
-                          placeholder="e.g. Welder Specialist"
+                          placeholder="For example, Welder"
                           className="w-full bg-slate-50 border border-slate-205 px-3 py-2 text-xs rounded-xl focus:outline-none focus:ring-1 focus:ring-slate-400 text-slate-700"
                         />
                       </div>
@@ -6648,7 +6642,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                           type="email"
                           value={formEmpEmail}
                           onChange={(e) => setFormEmpEmail(e.target.value)}
-                          placeholder="marcus@apexpools.com"
+                          placeholder="name@example.com"
                           className="w-full bg-slate-50 border border-slate-205 px-3 py-2 text-xs rounded-xl focus:outline-none focus:ring-1 focus:ring-slate-400 text-slate-700 font-mono"
                         />
                       </div>
@@ -6671,13 +6665,13 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     {/* Technical Notes */}
                     <div className="space-y-1">
                       <label className="block text-[10px] font-black text-slate-600 uppercase tracking-wider">
-                        Remarks / Shift Notes
+                        Notes
                       </label>
                       <textarea
                         rows={2}
                         value={formEmpNotes}
                         onChange={(e) => setFormEmpNotes(e.target.value)}
-                        placeholder="e.g. Covers major laminates inspections"
+                        placeholder="Anything to remember"
                         className="w-full bg-slate-50 border border-slate-205 px-3 py-2 text-xs rounded-xl focus:outline-none focus:ring-1 focus:ring-slate-400 text-slate-700 leading-relaxed"
                       />
                     </div>
@@ -6696,7 +6690,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         className="px-4 py-2 bg-indigo-600 hover:bg-indigo-750 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                       >
                         <Check className="h-4 w-4" />
-                        <span>Save Profile</span>
+                        <span>Save</span>
                       </button>
                     </div>
                   </form>
@@ -6711,7 +6705,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h4 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
                       <SlidersHorizontal className="h-4.5 w-4.5 text-indigo-500" />
-                      Manage Roster Departments
+                      Departments
                     </h4>
                     <button
                       onClick={() => {
@@ -6727,7 +6721,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   {/* Add department form */}
                   <div className="space-y-1 bg-slate-50 p-4 rounded-2xl border border-slate-100">
                     <label className="block text-[10px] font-black text-slate-600 uppercase tracking-wider">
-                      Add Custom Department Name
+                      New department
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -6770,14 +6764,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </button>
                     </div>
                     <span className="text-[9px] text-slate-400 block mt-1 leading-relaxed">
-                      Type department name (e.g. Helpers, Electrician, Driver, Administration, Office Boy) and click Add.
+                      Type a name, then press Add.
                     </span>
                   </div>
 
                   {/* List of currently available departments scroll container */}
                   <div className="space-y-2">
                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
-                      Active Department Registry List
+                      Department list
                     </span>
                     <div className="max-h-60 overflow-y-auto pr-1 space-y-1.5 custom-scrollbar">
                       {allDepartments.map(dept => {
@@ -6805,7 +6799,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                               <span className="font-bold text-slate-800">{dept}</span>
                               <div className="flex items-center gap-1.5">
                                 <span className="text-[9px] text-slate-400 font-medium">
-                                  {employeeCount} registered workers
+                                  {employeeCount} people
                                 </span>
                                 <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded-sm ${
                                   isPreset ? 'bg-slate-100 text-slate-500' : 'bg-indigo-50 text-indigo-600'
@@ -6847,7 +6841,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       }}
                       className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
                     >
-                      Close Department Manager
+                      Close
                     </button>
                   </div>
                 </div>
@@ -6923,29 +6917,18 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
         {activeTab === 'delivery' && (
           <div className="space-y-5 animate-fadeIn">
             {/* Sub-tabs for Delivery: Confirm Delivery / Delivery Planner / Delivery Report */}
-            <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-100 shadow-sm">
-              {([
-                { id: 'confirm', label: 'Confirm Delivery', icon: Truck },
-                { id: 'planner', label: 'Delivery Planner', icon: CalendarClock },
-                { id: 'report', label: 'Delivery Report', icon: FileSpreadsheet },
-              ] as const).map(sub => {
-                const SubIcon = sub.icon;
-                const isActive = deliverySubTab === sub.id;
-                return (
-                  <button
-                    key={sub.id}
-                    onClick={() => setDeliverySubTab(sub.id)}
-                    className={`flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl border transition-colors ${
-                      isActive
-                        ? 'bg-primary-600 text-white border-primary-600'
-                        : 'border-slate-200 text-slate-500 hover:bg-slate-50'
-                    }`}
-                  >
-                    <SubIcon className={`h-3.5 w-3.5 ${isActive ? 'text-teal-400' : 'text-slate-400'}`} />
-                    {sub.label}
-                  </button>
-                );
-              })}
+            <div className="bg-white border border-slate-200 rounded-xl px-3">
+              <PageTabs
+                label="Delivery pages"
+                idPrefix="delivery-tab"
+                active={deliverySubTab}
+                onChange={id => setDeliverySubTab(id as typeof deliverySubTab)}
+                tabs={[
+                  { id: 'confirm', label: 'Mark as delivered' },
+                  { id: 'planner', label: 'Plan delivery dates' },
+                  { id: 'report', label: 'Delivery report' },
+                ]}
+              />
             </div>
 
             {deliverySubTab === 'confirm' && (
@@ -6955,10 +6938,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-3">
               <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                 <Truck className="h-4 w-4 text-blue-500" />
-                Pool Delivery
+                Pool delivery
               </h3>
               <p className="text-xs text-slate-400">
-                Pick a pool, close out whatever stages are still open (Done or Carry on site), then confirm delivery. Pools with fewer remaining stages are listed first.
+                Choose a pool. Say how each open stage was finished, then confirm. Pools closest to finished are first.
               </p>
               <div className="relative">
                 <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -6973,7 +6956,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
               <div className="space-y-1.5 max-h-[480px] overflow-y-auto pr-1">
                 {deliveryMatchingPools.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-8">No undelivered pools match your search.</p>
+                  <p className="text-xs text-slate-400 text-center py-8">No pools found.</p>
                 ) : (
                   deliveryMatchingPools.map((pool) => {
                     const isSelected = deliverySelectedPoolId === pool.id;
@@ -7011,14 +6994,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               {!deliverySelectedPool ? (
                 <div className="py-24 text-center">
                   <Truck className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                  <span className="text-xs text-slate-400">Select a pool from the list to close it out for delivery</span>
+                  <span className="text-xs text-slate-400">Choose a pool from the list</span>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
                       <h4 className="text-sm font-bold text-slate-800">
-                        Delivering Pool <span className="font-mono text-blue-600">{deliverySelectedPool.poolNo}</span>
+                        Delivering <span className="font-mono text-blue-600">{deliverySelectedPool.poolNo}</span>
                       </h4>
                       <span className="text-xs text-slate-400">{deliverySelectedPool.projectName}</span>
                     </div>
@@ -7030,10 +7013,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   </div>
 
                   {getRemainingStages(deliverySelectedPool).length === 0 ? (
-                    <p className="text-xs text-slate-400 py-4">All stages are already signed off for this pool — just confirm below to mark it delivered.</p>
+                    <p className="text-xs text-slate-400 py-4">All stages are approved. Confirm below to mark it as delivered.</p>
                   ) : (
                     <div className="space-y-2">
-                      <span className="text-xs font-bold text-slate-600">Remaining stages — choose how each was closed out:</span>
+                      <span className="text-xs font-bold text-slate-600">Stages still open. How was each one finished?</span>
                       {getRemainingStages(deliverySelectedPool).map(s => (
                         <div key={s.id} className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-100 bg-slate-50">
                           <span className="text-xs font-semibold text-slate-700">{s.name}</span>
@@ -7129,10 +7112,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-3">
               <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                 <Edit2 className="h-4 w-4 text-blue-500" />
-                Pool Details Editor
+                Edit a pool
               </h3>
               <p className="text-xs text-slate-400">
-                Search a pool, then edit its type, dimensions, shape, orientation, or notes. Useful for backfilling pool type on pools created before that field existed.
+                Change the type, size, shape, direction or notes of a pool.
               </p>
               <div className="relative">
                 <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -7184,12 +7167,12 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               {!editorForm ? (
                 <div className="py-24 text-center">
                   <Edit2 className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                  <span className="text-xs text-slate-400">Select a pool from the list to edit its details</span>
+                  <span className="text-xs text-slate-400">Choose a pool from the list</span>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <h4 className="text-sm font-bold text-slate-800">Editing Pool Details</h4>
+                    <h4 className="text-sm font-bold text-slate-800">Edit pool</h4>
                     {onUpdatePool ? (
                       editorSaveMsg && (
                         <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
@@ -7281,7 +7264,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
                   <div className="rounded-2xl border-2 border-dashed border-rose-200 bg-rose-50/50 p-4 space-y-2">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-black text-rose-600 uppercase tracking-wider">⚠ Force Correct Stage (use only if stuck)</span>
+                      <span className="text-[10px] font-black text-rose-600 uppercase tracking-wider">Move a stuck pool</span>
                     </div>
                     <p className="text-[11px] text-rose-700/80 leading-snug">
                       If QC approved this pool but it's still sitting in its old stage's active list,
@@ -7304,7 +7287,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         disabled={!onUpdatePool}
                         className="text-xs font-bold px-4 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
                       >
-                        Force Set
+                        Move pool
                       </button>
                     </div>
                     {forceStageMsg && (
@@ -7348,7 +7331,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="border-b border-slate-100 pb-2 flex items-center justify-between">
                   <h3 className="text-sm font-black text-slate-700 tracking-wider flex items-center gap-2 uppercase">
                     <ShieldCheck className="h-5 w-5 text-indigo-500" />
-                    Quality Control Inspectors
+                    Quality inspectors
                   </h3>
                   <span className="text-[10px] uppercase font-mono px-2 py-0.5 bg-slate-50 text-slate-500 rounded font-black">
                     {inspectors.length} active
@@ -7424,19 +7407,19 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
                 {/* Inline form to append inspector */}
                 <form onSubmit={handleAddNewInspector} className="pt-3 border-t border-slate-100 space-y-2.5">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Register New Quality Inspector</p>
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Add an inspector</p>
                   <div className="grid grid-cols-2 gap-2.5">
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Insp. Kevin S."
+                      placeholder="Name"
                       value={newInspectorName}
                       onChange={(e) => setNewInspectorName(e.target.value)}
                       className="w-full bg-white border border-slate-200 text-xs px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
                     <input
                       type="text"
-                      placeholder="e.g. Mosaic QA Specialist"
+                      placeholder="Job title"
                       value={newInspectorTitle}
                       onChange={(e) => setNewInspectorTitle(e.target.value)}
                       className="w-full bg-white border border-slate-200 text-xs px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -7447,7 +7430,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     className="w-full bg-primary-600 text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 hover:bg-primary-700 transition-colors cursor-pointer font-sans"
                   >
                     <UserPlus className="h-3.5 w-3.5 text-indigo-400" />
-                    Add Inspector to Registry
+                    Add inspector
                   </button>
                 </form>
               </div>
@@ -7457,7 +7440,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="border-b border-slate-100 pb-2 flex items-center justify-between">
                   <h3 className="text-sm font-black text-slate-700 tracking-wider flex items-center gap-2 uppercase">
                     <Briefcase className="h-5 w-5 text-indigo-500" />
-                    Production Engineers (Pool Builders)
+                    Production engineers
                   </h3>
                   <span className="text-[10px] uppercase font-mono px-2 py-0.5 bg-slate-50 text-slate-500 rounded font-black">
                     {engineers.length} active
@@ -7533,19 +7516,19 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
                 {/* Inline form to append engineer */}
                 <form onSubmit={handleAddNewEngineer} className="pt-3 border-t border-slate-100 space-y-2.5">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Register New Production Engineer</p>
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Add an engineer</p>
                   <div className="grid grid-cols-2 gap-2.5">
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Eng. Full Name"
+                      placeholder="Name"
                       value={newEngineerName}
                       onChange={(e) => setNewEngineerName(e.target.value)}
                       className="w-full bg-white border border-slate-200 text-xs px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
                     <input
                       type="text"
-                      placeholder="e.g. Process Layout Specialist"
+                      placeholder="Job title"
                       value={newEngineerTitle}
                       onChange={(e) => setNewEngineerTitle(e.target.value)}
                       className="w-full bg-white border border-slate-200 text-xs px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -7556,7 +7539,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     className="w-full bg-primary-600 text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 hover:bg-primary-700 transition-colors cursor-pointer font-sans"
                   >
                     <UserPlus className="h-3.5 w-3.5 text-indigo-400" />
-                    Add Engineer to Registry
+                    Add engineer
                   </button>
                 </form>
               </div>
@@ -7571,10 +7554,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="border-b border-slate-100 pb-2">
                   <h3 className="text-sm font-black text-slate-700 tracking-wider flex items-center gap-2 uppercase">
                     <Users className="h-5 w-5 text-indigo-500" />
-                    Rename Workshop Teams
+                    Teams
                   </h3>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Select a manufacturing stage and rename any of its active labor squads dynamically.
+                    Choose a section, then add, rename or remove its teams.
                   </p>
                 </div>
 
@@ -7582,7 +7565,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="space-y-3">
                   <div>
                     <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
-                      Choose Department Line:
+                      Section
                     </label>
                     <select
                       value={setupStageFilter}
@@ -7603,15 +7586,15 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   {/* Create New Team Inline Form */}
                   <div className="bg-slate-50 p-4 rounded-xl border border-dashed border-slate-200 mt-2 space-y-2">
                     <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none">
-                      + Add New Workteam To Chosen Stage:
+                      Add a team to this section
                     </p>
                     <div className="flex gap-2">
                       <input
                         type="text"
                         value={newTeamNameState}
                         onChange={(e) => setNewTeamNameState(e.target.value)}
-                        placeholder="e.g. Al Ain Crew, Team 4"
-                        className="flex-1 bg-white border border-slate-200 px-3 py-1.5 text-xs rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
+                        placeholder="Team name"
+                        className="flex-1 min-w-0 bg-white border border-slate-200 px-3 py-1.5 text-xs rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
                       />
                       <button
                         type="button"
@@ -7682,7 +7665,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                 <button
                                   onClick={() => handleDeleteTeam(team.id)}
                                   className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent rounded transition-all cursor-pointer"
-                                  title="Remove Labor Squad"
+                                  title="Remove team"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -7701,10 +7684,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="border-b border-slate-100 pb-2">
                   <h3 className="text-sm font-black text-slate-700 tracking-wider flex items-center gap-2 uppercase">
                     <FolderPlus className="h-5 w-5 text-indigo-500" />
-                    Rename Global Projects
+                    Rename a project
                   </h3>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Directly updates the project title across all active pool records, histories, and audit ledgers.
+                    The new name shows everywhere the project is used.
                   </p>
                 </div>
 
@@ -7741,7 +7724,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                             <div>
                               <p className="font-extrabold text-slate-800">{project}</p>
                               <p className="text-[10px] text-slate-400 font-semibold">
-                                {pools.filter(p => p.projectName === project).length} active hulls in manufacturing pipeline
+                                {pools.filter(p => p.projectName === project).length} pools
                               </p>
                             </div>
                             <button
@@ -7771,24 +7754,26 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
         {activeTab === 'audit_logs' && (
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
             <h3 className="text-sm font-black text-slate-500 uppercase tracking-widest border-b border-slate-100 pb-2 mb-4">
-              Shop Floor Activity Ledger (Real time)
+              History of factory work
             </h3>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-slate-10 border-slate-100 text-slate-400 font-bold">
-                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">TIME</th>
-                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">POOL</th>
-                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">TYPE</th>
-                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">LINE STEP</th>
-                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">DISPATCH EVENT</th>
-                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">OPERATOR</th>
-                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">NOTES</th>
+                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">Time</th>
+                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">Pool</th>
+                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">Type</th>
+                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">Stage</th>
+                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">What happened</th>
+                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">Who</th>
+                    <th className="py-3 px-2 font-mono uppercase tracking-widest text-[10px]">Notes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-105 divide-slate-50">
-                  {logs.slice().reverse().map((log) => {
+                  <Paged<ActivityLog> items={[...logs].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())} resetKey="">
+                  {(rows, pager) => (<>
+                  {rows.map((log) => {
                     let typeBadge = (
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-705 text-slate-700 border">
                         Created
@@ -7797,25 +7782,25 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     if (log.type === 'STAGE_STARTED') {
                       typeBadge = (
                         <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-100">
-                          START TIMERS
+                          Started
                         </span>
                       );
                     } else if (log.type === 'STAGE_FINISHED') {
                       typeBadge = (
                         <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-orange-50 text-orange-705 text-orange-700 border border-orange-100">
-                          SENT FOR QA
+                          Sent to Quality
                         </span>
                       );
                     } else if (log.type === 'APPROVED') {
                       typeBadge = (
                         <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-100">
-                          QA CLEAR PASS
+                          Approved
                         </span>
                       );
                     } else if (log.type === 'REJECTED') {
                       typeBadge = (
                         <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-100">
-                          QA REWORK FLAG
+                          Rejected
                         </span>
                       );
                     }
@@ -7823,7 +7808,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     return (
                       <tr key={log.id} className="hover:bg-slate-50/55 transition-colors text-[11px]">
                         <td className="py-3 px-2 font-mono text-[10px] text-slate-400 whitespace-nowrap">
-                          {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          {new Date(log.timestamp).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                         </td>
                         <td className="py-3 px-2 font-bold text-slate-800">
                           {log.projectName} <span className="font-mono text-slate-400 font-bold ml-1">({log.poolNo})</span>
@@ -7848,6 +7833,9 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       </tr>
                     );
                   })}
+                  {pager.pageCount > 1 && <tr><td colSpan={7}><Pager {...pager} /></td></tr>}
+                  </>)}
+                  </Paged>
                 </tbody>
               </table>
             </div>
@@ -7867,11 +7855,11 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="space-y-2">
                   <span className="text-[10px] font-black uppercase tracking-wider bg-primary-50 px-2.5 py-1 rounded-full text-primary-700">
-                    Google Workspace Cloud Integration
+                    Google Drive
                   </span>
-                  <h3 className="text-xl font-extrabold tracking-tight">Enterprise ERP Backups & Travelers Hub</h3>
+                  <h3 className="text-xl font-extrabold tracking-tight">Backups</h3>
                   <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
-                    Synchronize real-time manufacturing states, pool registrations, and workforce records directly to your Google Drive account. Backups are stored securely in a dedicated <code className="bg-slate-100 px-1 py-0.5 rounded text-primary-700 font-mono text-[10px]">MAT_Plastic_Travelers</code> folder.
+                    Save a copy of your data to Google Drive, in the folder <code className="bg-slate-100 px-1 py-0.5 rounded text-primary-700 font-mono text-[10px]">MAT_Plastic_Travelers</code> folder.
                   </p>
                 </div>
 
@@ -7894,14 +7882,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         <p className="text-[10px] text-slate-500 mt-1 leading-none">{googleUser.email}</p>
                         <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-semibold mt-1.5">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          Vault Synchronized
+                          Connected
                         </span>
                       </div>
                     </div>
                   ) : (
                     <div className="text-center p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                      <span className="text-xs font-semibold text-slate-600 block mb-1">Backup Vault Offline</span>
-                      <span className="text-[10px] text-slate-500 block">Sign-in needed to activate sync features</span>
+                      <span className="text-xs font-semibold text-slate-600 block mb-1">Not connected</span>
+                      <span className="text-[10px] text-slate-500 block">Sign in to use Google Drive</span>
                     </div>
                   )}
                 </div>
@@ -7932,21 +7920,21 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="space-y-4">
                     <h4 className="text-sm font-black text-slate-500 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-2">
                       <HardDrive className="h-4 w-4 text-slate-400" />
-                      Take Cloud Snapshot
+                      Back up to Google Drive
                     </h4>
 
                     <div className="bg-slate-50 border border-slate-150 rounded-xl p-4 text-xs space-y-2.5 text-slate-600">
-                      <p className="font-bold text-slate-800">ERP State Elements Included:</p>
+                      <p className="font-bold text-slate-800">What is saved</p>
                       <ul className="list-disc list-inside space-y-1 font-mono text-[10.5px]">
-                        <li>{pools.length} Pools Specifications</li>
-                        <li>{teams.length} Factory Workforce Teams</li>
-                        <li>{logs.length} Dispatch Activity Logs</li>
-                        <li>{inspectors.length} QA Inspectors</li>
-                        <li>{engineers.length} Release Engineers</li>
+                        <li>{pools.length} Pools</li>
+                        <li>{teams.length} Teams</li>
+                        <li>{logs.length} History</li>
+                        <li>{inspectors.length} Quality inspectors</li>
+                        <li>{engineers.length} Production engineers</li>
                         <li>+ Store, production, QC &amp; HR data ({BACKUP_DOC_IDS.length} lists)</li>
                       </ul>
                       <p className="border-t border-slate-200/50 pt-2 text-[10.5px] italic text-slate-400">
-                        Generates a robust, single-file schema payload. Highly available for state rollback matching compliance.
+                        Everything goes into one file that you can restore later.
                       </p>
                     </div>
                   </div>
@@ -7966,17 +7954,17 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {localBackupStatus === 'saving' ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Mailing metadata payload</span>
+                          <span>Saving</span>
                         </>
                       ) : localBackupStatus === 'success' ? (
                         <>
                           <CheckCircle2 className="h-4.5 w-4.5" />
-                          <span>Snapshot Stored Safely!</span>
+                          <span>Backup saved</span>
                         </>
                       ) : (
                         <>
                           <Cloud className="h-4.5 w-4.5" />
-                          <span>Push ERP Sync Snapshot</span>
+                          <span>Back up now</span>
                         </>
                       )}
                     </button>
@@ -7991,10 +7979,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     <div className="border-t border-slate-100 pt-4 mt-4 space-y-3">
                       <p className="text-[11px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                         <HardDrive className="h-3.5 w-3.5 text-slate-400" />
-                        Local Machine storage
+                        Save on this computer
                       </p>
                       <p className="text-[10px] text-slate-400 leading-normal">
-                        Export database snapshot manually to a local JSON file to protect your data without cloud auth.
+                        Save a backup file on this computer. No Google sign in needed.
                       </p>
                       
                       <div className="grid grid-cols-2 gap-2">
@@ -8010,7 +7998,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         <label className="block text-center select-none">
                           <span className="py-2 bg-white hover:bg-slate-50 text-slate-600 rounded-xl font-bold text-xs font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-dashed border-slate-300 h-full">
                             <Plus className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                            <span>Load Draft</span>
+                            <span>Restore from file</span>
                           </span>
                           <input
                             type="file"
@@ -8030,7 +8018,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="flex items-center justify-between border-b border-slate-50 pb-2">
                     <h4 className="text-sm font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                       <Cloud className="h-4.5 w-4.5 text-cyan-500" />
-                      Backup Vault Storage Explorer
+                      Saved backups
                     </h4>
                     <button
                       type="button"
@@ -8038,7 +8026,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       onClick={fetchGoogleDriveFiles}
                       className="px-2.5 py-1 text-[10px] uppercase font-bold border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer text-slate-500 font-mono"
                     >
-                      {driveLoading ? "Syncing..." : "Scan Directory"}
+                      {driveLoading ? "Syncing..." : "Refresh list"}
                     </button>
                   </div>
 
@@ -8056,7 +8044,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         <span className="font-semibold">{restoreMessage || "Reading backup snapshot payload..."}</span>
                       </div>
                       <span className="font-mono text-[9px] font-bold bg-white/50 px-1.5 py-0.5 rounded">
-                        RESTORE ENGINE
+                        Restore
                       </span>
                     </div>
                   )}
@@ -8064,13 +8052,13 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   {driveLoading ? (
                     <div className="text-center py-20">
                       <Loader2 className="h-8 w-8 animate-spin text-cyan-500 mx-auto mb-2" />
-                      <p className="text-xs font-bold text-slate-500 font-mono">Syncing securely with Google Workspace...</p>
+                      <p className="text-xs font-bold text-slate-500 font-mono">Loading from Google Drive...</p>
                       <p className="text-[10px] text-slate-400 mt-1">Retrieving file manifests and parent index</p>
                     </div>
                   ) : googleFiles.length === 0 ? (
                     <div className="text-center py-16 border-2 border-slate-100 border-dashed rounded-xl bg-slate-50/50">
                       <Cloud className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-                      <p className="text-xs font-extrabold text-slate-500">Your Google Drive Vault is empty</p>
+                      <p className="text-xs font-extrabold text-slate-500">No backups in Google Drive yet</p>
                       <p className="text-[10px] text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
                         To see backups appear here, push a new "ERP Sync Snapshot" card or print shop traveler slips and push them directly to your drive.
                       </p>
@@ -8080,10 +8068,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="border-b border-slate-100 text-slate-400 font-bold">
-                            <th className="py-2.5 px-2 font-mono uppercase tracking-widest text-[9.5px]">File Spec & Type</th>
-                            <th className="py-2.5 px-2 font-mono uppercase tracking-widest text-[9.5px]">Uploaded Stamp</th>
+                            <th className="py-2.5 px-2 font-mono uppercase tracking-widest text-[9.5px]">File</th>
+                            <th className="py-2.5 px-2 font-mono uppercase tracking-widest text-[9.5px]">Date</th>
                             <th className="py-2.5 px-2 font-mono uppercase tracking-widest text-[9.5px]">Size</th>
-                            <th className="py-2.5 px-2 text-right font-mono uppercase tracking-widest text-[9.5px]">Vault Actions</th>
+                            <th className="py-2.5 px-2 text-right font-mono uppercase tracking-widest text-[9.5px]">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -8095,11 +8083,11 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                   <div className="flex items-center gap-2 max-w-[280px]">
                                     {isJson ? (
                                       <span className="px-1.5 py-0.5 rounded text-[8.5px] font-black uppercase tracking-wide bg-blue-50 text-blue-700 border border-blue-150 shrink-0">
-                                        ERP JSON SNAPSHOT
+                                        Backup
                                       </span>
                                     ) : (
                                       <span className="px-1.5 py-0.5 rounded text-[8.5px] font-black uppercase tracking-wide bg-teal-50 text-teal-700 border border-teal-150 shrink-0">
-                                        TRAVELER TEXT
+                                        Pool slip
                                       </span>
                                     )}
                                     <span className="font-bold text-slate-800 truncate" title={file.name}>
@@ -8121,7 +8109,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                       className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-mono font-bold text-[9px] uppercase border border-emerald-205 rounded-lg transition-colors cursor-pointer inline-block"
                                       title="Load this data backup to restore ERP states"
                                     >
-                                      Load State
+                                      Restore
                                     </button>
                                   )}
                                   {isJson && (
@@ -8168,18 +8156,18 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="bg-white rounded-2xl border border-slate-100 p-8 text-center flex flex-col justify-between shadow-xs">
                   <div className="space-y-4">
                     <Cloud className="h-12 w-12 text-slate-350 mx-auto animate-pulse" />
-                    <h4 className="text-base font-extrabold text-slate-800 tracking-tight">Connect Your Google Vault Service</h4>
+                    <h4 className="text-base font-extrabold text-slate-800 tracking-tight">Connect Google Drive</h4>
                     <p className="text-xs text-slate-450 leading-relaxed max-w-sm mx-auto">
-                      Access your Google Drive folders to backup daily snapshots and print traveler slips directly into your safe cloud folders.
+                      Save backups and pool slips in your Google Drive.
                     </p>
                     
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-left space-y-1.5 text-amber-900">
                       <p className="text-[11px] font-bold flex items-center gap-1.5 uppercase tracking-wide">
                         <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        Popup Blocked or Cookie Notice:
+                        Sign in window does not open?
                       </p>
                       <p className="text-[10px] text-amber-800 leading-normal">
-                        Browsers block Google popups inside embedded previews. If authorization does not open, click the <strong>"Open in New Tab"</strong> icon at the top right of the preview toolbar and sign in there!
+                        If the Google window does not open, press <strong>"Open in New Tab"</strong> at the top right and sign in there.
                       </p>
                     </div>
                   </div>
@@ -8191,7 +8179,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs font-mono uppercase tracking-wide rounded-xl shadow-md cursor-pointer transition-all flex items-center justify-center gap-2"
                     >
                       <Cloud className="h-4.5 w-4.5 text-indigo-200" />
-                      <span>Authorize Vault Connection</span>
+                      <span>Connect Google Drive</span>
                     </button>
                   </div>
                 </div>
@@ -8200,19 +8188,19 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div className="bg-white rounded-2xl border border-slate-100 p-8 text-center flex flex-col justify-between shadow-xs">
                   <div className="space-y-4">
                     <HardDrive className="h-12 w-12 text-slate-350 mx-auto" />
-                    <h4 className="text-base font-extrabold text-slate-800 tracking-tight">Local Machine Storage Hub (No Auth)</h4>
+                    <h4 className="text-base font-extrabold text-slate-800 tracking-tight">Save on this computer</h4>
                     <p className="text-xs text-slate-455 leading-relaxed max-w-sm mx-auto">
-                      Download current factory state schema to your device as a JSON document instantly. Perfect safe backup alternative option.
+                      Save a backup file on this computer. No Google sign in needed.
                     </p>
                     
                     <div className="bg-slate-50 border border-slate-150 rounded-xl p-3 text-xs space-y-2 text-slate-600 text-left">
-                      <p className="font-bold text-slate-800">Local JSON Payload includes:</p>
+                      <p className="font-bold text-slate-800">The file includes:</p>
                       <ul className="list-disc list-inside space-y-0.5 text-[10.5px] font-mono text-slate-500">
                         <li>{pools.length} Pools specs</li>
                         <li>{teams.length} Workteams</li>
                         <li>{logs.length} Log ledgers</li>
-                        <li>{inspectors.length} QA Inspectors</li>
-                        <li>{engineers.length} Release Engineers</li>
+                        <li>{inspectors.length} Quality inspectors</li>
+                        <li>{engineers.length} Production engineers</li>
                       </ul>
                     </div>
                   </div>
@@ -8224,13 +8212,13 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-slate-200"
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
-                      <span>Export JSON</span>
+                      <span>Save backup file</span>
                     </button>
 
                     <label className="block text-center select-none">
                       <span className="py-2.5 bg-white hover:bg-slate-50 text-indigo-700 rounded-xl font-bold text-xs font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-dashed border-indigo-300 h-full">
                         <Plus className="h-3.5 w-3.5 text-indigo-500 animate-pulse" />
-                        <span>Load JSON</span>
+                        <span>Restore from file</span>
                       </span>
                       <input
                         type="file"
@@ -8256,10 +8244,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               <div className="border-b border-slate-100 pb-3">
                 <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
                   <ShieldAlert className="h-5 w-5 text-amber-500 animate-pulse" />
-                  Terminal Station & Device Lockdown
+                  Lock this device to one page
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Enforce strict role-based access control. Lock this browser or floor terminal down so workers can only view and enter data for their specific station or group.
+                  Use this on a shared factory computer or tablet, so workers can only open the page they need.
                 </p>
               </div>
 
@@ -8298,7 +8286,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       }}
                       className="px-3 py-1.5 bg-amber-600 font-bold text-white rounded hover:bg-amber-700 transition cursor-pointer"
                     >
-                      Unlock Full Navigation
+                      Unlock this device
                     </button>
                   </div>
                 </div>
@@ -8307,28 +8295,28 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
-                        Target Station Role:
+                        Page to show
                       </label>
                       <select
                         value={lockRole}
                         onChange={(e) => setLockRole(e.target.value as any)}
                         className="w-full bg-slate-50 border border-slate-200 text-xs font-bold px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500"
                       >
-                        <option value="stage_worker">Stage Shop Floor Portal</option>
-                        <option value="dual_worker_trolley">🔒 Dual Lock: Shop Floor + Trolley Ledger</option>
-                        <option value="trolley_prod">Trolley Production Ledger</option>
-                        <option value="planning_department">Planning Department Portal</option>
-                        <option value="quality_inspector">Quality Control Panel</option>
+                        <option value="stage_worker">Shop Floor</option>
+                        <option value="dual_worker_trolley">Shop Floor and Trolley Production</option>
+                        <option value="trolley_prod">Trolley Production</option>
+                        <option value="planning_department">Planning</option>
+                        <option value="quality_inspector">Quality</option>
                         <option value="production_engineer">Production Engineer</option>
                         <option value="section_dashboard">Section TV Display</option>
                         <option value="factory_entrance">Factory Entrance TV</option>
-                        <option value="management">Management Center Portal</option>
+                        <option value="management">Management</option>
                       </select>
                     </div>
 
                     <div>
                       <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
-                        Security Unpin Password:
+                        PIN to unlock
                       </label>
                       <input
                         type="text"
@@ -8345,14 +8333,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     <div className="grid grid-cols-2 gap-4 animate-fadeIn">
                       <div>
                         <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
-                          Enforce Stage Lock:
+                          Section
                         </label>
                         <select
                           value={lockStageId}
                           onChange={(e) => setLockStageId(e.target.value as StageId | 'all_stages')}
                           className="w-full bg-slate-50 border border-slate-200 text-xs font-bold px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
                         >
-                          <option value="all_stages">🔓 Allow Swapping All Stages (Fully Adjustable)</option>
+                          <option value="all_stages">All sections</option>
                           {STAGES.map(s => (
                             <option key={s.id} value={s.id}>{s.name} Stage</option>
                           ))}
@@ -8362,14 +8350,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                       {lockStageId !== 'all_stages' ? (
                         <div>
                           <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
-                            Enforce Sub-Team Workseat (Optional):
+                            Team (optional)
                           </label>
                           <select
                             value={lockTeamId}
                             onChange={(e) => setLockTeamId(e.target.value)}
                             className="w-full bg-slate-50 border border-slate-200 text-xs font-bold px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
                           >
-                            <option value="">-- Let Operator Select On Duty --</option>
+                            <option value="">Any team</option>
                             {teams.filter(t => t.stageId === lockStageId).map(t => (
                               <option key={t.id} value={t.id}>{t.name} (Force assigned)</option>
                             ))}
@@ -8388,7 +8376,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="bg-slate-50 p-4 rounded-xl text-slate-500 text-[11px] leading-relaxed border border-slate-100 flex gap-2">
                     <Info className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Operational Constraint Warning:</strong> Enabling lockdown disables site-wide navigation links. Workers on this terminal cannot click to other roles or clear state without entering the security unpin PIN.
+                      <strong>Please note:</strong> After you lock this device, other pages cannot be opened without the PIN.
                     </span>
                   </div>
 
@@ -8397,7 +8385,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     className="w-full bg-blue-605 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs py-3 rounded-lg border border-transparent shadow shadow-blue-900/10 hover:shadow-indigo-900/10 transition-all cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <ShieldAlert className="h-4 w-4 text-amber-300 animate-pulse" />
-                    <span>Engage Dynamic Station Lockdown</span>
+                    <span>Lock this device</span>
                   </button>
                 </form>
               )}
@@ -8408,18 +8396,18 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               <div className="border-b border-slate-100 pb-3">
                 <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
                   <Trash2 className="h-5 w-5 text-rose-500 animate-pulse" />
-                  Manufacturing Data Master Reset
+                  Delete data
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Start fresh with custom client specifications or erase diagnostic data.
+                  Be careful. These buttons remove real factory records.
                 </p>
               </div>
 
               <div className="space-y-4 text-xs">
                 <div className="p-4 bg-rose-50/55 rounded-xl border border-rose-100/85 space-y-2 text-rose-950">
-                  <p className="font-extrabold uppercase text-[10px] tracking-wide text-rose-800">Clear Older Projects & Start Clean Slate</p>
+                  <p className="font-extrabold uppercase text-[10px] tracking-wide text-rose-800">Delete everything</p>
                   <p className="leading-relaxed text-[11px]">
-                    This tool allows plant managers to erase all historic pools, Event dispatch logs, floor audit reports, and active manufacturing shells permanently from both local cache & Firebase Cloud Firestore.
+                    Removes all pools, history and reports for good. This cannot be undone.
                   </p>
                   <button
                     type="button"
@@ -8430,16 +8418,16 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     }}
                     className="mt-2 w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-lg transition-all cursor-pointer text-xs"
                   >
-                    Delete All Data & Start Fresh
+                    Delete all data
                   </button>
                 </div>
 
                 <div className="p-4 bg-amber-50/70 rounded-xl border border-amber-200/85 space-y-2 text-slate-800 text-slate-800">
                   <p className="font-extrabold uppercase text-[10px] tracking-wide text-amber-850 flex items-center gap-1">
-                    <Boxes className="h-4 w-4 text-amber-700" /> Erase All Pool-Related Data (Exclude Personnel)
+                    <Boxes className="h-4 w-4 text-amber-700" /> Delete all pools, keep people and teams
                   </p>
                   <p className="leading-relaxed text-[11px] text-slate-600">
-                    Removes only Pools, Planned Pools, and Project Summary contracts, but **retains** labor teams, active workers, and personnel employees. Safely archived in the Recycle Bin for 3 days.
+                    Removes all pools, plans and projects. Teams and employees stay. You can restore them from the recycle bin for 3 days.
                   </p>
                   <button
                     type="button"
@@ -8450,7 +8438,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     }}
                     className="mt-2 w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-lg transition-all cursor-pointer text-xs flex items-center justify-center gap-1.5"
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Purge Pools & Back Up
+                    <Trash2 className="h-3.5 w-3.5" /> Delete all pools
                   </button>
                 </div>
 
@@ -8459,7 +8447,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="border-b border-slate-200 pb-2 flex items-center justify-between">
                     <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5 font-sans">
                       <Boxes className="h-4 w-4 text-emerald-600 animate-bounce" />
-                      Recycle Bin / Soft-Delete Vault
+                      Recycle bin
                     </h4>
                     <span className="text-[10px] font-mono px-2 py-0.5 bg-slate-200/50 text-slate-700 rounded font-bold">
                       {recycleBin.length} items
@@ -8469,8 +8457,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   {recycleBin.length === 0 ? (
                     <div className="text-center py-6 text-slate-400 space-y-2 bg-white rounded-xl border border-dashed border-slate-200">
                       <Boxes className="h-8 w-8 mx-auto text-slate-300 stroke-1" />
-                      <p className="text-[11px] font-medium text-slate-505 text-slate-500">The Recycle Bin is empty.</p>
-                      <p className="text-[10px] text-slate-405 text-slate-400">Soft-deleted pools & project summaries stay here for 3 days.</p>
+                      <p className="text-[11px] font-medium text-slate-505 text-slate-500">The recycle bin is empty.</p>
+                      <p className="text-[10px] text-slate-405 text-slate-400">Deleted pools and projects stay here for 3 days.</p>
                     </div>
                   ) : (
                     <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
@@ -8516,7 +8504,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                   </span>
                                 </div>
                                 <p className="text-[11.5px] font-bold text-slate-800 break-words leading-tight">{label}</p>
-                                <p className="text-[9.5px] text-slate-400 mt-0.5">Deleted At: {deletedDate.toLocaleString()}</p>
+                                <p className="text-[9.5px] text-slate-400 mt-0.5">Deleted: {deletedDate.toLocaleString()}</p>
                               </div>
                             </div>
                             
@@ -8553,9 +8541,9 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 </div>
 
                 <div className="p-4 bg-slate-50 rounded-xl space-y-2 border border-slate-100 text-slate-600">
-                  <p className="font-extrabold uppercase text-[10px] tracking-wide text-slate-800">Demo Re-Seeding Mode</p>
+                  <p className="font-extrabold uppercase text-[10px] tracking-wide text-slate-800">Load demo data</p>
                   <p className="leading-relaxed text-[11px]">
-                    Replaces all data values with original mock parameters (5 project pools, 12 logs, and factory defaults) to demonstrate workflows instantly to directors or new staff.
+                    Replaces all your real data with made-up examples. Only for a demonstration.
                   </p>
                   <button
                     type="button"
@@ -8566,7 +8554,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                     }}
                     className="mt-2 w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold rounded-lg transition-all cursor-pointer text-xs"
                   >
-                    Re-Seed Initial Demonstration State
+                    Replace everything with demo data
                   </button>
                 </div>
               </div>
@@ -8578,14 +8566,14 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                  <div>
                    <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
                      <Boxes className="h-5 w-5 text-indigo-650 text-indigo-600 animate-pulse" />
-                     Authorized Daily Trolley Production Purger
+                     Delete trolley records
                    </h3>
                    <p className="text-xs text-slate-400 mt-1">
-                     Manage and permanently delete logged trolley production runs. Action is final and synchronized.
+                     Remove a trolley record that was saved by mistake.
                    </p>
                  </div>
                  <span className="text-[10px] bg-red-50 text-red-700 font-mono font-bold px-2.5 py-1 border border-red-100 rounded-md">
-                   🔒 High Security Purging Zone
+                   Management only
                  </span>
                </div>
 
@@ -8596,9 +8584,9 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                        <tr className="border-b border-slate-150 text-slate-400 font-bold uppercase tracking-wider text-[9.5px] font-mono">
                          <th className="py-2.5 px-3">Date</th>
                          <th className="py-2.5 px-3">Team Name</th>
-                         <th className="py-2.5 px-3 text-center">Batch Quantity</th>
-                         <th className="py-2.5 px-3">Executive Notes</th>
-                         <th className="py-2.5 px-3 text-right">Emergency Action</th>
+                         <th className="py-2.5 px-3 text-center">Trolleys</th>
+                         <th className="py-2.5 px-3">Notes</th>
+                         <th className="py-2.5 px-3 text-right">Delete</th>
                        </tr>
                      </thead>
                      <tbody>
@@ -8623,10 +8611,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                  }
                                }}
                                className="p-1 px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded transition font-mono font-bold uppercase text-[9.5px] inline-flex items-center gap-1 cursor-pointer border border-red-100"
-                               title="Authorized deletion"
+                               title="Delete this record"
                              >
                                <Trash2 className="h-3 w-3" />
-                               <span>Purge record</span>
+                               <span>Delete</span>
                              </button>
                            </td>
                          </tr>
@@ -8636,7 +8624,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                  </div>
                ) : (
                  <div className="py-8 text-center text-slate-400 font-mono text-[11px] bg-slate-50 rounded-xl border border-dashed border-slate-100">
-                    No registered trolley production history in database.
+                    No trolley records.
                  </div>
                )}
             </div>
@@ -8647,10 +8635,10 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div>
                   <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
                     <KeyRound className="h-5 w-5 text-indigo-650 text-indigo-600 animate-pulse" />
-                    Authorized Portal Access Passwords & PIN Codes
+                    PIN codes
                   </h3>
                   <p className="text-xs text-slate-400 mt-1 font-medium">
-                    Assign and customize individual login PIN codes / passwords for security gates. Changes are instantly saved permanently in Firebase and synced instantly to the shop floor.
+                    Change the PIN for each page. A new PIN works on all devices straight away.
                   </p>
                 </div>
                 <span className="text-[10px] bg-indigo-50 text-indigo-700 font-mono font-bold px-2.5 py-1 border border-indigo-100 rounded-md">
@@ -8721,7 +8709,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                                }}
                                className="text-[10px] font-bold text-indigo-650 text-indigo-600 hover:text-indigo-800 cursor-pointer underline decoration-dotted"
                              >
-                               Assign New PIN
+                               Save new PIN
                              </button>
                            </>
                          )}
@@ -8748,15 +8736,15 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <div>
                   <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
                     <Cloud className="h-5 w-5 text-indigo-600 animate-bounce" />
-                    Firebase Firestore Cloud Persistence & Environments
+                    Database connection
                   </h3>
                   <p className="text-xs text-slate-400 mt-1 font-medium">
-                    View, fine-tune, or supply custom Firebase client-side SDK API keys and project settings. All changes are written to the server's runtime config and persisted.
+                    For your developer only. Wrong values here can stop the app.
                   </p>
                 </div>
                 <span className="text-[10px] bg-emerald-50 text-emerald-705 text-emerald-700 font-mono font-bold px-2.5 py-1 border border-emerald-100 rounded-md flex items-center gap-1">
                   <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
-                  Cloud State Replicated
+                  Connected
                 </span>
               </div>
 
@@ -8878,7 +8866,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                   <div className="space-y-3">
                     <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1 font-sans">
                       <Lock className="h-4 w-4 text-indigo-600" />
-                      Disaster Recovery Controls
+                      Copy to and from the cloud
                     </h4>
                     <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
                       Configure manual, immediate cloud-sync operations or pull the verified state directly from the Firestore documents to replace local variables.

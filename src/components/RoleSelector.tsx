@@ -429,9 +429,17 @@ export const RoleContextPanel: React.FC<RoleContextPanelProps> = ({
     return (
       <div className="bg-white text-slate-700 rounded-xl border border-slate-200 shadow-sm py-3 px-4 mb-6 flex flex-wrap items-center justify-between gap-4">
         {!stationLock?.isLocked || !stationLock?.stageId ? (
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500">Active section:</span>
-            <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <span className="text-xs font-semibold text-slate-500">Section</span>
+            <select
+              aria-label="Section"
+              value={selectedStageId}
+              onChange={(e) => onChangeStage(e.target.value as StageId)}
+              className="sm:hidden flex-1 min-w-0 bg-white border border-slate-300 rounded-lg text-slate-700 px-3 py-2"
+            >
+              {STAGES.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
+            </select>
+            <div className="hidden sm:flex flex-wrap gap-1.5">
               {STAGES.map((stage) => {
                 const isSelected = selectedStageId === stage.id;
                 return (
@@ -457,7 +465,7 @@ export const RoleContextPanel: React.FC<RoleContextPanelProps> = ({
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500">Active section:</span>
+            <span className="text-xs font-semibold text-slate-500">Section</span>
             <span
               className="px-3 py-1 bg-slate-50 border rounded text-xs font-bold text-slate-900"
               style={{
@@ -473,7 +481,7 @@ export const RoleContextPanel: React.FC<RoleContextPanelProps> = ({
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
             <HardHat className="h-3.5 w-3.5 text-primary-600" />
-            Team assignment:
+            Team
           </span>
           <select
             value={workerTeamId}
@@ -481,7 +489,7 @@ export const RoleContextPanel: React.FC<RoleContextPanelProps> = ({
             onChange={(e) => onChangeWorkerTeam(e.target.value)}
             className="bg-white border border-slate-300 rounded-lg text-xs text-slate-700 px-3 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-75 disabled:cursor-not-allowed"
           >
-            <option value="">-- Choose Team on Floor --</option>
+            <option value="">Choose a team</option>
             {activeStageTeams.map((team) => (
               <option key={team.id} value={team.id}>
                 {team.name} ({team.status === 'IDLE' ? 'Idle' : 'Active'})
@@ -489,7 +497,7 @@ export const RoleContextPanel: React.FC<RoleContextPanelProps> = ({
             ))}
           </select>
           {stationLock?.teamId && (
-            <span className="text-[11px] font-semibold text-amber-600">Assigned device lock</span>
+            <span className="text-[11px] font-semibold text-amber-600">This device is locked to one team</span>
           )}
         </div>
       </div>

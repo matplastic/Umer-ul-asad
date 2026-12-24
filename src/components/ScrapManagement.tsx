@@ -296,13 +296,13 @@ export default function ScrapManagement({ currentUserName = '', canManage = true
   const loading = !(loaded.m && loaded.e && loaded.s);
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = entryOnly
-    ? [{ id: 'entry', label: 'Daily Entry', icon: <Plus size={16} /> }]
+    ? [{ id: 'entry', label: 'Add scrap', icon: <Plus size={16} /> }]
     : [
         { id: 'overview', label: 'Overview', icon: <Boxes size={16} /> },
-        { id: 'entry', label: 'Daily Entry', icon: <Plus size={16} /> },
-        { id: 'history', label: 'Date-wise Report', icon: <CalendarDays size={16} /> },
-        { id: 'sales', label: 'Scrap Sales', icon: <HandCoins size={16} /> },
-        ...(canManage ? [{ id: 'materials' as Tab, label: 'Materials & Cost', icon: <Settings2 size={16} /> }] : []),
+        { id: 'entry', label: 'Add scrap', icon: <Plus size={16} /> },
+        { id: 'history', label: 'Report', icon: <CalendarDays size={16} /> },
+        { id: 'sales', label: 'Sales', icon: <HandCoins size={16} /> },
+        ...(canManage ? [{ id: 'materials' as Tab, label: 'Materials and cost', icon: <Settings2 size={16} /> }] : []),
       ];
 
   return (
@@ -313,8 +313,8 @@ export default function ScrapManagement({ currentUserName = '', canManage = true
         <div className="sm-title">
           <Recycle size={22} />
           <div>
-            <h2>Scrap Management</h2>
-            <p>Production · daily scrap, stock in bin, value wasted and scrap sales</p>
+            <h2>Scrap</h2>
+            <p>Record scrap every day, see what is in the bin, and record sales.</p>
           </div>
         </div>
       </header>
@@ -1421,7 +1421,7 @@ function Materials({
 /* ───────────────────────── Styles ───────────────────────── */
 
 const CSS = `
-.sm-root{--bg:#f4f6f9;--card:#fff;--ink:#1a2333;--muted:#6b7686;--line:#e3e8ef;--brand:#0f5f8a;--brand-d:#0b4a6c;--good:#15803d;--bad:#b91c1c;
+.sm-root{--bg:#f4f6f9;--card:#fff;--ink:#1a2333;--muted:#6b7686;--line:#e3e8ef;--brand:#0f766e;--brand-d:#115e59;--good:#15803d;--bad:#b91c1c;
   font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);padding:16px;border-radius:10px;width:100%;max-width:none;margin:0;align-self:stretch}
 .sm-root *{box-sizing:border-box}
 .sm-header{margin-bottom:12px}

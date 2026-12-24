@@ -601,11 +601,10 @@ export const StageTimelineReport: React.FC<StageTimelineReportProps> = ({ pools,
           <div>
             <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
               <CalendarClock className="h-4 w-4 text-indigo-500" />
-              Stage Timeline Report
+              Stage times
             </h3>
             <p className="text-xs text-slate-400 mt-1 max-w-2xl">
-              How many pools started in each stage, when they finished, the QC result — and for rejected pools, when the rework was restarted and finished.
-              Showing <span className="font-semibold text-slate-600">{rangeText}</span>.
+              When each pool started and finished a stage, and what Quality decided. Showing <span className="font-semibold text-slate-600">{rangeText}</span>.
             </p>
           </div>
           <button
@@ -798,7 +797,7 @@ export const StageTimelineReport: React.FC<StageTimelineReportProps> = ({ pools,
       {/* Detail table */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
-          <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Pool-by-pool timeline</h4>
+          <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Every pool</h4>
           <span className="text-xs text-slate-400">
             {detailRows.length} run{detailRows.length === 1 ? '' : 's'}
             {rejectionAttempts.length > 0 && <> · <span className="text-red-600 font-semibold">{rejectionAttempts.length} rejected</span></>}
@@ -806,7 +805,7 @@ export const StageTimelineReport: React.FC<StageTimelineReportProps> = ({ pools,
           {quickFilters}
         </div>
         <p className="px-4 py-2 text-[11px] text-slate-400 border-b border-slate-100 bg-slate-50/50">
-          A rejected pool restarts immediately, so the rework appears as its own "Rework" row starting at the rejection time.
+          A rejected pool starts again, so its rework has its own row.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">

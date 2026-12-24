@@ -40,3 +40,14 @@ export const Pager: React.FC<PagerProps> = ({ page, pageCount, total, size, onPa
     </div>
   );
 };
+
+/** Pages a list inside JSX: <Paged items={list} resetKey={search}>{(rows, pager) => ...}</Paged> */
+export function Paged<T>({ items, resetKey, size, children }: {
+  items: T[];
+  resetKey: string;
+  size?: number;
+  children: (rows: T[], pager: PagerProps) => React.ReactNode;
+}) {
+  const { rows, pager } = usePager<T>(items, resetKey, size);
+  return <>{children(rows, pager)}</>;
+}

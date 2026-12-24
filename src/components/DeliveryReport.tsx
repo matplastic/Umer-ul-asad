@@ -154,7 +154,7 @@ export function DeliveryReport({ pools }: DeliveryReportProps) {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
             <PackageCheck className="h-4 w-4 text-blue-500" />
-            Delivery Report — Project &amp; Date-wise
+            Delivery report
           </h3>
           <div className="flex items-center gap-2">
             <button

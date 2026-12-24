@@ -106,9 +106,9 @@ export const AutoPrintMaterialSlip: React.FC = () => {
 
       {/* Small on-screen indicator so store staff can see it's working,
           without needing to click anything. */}
-      <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 bg-indigo-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-lg animate-pulse print:hidden">
+      <div className="fixed bottom-20 sm:bottom-4 left-1/2 whitespace-nowrap -translate-x-1/2 z-50 flex items-center gap-2 bg-indigo-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-lg animate-pulse print:hidden">
         <Printer className="h-3.5 w-3.5" />
-        Auto-printing approved request…
+        Printing the approved request…
       </div>
 
       <div id="auto-print-area">

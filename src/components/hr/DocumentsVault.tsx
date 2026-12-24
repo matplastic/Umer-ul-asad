@@ -294,7 +294,7 @@ export const DocumentsVault: React.FC<Props> = ({ employees, user, saveEmployees
         </div>
       </div>
 
-      {filtered.length === 0 ? <Empty text="No documents match. Visa and passport come from the Directory; Emirates ID and labour card from the Employee 360 profile." /> : (
+      {filtered.length === 0 ? <Empty text="No documents match. Visa and passport come from Employees; Emirates ID and labour card from the Employee 360 profile." /> : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[11px] uppercase text-slate-400 border-b border-slate-100">

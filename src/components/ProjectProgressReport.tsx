@@ -568,7 +568,7 @@ export const ProjectProgressReport: React.FC<ProjectProgressReportProps> = ({ po
       <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
         <div className="flex items-center gap-1.5 text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
           <Boxes className="h-3.5 w-3.5" />
-          Report View
+          Choose a report
         </div>
         <div className="flex gap-1.5 flex-wrap">
           <button
@@ -578,7 +578,7 @@ export const ProjectProgressReport: React.FC<ProjectProgressReportProps> = ({ po
               viewMode === 'wip' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <ClipboardList className="h-3.5 w-3.5" /> Current Status (Live Snapshot)
+            <ClipboardList className="h-3.5 w-3.5" /> Where pools are now
           </button>
           <button
             onClick={() => { setViewMode('completions'); setSectionFilter('all'); }}
@@ -587,7 +587,7 @@ export const ProjectProgressReport: React.FC<ProjectProgressReportProps> = ({ po
               viewMode === 'completions' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <CheckCircle2 className="h-3.5 w-3.5" /> Stage Completions (Cumulative, by date)
+            <CheckCircle2 className="h-3.5 w-3.5" /> Stages finished by date
           </button>
           <button
             onClick={() => { setViewMode('summary'); setSectionFilter('all'); }}
@@ -596,17 +596,17 @@ export const ProjectProgressReport: React.FC<ProjectProgressReportProps> = ({ po
               viewMode === 'summary' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <Boxes className="h-3.5 w-3.5" /> Project Summary (Published / Delivered)
+            <Boxes className="h-3.5 w-3.5" /> Planned and delivered
           </button>
         </div>
         <p className="text-[11px] text-slate-400 mt-2">
           {viewMode === 'summary'
             ? 'Per project: Planned (not yet published), Published and Delivered in the selected period, pools currently in production, and all-time totals. Pick Today / Week / Month / Year / Custom, or choose an exact month and year below.'
             : viewMode === 'wip'
-            ? 'Whole-project totals right now — Planning (not yet released), Released to production, where those released pools currently sit stage-by-stage, and Completed. Not affected by the date filter below.'
+            ? 'How many pools of each project are planned, sent to the factory, in each stage, and finished. The dates below do not change this report.'
             : 'How many pools had each stage approved within the selected period (e.g. how many Steel done, how many Primer done), plus releases from Planning and final completions in that window.'}
         </p>
-        <p className="text-[11px] text-indigo-500 mt-1 font-semibold">Click any number in the table to see the exact pool numbers and dates.</p>
+        <p className="text-[11px] text-indigo-500 mt-1 font-semibold">Click a number to see its pools.</p>
       </div>
 
       {/* Filters — both date range and project are visible here, before the
@@ -635,7 +635,7 @@ export const ProjectProgressReport: React.FC<ProjectProgressReportProps> = ({ po
         </div>
         {viewMode === 'wip' && (
           <p className="text-[11px] text-slate-400 self-center">
-            This view is always a live snapshot — the date range above only applies to the Stage Completions view.
+            These dates are only for "Stages finished by date".
           </p>
         )}
       </div>

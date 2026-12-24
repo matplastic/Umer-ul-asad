@@ -170,10 +170,10 @@ export const SuppliersPage: React.FC<Props> = ({ suppliers, incoming, materials,
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-200">
         <div>
           <h3 className="text-sm font-black text-slate-900">Suppliers</h3>
-          <div className="text-[11px] text-slate-500">Your approved vendor list — contacts, payment terms, and how each supplier's deliveries perform at quality inspection.</div>
+          <div className="text-[11px] text-slate-500">Your suppliers, how to reach them, and how often their deliveries pass quality checks.</div>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setShowExcelImport(true)} data-testid="suppliers-import" className="flex items-center gap-1.5 px-3 py-2 bg-sky-700 hover:bg-sky-600 text-white rounded-lg text-xs font-bold cursor-pointer">
+          <button onClick={() => setShowExcelImport(true)} data-testid="suppliers-import" className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold cursor-pointer">
             <Upload className="h-3.5 w-3.5" /> Upload Excel
           </button>
           <button onClick={exportList} data-testid="suppliers-export" className="flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold cursor-pointer">

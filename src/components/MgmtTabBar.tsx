@@ -3,23 +3,39 @@ import { PageTabs } from './ui/PageTabs';
 
 const sections: { label: string; tabs: [string, string][] }[] = [
   { label: 'Overview', tabs: [
-    ['analytics', 'Analytics'], ['projects_portal', 'Projects'],
-    ['pools', 'Pools'], ['daily_progress', 'Daily Progress'],
-    ['team_performance', 'Team Performance'], ['team_search', 'Team Search'],
-    ['project_progress', 'Project Progress'], ['stage_reports', 'Stage Reports'],
-    ['stage_timeline', 'Stage Timeline'], ['daily_production', 'Daily Production'],
+    ['analytics', 'Summary'],
+    ['projects_portal', 'Projects'],
+    ['pools', 'Pools'],
   ] },
-  { label: 'Operations', tabs: [
-    ['shop_floor', 'Shop Floor'], ['warehouse', 'Warehouse'],
-    ['delivery', 'Delivery'], ['site_deliveries', 'Site Deliveries'],
-    ['release_log', 'Release Log'], ['rejection_log', 'Rejection Log'],
-    ['teams', 'Teams'], ['employee_portal', 'Employees'],
+  { label: 'Factory', tabs: [
+    ['shop_floor', 'Shop floor'],
+    ['teams', 'Teams'],
+    ['employee_portal', 'Employees'],
+    ['release_log', 'Pools sent to factory'],
+    ['rejection_log', 'Rejected pools'],
     ['scrap', 'Scrap'],
   ] },
-  { label: 'Admin', tabs: [
-    ['pool_editor', 'Pool Editor'], ['audit_logs', 'Audit Logs'],
-    ['workspace_setup', 'Workspace Setup'], ['google_drive', 'Google Drive'],
-    ['terminal_settings', 'Terminal Settings'], ['online_users', 'Online Users'],
+  { label: 'Delivery', tabs: [
+    ['delivery', 'Pool delivery'],
+    ['site_deliveries', 'Site deliveries'],
+    ['warehouse', 'Warehouse'],
+  ] },
+  { label: 'Reports', tabs: [
+    ['daily_progress', 'Daily progress'],
+    ['daily_production', 'Daily production'],
+    ['project_progress', 'Project progress'],
+    ['stage_reports', 'Stage lists'],
+    ['stage_timeline', 'Stage times'],
+    ['team_performance', 'Team results'],
+    ['team_search', 'Find a team'],
+  ] },
+  { label: 'Settings', tabs: [
+    ['pool_editor', 'Edit a pool'],
+    ['workspace_setup', 'Names and teams'],
+    ['audit_logs', 'History'],
+    ['google_drive', 'Backups'],
+    ['terminal_settings', 'Devices and reset'],
+    ['online_users', 'Online now'],
   ] },
 ];
 
@@ -37,14 +53,14 @@ export default function MgmtTabBar({ activeTab, onChange, onRefresh, isSyncing =
   return (
     <div className="rounded-xl border border-slate-200 bg-white px-3 pt-3">
       <div className="flex flex-wrap items-center gap-2 pb-2">
-        <div className="flex rounded-lg bg-slate-100 p-1">
+        <div className="flex flex-wrap rounded-lg bg-slate-100 p-1">
           {sections.map(section => (
             <button
               key={section.label}
               type="button"
               aria-pressed={section === activeSection}
               onClick={() => onChange(section.tabs[0][0])}
-              className={`rounded-md px-3 sm:px-4 py-1.5 text-sm font-semibold cursor-pointer transition-colors ${section === activeSection ? 'bg-primary-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`rounded-md px-1.5 sm:px-4 py-1.5 text-sm font-semibold cursor-pointer transition-colors ${section === activeSection ? 'bg-primary-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
             >
               {section.label}
             </button>
