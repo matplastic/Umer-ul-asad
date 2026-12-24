@@ -128,7 +128,7 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
       { id: 'holidays', label: 'Holiday Calendar' }, { id: 'reminders', label: 'Expiry Reminders' },
       { id: 'directory', label: 'Employees' }, { id: 'passports', label: 'Passports' },
       { id: 'attendance', label: 'Attendance' }, { id: 'payroll', label: 'Payroll' },
-      { id: 'leave', label: 'Leave' }, { id: 'warnings', label: 'Warnings' },
+      { id: 'leave', label: 'Leave' }, { id: 'leavetracker', label: 'Leave Tracker' }, { id: 'warnings', label: 'Warnings' },
       { id: 'accidents', label: 'Accidents' }, { id: 'medical', label: 'Medical' },
       { id: 'purchases', label: 'Purchases' }, { id: 'reports', label: 'Reports' },
       { id: 'accounts', label: 'Accounts' },
@@ -138,7 +138,7 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
     label: 'HR Administration',
     tabs: [
       { id: 'directory', label: 'Employees' }, { id: 'attendance', label: 'Attendance' },
-      { id: 'leave', label: 'Leave' }, { id: 'warnings', label: 'Warnings' },
+      { id: 'leave', label: 'Leave' }, { id: 'leavetracker', label: 'Leave Tracker' }, { id: 'warnings', label: 'Warnings' },
       { id: 'accidents', label: 'Accidents' }, { id: 'medical', label: 'Medical' },
     ],
   },

@@ -53,6 +53,7 @@ import { EmployeeRelations } from './hr/EmployeeRelations';
 import { Fleet } from './hr/Fleet';
 import { ExcelImportHub } from './hr/ExcelImportHub';
 import { LeaveBalance, LeaveBalanceHint } from './hr/LeaveBalance';
+import { LeaveTracker } from './hr/LeaveTracker';
 import { HolidayCalendar } from './hr/HolidayCalendar';
 import { ExpiryReminders } from './hr/ExpiryReminders';
 import { PayrollCompliance } from './hr/PayrollCompliance';
@@ -68,7 +69,7 @@ import { NameUpdateModal } from './hr/NameUpdateByCode';
 import { DuplicateNamesModal } from './hr/DuplicateNames';
 import { EmployeeSearchSelect } from './hr/EmployeeSearchSelect';
 import { HRSandboxProvider, DemoRecords } from './hr/HRDemo';
-import { useHRCollection, HRRequest, HRHoliday, loanDueIn, NORMAL_OT_RATE, normalOtRateOf, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions, logAudit } from '../lib/hrStore';
+import { useHRCollection, HRRequest, HRHoliday, loanDueIn, NORMAL_OT_RATE, normalOtRateOf, migrateHRSuiteIfNeeded, useOrgLists, mergeOptions, logAudit, LeaveDetails } from '../lib/hrStore';
 import { composeLetter, exportLetterPdf } from '../lib/hrPdf';
 import {
   listUserAccounts, createUserAccount, updateUserAccount,
@@ -88,11 +89,11 @@ import { useTabReset } from '../hooks/useTabReset';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface LeaveRequest {
+interface LeaveRequest extends LeaveDetails {
   id: string;
   employeeId: string;
   employeeName: string;
-  leaveType: 'Annual' | 'Sick' | 'Unpaid' | 'Emergency';
+  leaveType: 'Annual' | 'Sick' | 'Unpaid' | 'Emergency' | 'Other';
   fromDate: string;
   toDate: string;
   days: number;
@@ -234,11 +235,11 @@ interface HRPortalProps {
 }
 
 // The only tabs the HR Administration portal shows.
-const HR_ADMIN_TABS = ['directory', 'attendance', 'leave', 'warnings', 'accidents', 'medical'] as const;
+const HR_ADMIN_TABS = ['directory', 'attendance', 'leave', 'leavetracker', 'warnings', 'accidents', 'medical'] as const;
 // Everything else is shown to HR Administration as a DEMO (sample data, nothing saved).
 const HR_SUITE_TAB_IDS = ['otcalc', 'mastersal', 'wps', 'expenses', 'balance', 'holidays', 'reminders', 'health', 'grid', 'import', 'fleet', 'hrdash', 'emp360', 'docs', 'cases', 'requests', 'safety', 'reviews', 'letters', 'recruit', 'relations', 'settle', 'audit'];
 const HR_DEMO_RECORD_TABS = ['passports', 'payroll', 'purchases', 'reports', 'accounts'];
-const HR_RECORD_TAB_IDS = ['directory', 'passports', 'attendance', 'payroll', 'leave', 'warnings', 'accidents', 'medical', 'purchases', 'reports', 'accounts'];
+const HR_RECORD_TAB_IDS = ['directory', 'passports', 'attendance', 'payroll', 'leave', 'leavetracker', 'warnings', 'accidents', 'medical', 'purchases', 'reports', 'accounts'];
 
 /**
  * The record tabs (Directory, Attendance, …) are written as closures inside HRPortal, so they get a
@@ -1035,7 +1036,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   matchRoster = employees,
 }) => {
   const isAdmin = mode === 'admin';
-  const [activeTab, setActiveTab] = useState<'otcalc' | 'mastersal' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
+  const [activeTab, setActiveTab] = useState<'otcalc' | 'mastersal' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'leavetracker' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
   // HR-managed department list (companies come from App via companyList)
   const { departments: savedDepartments, saveDepartments } = useOrgLists();
   useFavoriteNav(isAdmin ? 'hr_admin' : 'hr_portal', activeTab, setActiveTab);
@@ -5143,6 +5144,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       {activeTab === 'attendance' && <StableTab render={AttendanceTab} />}
       {!isAdmin && activeTab === 'payroll' && <StableTab render={PayrollTab} />}
       {activeTab === 'leave' && <StableTab render={LeaveTab} />}
+      {activeTab === 'leavetracker' && <LeaveTracker employees={employees} leaves={leaves} user={currentUserName} canEditEmployees={!isAdmin} saveLeaves={list => saveLeaves(list as LeaveRequest[])} />}
       {activeTab === 'warnings' && <StableTab render={WarningsTab} />}
       {activeTab === 'accidents' && <StableTab render={AccidentsTab} />}
       {activeTab === 'medical' && <StableTab render={MedicalTab} />}
