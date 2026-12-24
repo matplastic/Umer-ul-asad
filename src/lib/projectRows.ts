@@ -9,7 +9,7 @@ import { STAGES } from '../data/mockData';
 export const projectKey = (name?: string | null): string =>
   (name || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-const poolKey = (p: { projectName: string; poolNo: string }): string =>
+export const poolKey = (p: { projectName: string; poolNo: string }): string =>
   `${projectKey(p.projectName)}||${(p.poolNo || '').trim().toLowerCase()}`;
 
 const isFinished = (p: Pool): boolean => !!p.isDelivered || p.currentStageIndex >= STAGES.length;
