@@ -4547,6 +4547,8 @@ export default function App() {
   // HR opens full width: its own menu replaces the main portal menu. "Exit HR" goes back to
   // Management, or to the first other portal this account may open. An HR-only account (or a
   // locked workstation) has nowhere else to go, so it gets no Exit HR button.
+  // The wall displays keep their own large-type design; every other portal uses ui-skin.css.
+  const isTvDisplay = currentRole === 'factory_entrance' || currentRole === 'section_dashboard';
   const hrFullWidth = (currentRole === 'hr_portal' || currentRole === 'hr_admin') && !isCodeCheckedInWorker;
   const hrExitRole: ViewRole | undefined = (() => {
     if (!hrFullWidth || !loggedInUser || stationLock.isLocked) return undefined;
@@ -4565,6 +4567,7 @@ export default function App() {
         showMenuButton={!isCodeCheckedInWorker}
         workerExit={isCodeCheckedInWorker ? { teamName: teams.find(t => t.id === workerTeamId)?.name || 'Team', onExit: handleWorkerLogout } : undefined}
         onExitPortal={!isCodeCheckedInWorker ? handleLogout : undefined}
+        online={firebaseStatus === 'connected' && pendingWriteCount === 0}
         idleUserId={idleTimeoutEnabled && !isCodeCheckedInWorker ? loggedInUser?.id : null}
       />
 
@@ -4650,7 +4653,7 @@ export default function App() {
                   stationLock.role === 'trolley_prod' ? 'Trolley Production Ledger' :
                   stationLock.role === 'planning_department' ? 'Planning Dept. Portal' :
                   stationLock.role === 'quality_inspector' ? 'Quality Control Panel' :
-                  stationLock.role === 'production_engineer' ? 'Production Eng. Release' :
+                  stationLock.role === 'production_engineer' ? 'Production Engineer' :
                   stationLock.role === 'section_dashboard' ? 'Section TV Display' :
                   stationLock.role === 'factory_entrance' ? 'Factory Entrance TV' :
                   `${STAGES.find(s => s.id === stationLock.stageId)?.name || 'Stage Floor'} Terminal`
@@ -4676,72 +4679,28 @@ export default function App() {
         </div>
       )}
 
-      {/* Simulation Helper banner. In HR it only appears when there is something to know:
-          not connected, or changes still waiting to reach the cloud. */}
-      <div hidden={hrFullWidth && firebaseStatus === 'connected' && pendingWriteCount === 0} className="bg-white border-b border-slate-200 py-2.5 px-4 text-[11px] text-slate-700">
-        <div className="max-w-none mx-auto flex flex-col md:flex-row md:items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="px-2 py-0.5 bg-cyan-50 text-cyan-700 border border-cyan-200 rounded font-bold font-mono text-[10px]">
-              ROLEPLAY SIMULATOR MODE
-            </span>
-            
-            {/* Cloud SQL/Firestore Sync Status Badge */}
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-50 border border-slate-300 font-mono text-[10px]">
-              {firebaseStatus === 'linking' && (
-                <>
-                  <RefreshCw className="h-3 w-3 text-amber-700 animate-spin" />
-                  <span className="text-amber-700">
-                    {((import.meta as any).env?.VITE_API_URL) ? 'Cloud SQL Connecting...' : 'Firestore Connecting...'}
-                  </span>
-                </>
-              )}
-              {firebaseStatus === 'connected' && (
-                <>
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                  <span className="text-emerald-700 font-bold">
-                    {((import.meta as any).env?.VITE_API_URL) ? 'Cloud SQL Synced' : 'Firestore Live Connection'}
-                  </span>
-                </>
-              )}
-              {firebaseStatus === 'error' && (
-                <>
-                  <WifiOff className="h-3 w-3 text-rose-700 shrink-0" />
-                  <span className="text-rose-700 font-bold" title={firebaseError || 'Cloud SQL limited access mode'}>
-                    Local Mode (Backup Only)
-                  </span>
-                </>
-              )}
-            </div>
-
-            {/* DATA-LOSS FIX (v11): visible whenever ANY device-local change
-                hasn't actually reached Firestore yet, independent of the
-                badge above — so a weak-signal write that got queued for
-                retry never silently looks identical to a fully-synced one. */}
-            {pendingWriteCount > 0 && (
-              <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-50 border border-amber-300 font-mono text-[10px]"
-                title="Saved on this device. Retrying automatically until the signal is strong enough to reach the cloud."
-              >
-                <RefreshCw className="h-3 w-3 text-amber-700 animate-spin" />
-                <span className="text-amber-700 font-bold">
-                  {pendingWriteCount} change{pendingWriteCount > 1 ? 's' : ''} syncing...
-                </span>
-              </div>
-            )}
-
-            <span className="text-slate-500 hidden xl:inline">
-              | Switch roles using the portal buttons to test the cross-functional pipeline in real-time.
-            </span>
-          </div>
-
+      {/* Connection notice. Shown only when there is something to know: not connected,
+          or changes on this device still waiting to reach the cloud. When all is well
+          the top bar shows a small "Online" mark instead. */}
+      {(firebaseStatus !== 'connected' || pendingWriteCount > 0) && (
+        <div
+          role="status"
+          title={firebaseStatus === 'error' ? firebaseError || undefined : undefined}
+          className={`flex items-center gap-2 border-b px-4 py-2 text-[13px] font-medium ${
+            firebaseStatus === 'error' ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-amber-50 border-amber-200 text-amber-800'
+          }`}
+        >
+          {firebaseStatus === 'error' ? <WifiOff className="h-4 w-4 shrink-0" /> : <RefreshCw className="h-4 w-4 shrink-0 animate-spin" />}
+          <span>
+            {firebaseStatus === 'error' && 'Not connected. Your work is kept on this device only. '}
+            {firebaseStatus === 'linking' && 'Connecting… '}
+            {pendingWriteCount > 0 && `${pendingWriteCount} change${pendingWriteCount > 1 ? 's' : ''} saved on this device, waiting to be sent.`}
+          </span>
         </div>
-      </div>
+      )}
 
       {/* Central View Dashboard Container */}
-      <main className="flex-1 w-full mx-auto py-6 max-w-none px-2 sm:px-4">
+      <main className={`${isTvDisplay ? '' : 'app-ui '}flex-1 w-full mx-auto pt-4 pb-24 max-w-none px-2 sm:px-4`}>
         {/* One-time upgrade (Mosaic + Grouting merged into one stage): until it
             has been saved, every portal is replaced by this screen so nobody
             works on pools whose stage positions are still in the old format. */}

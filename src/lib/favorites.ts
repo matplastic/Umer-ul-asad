@@ -43,12 +43,12 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
     ],
   },
   planning_department: {
-    label: 'Planning Dept.',
+    label: 'Planning',
     tabs: [
-      { id: 'dashboard', label: 'Dashboard Analytics' }, { id: 'all_projects_portal', label: 'All Projects Portal' },
-      { id: 'monthly_targets', label: 'KPI Targets Scheduler' }, { id: 'registry', label: 'Inventory Registry' },
-      { id: 'quick_launch', label: 'Create / Batch Spawner' }, { id: 'direct_stage_portal', label: 'Direct Stage & Status Updater' },
-      { id: 'roles', label: 'Roles' }, { id: 'pool_manager', label: 'Delete Any Pool' },
+      { id: 'dashboard', label: 'Dashboard' }, { id: 'all_projects_portal', label: 'Projects' },
+      { id: 'monthly_targets', label: 'Monthly targets' }, { id: 'registry', label: 'Pool register' },
+      { id: 'quick_launch', label: 'Add pools' }, { id: 'direct_stage_portal', label: 'Change stage' },
+      { id: 'roles', label: 'Inspectors and engineers' }, { id: 'pool_manager', label: 'Delete pools' },
     ],
   },
   quality_inspector: {
@@ -60,7 +60,7 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
     ],
   },
   store: {
-    label: 'Store Portal',
+    label: 'Store',
     tabs: [
       { id: 'key', label: 'Key Materials' }, { id: 'inventory', label: 'Inventory' },
       { id: 'reorder', label: 'Reorder' }, { id: 'assets', label: 'Company Assets' },

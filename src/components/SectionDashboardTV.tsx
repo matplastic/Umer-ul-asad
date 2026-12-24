@@ -350,7 +350,7 @@ export const SectionDashboardTV: React.FC<SectionDashboardTVProps> = ({ pools, t
             <div className="text-center py-16 bg-slate-50/50 border border-dashed border-slate-100 rounded-2xl">
               <FolderDot className="h-10 w-10 text-slate-3 w-10 text-slate-300 mx-auto mb-2" />
               <p className="text-sm font-bold text-slate-600">No pools match filters inside this stage</p>
-              <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Try selecting a different project or subsection, or registering pools at the Production Eng. workstation.</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Try selecting a different project or subsection, or registering pools in the Production Engineer portal.</p>
             </div>
           ) : (
             <div className="overflow-x-auto border border-slate-100 rounded-xl">
