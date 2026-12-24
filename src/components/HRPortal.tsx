@@ -12,6 +12,7 @@ import { exportTablePdf } from '../lib/exportUtils';
 import { dbGetEmployeePunchesInRange } from '../lib/firebaseService';
 import { localDateStr, localDayOf } from '../lib/localDate';
 import { applyListChanges } from '../lib/listMerge';
+import { hrAdminCanSee, HR_ADMIN_BADGE_PREFIX } from '../lib/hrAdminMask';
 import { chartTokens, chartAxisDefaults } from '../lib/chartTokens';
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
@@ -207,6 +208,8 @@ interface HRPurchaseRequest {
 
 interface HRPortalProps {
   employees: Employee[];
+  /** Everyone, used only to recognise the people in an uploaded sheet. Given when `employees` is a shortened list. */
+  matchRoster?: Employee[];
   employeePunches: EmployeePunch[];
   onSaveEmployee: (emp: Employee) => void;
   onDeleteEmployee: (id: string) => void;
@@ -348,8 +351,10 @@ interface ImportPreviewRow {
 // Adds brand-new employees fully from the sheet, and for employees already in
 // the system only fills in fields that are currently EMPTY — it never
 // overwrites data that's already there.
-const EmployeeExcelImportModal = ({ employees, onImport, onClose }: {
+const EmployeeExcelImportModal = ({ employees, canEdit, onImport, onClose }: {
   employees: Employee[];
+  /** Rows for badge numbers this portal may not edit are skipped and counted. */
+  canEdit?: (badge: string) => boolean;
   onImport: (rows: Employee[]) => void | Promise<void>;
   onClose: () => void;
 }) => {
@@ -359,6 +364,7 @@ const EmployeeExcelImportModal = ({ employees, onImport, onClose }: {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [skipped, setSkipped] = useState(0);
 
   const buildPreview = (rawHeaders: string[], rows: string[][]) => {
     const headers = rawHeaders.map(h => String(h || '').trim().toLowerCase().replace(/[\s_\-\.]/g, ''));
@@ -383,6 +389,7 @@ const EmployeeExcelImportModal = ({ employees, onImport, onClose }: {
 
     const previewRows: ImportPreviewRow[] = [];
     const seenInFile = new Set<string>();
+    let skippedRows = 0;
 
     rows.forEach((cells, i) => {
       if (!cells || cells.length === 0) return;
@@ -401,6 +408,8 @@ const EmployeeExcelImportModal = ({ employees, onImport, onClose }: {
         (rawBadge && emp.id.toLowerCase() === rawBadge.toLowerCase()) ||
         (rawName && emp.name.toLowerCase().replace(/\s/g, '') === rawName.toLowerCase().replace(/\s/g, ''))
       );
+
+      if (canEdit && !canEdit(matched ? matched.id : rawBadge)) { skippedRows++; return; }
 
       const incoming: Partial<Employee> = {
         department: get(deptIdx) || undefined,
@@ -462,6 +471,7 @@ const EmployeeExcelImportModal = ({ employees, onImport, onClose }: {
     });
 
     setPreview(previewRows);
+    setSkipped(skippedRows);
     setError(null);
   };
 
@@ -583,9 +593,10 @@ const EmployeeExcelImportModal = ({ employees, onImport, onClose }: {
               <span>File: <span className="font-mono font-bold text-slate-700">{fileName}</span></span>
               <span className="text-amber-700 font-bold">{updateCount} to update</span>
               <span className="text-emerald-700 font-bold">{addCount} to add</span>
+              {skipped > 0 && <span className="text-slate-500 font-bold">{skipped} skipped (badge does not start with {HR_ADMIN_BADGE_PREFIX})</span>}
             </div>
             {preview.length === 0 ? (
-              <p className="text-center py-8 text-slate-400 text-sm">Nothing to import — every row already matches complete existing records.</p>
+              <p className="text-center py-8 text-slate-400 text-sm">{skipped > 0 ? 'Nothing to import for the employees this portal can edit.' : 'Nothing to import — every row already matches complete existing records.'}</p>
             ) : (
               <div className="max-h-80 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
                 {preview.map(row => (
@@ -649,10 +660,12 @@ const StatCard = ({ icon, label, value, sub, color }: {
 // BadgeNumber, EmployeeName, AttendanceDate, ActualCheckIn, ActualCheckOut,
 // DayOff, CheckInDeviceName (case/spacing-insensitive header matching).
 const AttendanceUploadPanel = ({
-  employees, selectedDate, onDateDetected,
+  employees, partialView = false, selectedDate, onDateDetected,
   onAddEmployeePunchesBulk, onAddEmployeesBulk, onDeleteEmployeePunchesByDate,
 }: {
   employees: Employee[];
+  /** True when the screen shows only some employees, while a sheet still covers everyone. */
+  partialView?: boolean;
   selectedDate: string;
   onDateDetected: (date: string) => void;
   onAddEmployeePunchesBulk?: (punches: EmployeePunch[]) => void;
@@ -822,7 +835,7 @@ const AttendanceUploadPanel = ({
         </h4>
         {onDeleteEmployeePunchesByDate && (
           <button
-            onClick={() => { if (window.confirm(`Clear all punches saved for ${fmtDate(selectedDate)}?`)) onDeleteEmployeePunchesByDate(selectedDate); }}
+            onClick={() => { if (window.confirm(`Clear all punches saved for ${fmtDate(selectedDate)}?${partialView ? '\n\nThis clears the day for ALL employees, including those not shown in this portal.' : ''}`)) onDeleteEmployeePunchesByDate(selectedDate); }}
             className="text-[11px] font-bold text-rose-500 hover:text-rose-700 flex items-center gap-1 cursor-pointer"
           ><Trash2 className="h-3 w-3" /> Clear punches for {fmtDate(selectedDate)}</button>
         )}
@@ -1019,6 +1032,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   onChangeEmployeeBadge,
   mode = 'executive',
   onExitHR,
+  matchRoster = employees,
 }) => {
   const isAdmin = mode === 'admin';
   const [activeTab, setActiveTab] = useState<'otcalc' | 'mastersal' | 'wps' | 'expenses' | 'balance' | 'holidays' | 'reminders' | 'health' | 'grid' | 'import' | 'fleet' | 'recruit' | 'settle' | 'relations' | 'hrdash' | 'emp360' | 'docs' | 'cases' | 'requests' | 'safety' | 'reviews' | 'letters' | 'audit' | 'directory' | 'passports' | 'attendance' | 'payroll' | 'leave' | 'warnings' | 'accidents' | 'medical' | 'purchases' | 'reports' | 'accounts'>(() => readSavedTab(mode) as any);
@@ -1096,12 +1110,20 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     });
   };
 
+  // HR Administration only sees records of the employees it may see. The full lists stay in state, and
+  // an edit made on the shortened list is applied to the full one, so hidden records are never lost.
+  const visibleRecords = <T extends { employeeId: string }>(list: T[]): T[] =>
+    isAdmin ? list.filter(r => hrAdminCanSee(r.employeeId)) : list;
+  const withHidden = <T,>(all: T[], shown: T[], next: T[]): T[] =>
+    isAdmin ? applyListChanges(all, shown, next) as T[] : next;
+
   // ── Site/Factory Deployed staff (excluded from absent list) ──
-  const [siteDeployed, setSiteDeployed] = useState<SiteDeployedEntry[]>(() => {
+  const [allSiteDeployed, setSiteDeployed] = useState<SiteDeployedEntry[]>(() => {
     try { return JSON.parse(localStorage.getItem('hr_site_deployed') || '[]'); } catch { return []; }
   });
+  const siteDeployed = useMemo(() => visibleRecords(allSiteDeployed), [allSiteDeployed, isAdmin]);
   const saveSiteDeployed = (list: SiteDeployedEntry[]) => {
-    return saveSharedList(siteDeployed, list, setSiteDeployed, 'hr_site_deployed', dbSaveHRSiteDeployed, 'site deployment');
+    return saveSharedList(allSiteDeployed, withHidden(allSiteDeployed, siteDeployed, list), setSiteDeployed, 'hr_site_deployed', dbSaveHRSiteDeployed, 'site deployment');
   };
 
   // ── Purchase Requests (office / accommodation items) ──
@@ -1113,19 +1135,21 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   };
 
   // ── Leave state ──
-  const [leaves, setLeaves] = useState<LeaveRequest[]>(() => {
+  const [allLeaves, setLeaves] = useState<LeaveRequest[]>(() => {
     try { return JSON.parse(localStorage.getItem('hr_leaves') || '[]'); } catch { return []; }
   });
+  const leaves = useMemo(() => visibleRecords(allLeaves), [allLeaves, isAdmin]);
   const saveLeaves = (l: LeaveRequest[]) => {
-    return saveSharedList(leaves, l, setLeaves, 'hr_leaves', dbSaveHRLeaves, 'leave');
+    return saveSharedList(allLeaves, withHidden(allLeaves, leaves, l), setLeaves, 'hr_leaves', dbSaveHRLeaves, 'leave');
   };
 
   // ── Warnings state ──
-  const [warnings, setWarnings] = useState<Warning[]>(() => {
+  const [allWarnings, setWarnings] = useState<Warning[]>(() => {
     try { return JSON.parse(localStorage.getItem('hr_warnings') || '[]'); } catch { return []; }
   });
+  const warnings = useMemo(() => visibleRecords(allWarnings), [allWarnings, isAdmin]);
   const saveWarnings = (w: Warning[]) => {
-    return saveSharedList(warnings, w, setWarnings, 'hr_warnings', dbSaveHRWarnings, 'warning');
+    return saveSharedList(allWarnings, withHidden(allWarnings, warnings, w), setWarnings, 'hr_warnings', dbSaveHRWarnings, 'warning');
   };
 
   // ── Payroll state ──
@@ -1137,19 +1161,21 @@ export const HRPortal: React.FC<HRPortalProps> = ({
   };
 
   // ── Accident state ──
-  const [accidents, setAccidents] = useState<AccidentReport[]>(() => {
+  const [allAccidents, setAccidents] = useState<AccidentReport[]>(() => {
     try { return JSON.parse(localStorage.getItem('hr_accidents') || '[]'); } catch { return []; }
   });
+  const accidents = useMemo(() => visibleRecords(allAccidents), [allAccidents, isAdmin]);
   const saveAccidents = (a: AccidentReport[]) => {
-    return saveSharedList(accidents, a, setAccidents, 'hr_accidents', dbSaveHRAccidents, 'accident report');
+    return saveSharedList(allAccidents, withHidden(allAccidents, accidents, a), setAccidents, 'hr_accidents', dbSaveHRAccidents, 'accident report');
   };
 
   // ── Medical state ──
-  const [medicals, setMedicals] = useState<MedicalRecord[]>(() => {
+  const [allMedicals, setMedicals] = useState<MedicalRecord[]>(() => {
     try { return JSON.parse(localStorage.getItem('hr_medicals') || '[]'); } catch { return []; }
   });
+  const medicals = useMemo(() => visibleRecords(allMedicals), [allMedicals, isAdmin]);
   const saveMedicals = (m: MedicalRecord[]) => {
-    return saveSharedList(medicals, m, setMedicals, 'hr_medicals', dbSaveHRMedicals, 'medical record');
+    return saveSharedList(allMedicals, withHidden(allMedicals, medicals, m), setMedicals, 'hr_medicals', dbSaveHRMedicals, 'medical record');
   };
 
   // ── Load HR data from Firestore on mount, then stay live-synced ──
@@ -1163,12 +1189,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       // Never let an empty Firestore read blank out data already showing
       // from the local cache — only apply results that have data, or apply
       // an empty result if the cache was already empty too.
-      if (l.length > 0 || leaves.length === 0) { setLeaves(l); try { localStorage.setItem('hr_leaves', JSON.stringify(l)); } catch {} }
-      if (w.length > 0 || warnings.length === 0) { setWarnings(w); try { localStorage.setItem('hr_warnings', JSON.stringify(w)); } catch {} }
+      if (l.length > 0 || allLeaves.length === 0) { setLeaves(l); try { localStorage.setItem('hr_leaves', JSON.stringify(l)); } catch {} }
+      if (w.length > 0 || allWarnings.length === 0) { setWarnings(w); try { localStorage.setItem('hr_warnings', JSON.stringify(w)); } catch {} }
       if (p.length > 0 || payroll.length === 0) { setPayroll(p); try { localStorage.setItem('hr_payroll', JSON.stringify(p)); } catch {} }
-      if (a.length > 0 || accidents.length === 0) { setAccidents(a); try { localStorage.setItem('hr_accidents', JSON.stringify(a)); } catch {} }
-      if (m.length > 0 || medicals.length === 0) { setMedicals(m); try { localStorage.setItem('hr_medicals', JSON.stringify(m)); } catch {} }
-      if (sd.length > 0 || siteDeployed.length === 0) { setSiteDeployed(sd); try { localStorage.setItem('hr_site_deployed', JSON.stringify(sd)); } catch {} }
+      if (a.length > 0 || allAccidents.length === 0) { setAccidents(a); try { localStorage.setItem('hr_accidents', JSON.stringify(a)); } catch {} }
+      if (m.length > 0 || allMedicals.length === 0) { setMedicals(m); try { localStorage.setItem('hr_medicals', JSON.stringify(m)); } catch {} }
+      if (sd.length > 0 || allSiteDeployed.length === 0) { setSiteDeployed(sd); try { localStorage.setItem('hr_site_deployed', JSON.stringify(sd)); } catch {} }
       if (pr.length > 0 || purchaseRequests.length === 0) { setPurchaseRequests(pr); try { localStorage.setItem('hr_purchase_requests', JSON.stringify(pr)); } catch {} }
     }).catch(err => console.error('[HRPortal] Failed to load HR data from Firestore:', err));
 
@@ -1212,6 +1238,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     const [companyFilter, setCompanyFilter] = useState('All');
     const [editEmp, setEditEmp] = useState<Partial<Employee> | null>(null);
     const [showForm, setShowForm] = useState(false);
+    const [addingNew, setAddingNew] = useState(false);   // the badge number can only be typed for a new employee
     const [showManageCompanies, setShowManageCompanies] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
     const [showNameUpdate, setShowNameUpdate] = useState(false);
@@ -1280,8 +1307,17 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
     const handleSave = () => {
       if (!editEmp?.name || !editEmp?.department) return;
+      if (isAdmin && !hrAdminCanSee(editEmp.id)) {
+        hrToast(`The badge number must start with ${HR_ADMIN_BADGE_PREFIX}`, 'err');
+        return;
+      }
+      const badge = (editEmp.id || '').trim();
+      if (addingNew && badge && matchRoster.some(e => e.id.trim().toLowerCase() === badge.toLowerCase())) {
+        hrToast(`Badge number ${badge} is already used by another employee`, 'err');
+        return;
+      }
       onSaveEmployee({
-        id: editEmp.id || uid(),
+        id: (addingNew ? badge : editEmp.id) || uid(),
         name: editEmp.name,
         department: editEmp.department,
         role: editEmp.role || null,
@@ -1334,7 +1370,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                       </span>
                     </div>
                     <button
-                      onClick={() => { setEditEmp(emp); setShowForm(true); }}
+                      onClick={() => { setEditEmp(emp); setAddingNew(false); setShowForm(true); }}
                       className="text-xs font-bold text-violet-600 hover:text-violet-800 whitespace-nowrap"
                     >
                       Update
@@ -1401,7 +1437,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               <Building2 className="h-4 w-4" /> Companies &amp; Departments
             </button>
             <button
-              onClick={() => { setEditEmp({}); setShowForm(true); }}
+              onClick={() => { setEditEmp({}); setAddingNew(true); setShowForm(true); }}
               className="flex items-center gap-2 bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors"
             >
               <Plus className="h-4 w-4" /> Add Employee
@@ -1425,7 +1461,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
 
         {showImportModal && (
           <EmployeeExcelImportModal
-            employees={employees}
+            employees={matchRoster}
+            canEdit={isAdmin ? hrAdminCanSee : undefined}
             onImport={(rows) => onAddEmployeesBulk?.(rows)}
             onClose={() => setShowImportModal(false)}
           />
@@ -1471,7 +1508,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-black text-slate-800">{editEmp?.id ? 'Edit Employee' : 'Register Employee'}</h3>
+                <h3 className="font-black text-slate-800">{addingNew ? 'Register Employee' : 'Edit Employee'}</h3>
                 <button onClick={() => { setShowForm(false); setEditEmp(null); }}>
                   <X className="h-5 w-5 text-slate-400 hover:text-slate-600" />
                 </button>
@@ -1479,17 +1516,17 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="text-xs font-semibold text-slate-500 block mb-1">
-                    Badge / ID Number {editEmp?.id ? '' : '(matches the badge machine — e.g. F0001)'}
+                    Badge / ID Number {addingNew ? '(matches the badge machine — e.g. F0001)' : ''}
                   </label>
                   <input
                     type="text"
                     value={editEmp?.id || ''}
-                    disabled={!!editEmp?.id}
+                    disabled={!addingNew}
                     placeholder="e.g. F0001"
                     onChange={e => setEditEmp(prev => ({ ...prev, id: e.target.value }))}
                     className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:bg-slate-50 disabled:text-slate-400"
                   />
-                  {editEmp?.id && <p className="text-[10px] text-slate-400 mt-1">Badge number can't be changed after registration — it's used to match attendance sheet imports.</p>}
+                  {!addingNew && <p className="text-[10px] text-slate-400 mt-1">Badge number can't be changed after registration — it's used to match attendance sheet imports.</p>}
                 </div>
                 {[
                   { label: 'Full Name *', key: 'name', type: 'text' },
@@ -1693,7 +1730,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
                   <td className="px-4 py-3">
                     <div className="flex gap-1">
                       <button
-                        onClick={() => { setEditEmp(emp); setShowForm(true); }}
+                        onClick={() => { setEditEmp(emp); setAddingNew(false); setShowForm(true); }}
                         className="p-1.5 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
                       ><Edit2 className="h-4 w-4" /></button>
                       <button
@@ -2047,7 +2084,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       let cancelled = false;
       setLoadingDatePunches(true);
       dbGetEmployeePunchesInRange(dateFilter, dateFilter)
-        .then(punches => { if (!cancelled) setDatePunchesOverride(punches); })
+        .then(punches => { if (!cancelled) setDatePunchesOverride(isAdmin ? punches.filter(p => hrAdminCanSee(p.employeeId)) : punches); })
         .catch(err => {
           console.error('AttendanceTab: failed to fetch punches for selected date', err);
           if (!cancelled) setDatePunchesOverride(null); // fall back to in-memory data below
@@ -2470,7 +2507,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         ) : (
         <>
         <AttendanceUploadPanel
-          employees={employees}
+          employees={matchRoster}
+          partialView={isAdmin}
           selectedDate={dateFilter}
           onDateDetected={(d) => setDateFilter(d)}
           onAddEmployeePunchesBulk={onAddEmployeePunchesBulk}

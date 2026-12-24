@@ -11,6 +11,7 @@
 //
 // NEVER returned to the AI: passport / Emirates ID / labour card numbers, IBAN, phone numbers, addresses.
 // ───────────────────────────────────────────────────────────
+import { hrAdminCanSee } from './hrAdminMask';
 import type { ActivityLog, ChecklistTemplate, Employee, EmployeePunch, Pool, StageId, Team, ViewRole } from '../types';
 import { STAGES, canonicalStageId, getDualGroupForIndex } from '../data/mockData';
 import { localDayOf } from './localDate';
@@ -458,7 +459,7 @@ async function attendance(d: AssistantData, a: any): Promise<ToolOutcome> {
   ]);
   const q = norm(a.name_or_badge);
   const prof = new Map(profiles.map((p) => [p.id, p]));
-  const people = d.employees.filter((e) => !inactive(prof.get(e.id)) && (!q || norm(e.id) === q || norm(e.name).includes(q)));
+  const people = d.employees.filter((e) => (d.role !== 'hr_admin' || hrAdminCanSee(e.id)) && !inactive(prof.get(e.id)) && (!q || norm(e.id) === q || norm(e.name).includes(q)));
   if (!people.length) return { result: { error: `No employee matches "${a.name_or_badge}".` } };
   const inOn = new Set(punches.filter((p) => p.punchType === 'IN').map((p) => `${p.employeeId}|${p.date}`));
   const sheetDays = new Set(punches.map((p) => p.date));
