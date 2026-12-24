@@ -239,7 +239,9 @@ interface HRPortalProps {
 }
 
 // The only tabs the HR Administration portal shows.
-const HR_ADMIN_TABS = ['followup', 'directory', 'attendance', 'leave', 'leavetracker', 'warnings', 'accidents', 'medical'] as const;
+const HR_ADMIN_TABS = ['directory', 'attendance', 'leave', 'warnings', 'accidents', 'medical'] as const;
+// Screens only HR Executive has: not in the HR Administration menu, search or saved tab.
+const HR_EXECUTIVE_ONLY_TABS = ['followup', 'leavetracker'];
 // Everything else is shown to HR Administration as a DEMO (sample data, nothing saved).
 const HR_SUITE_TAB_IDS = ['otcalc', 'mastersal', 'wps', 'expenses', 'holidays', 'reminders', 'health', 'grid', 'import', 'fleet', 'hrdash', 'emp360', 'docs', 'cases', 'requests', 'safety', 'reviews', 'letters', 'recruit', 'relations', 'settle', 'audit'];
 const HR_DEMO_RECORD_TABS = ['passports', 'payroll', 'purchases', 'reports', 'accounts'];
@@ -258,7 +260,7 @@ const StableTab: React.FC<{ render: () => React.ReactElement | null }> = ({ rend
 const tabStorageKey = (mode: string) => `hr_active_tab_${mode}`;
 const readSavedTab = (mode: string): string => {
   const valid = [...HR_RECORD_TAB_IDS, ...HR_SUITE_TAB_IDS];
-  try { const v = sessionStorage.getItem(tabStorageKey(mode)); if (v && valid.includes(v)) return v; } catch { /* storage blocked */ }
+  try { const v = sessionStorage.getItem(tabStorageKey(mode)); if (v && valid.includes(v) && !(mode === 'admin' && HR_EXECUTIVE_ONLY_TABS.includes(v))) return v; } catch { /* storage blocked */ }
   return mode === 'admin' ? 'directory' : 'hrdash';
 };
 
@@ -2369,11 +2371,11 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             onClick={() => setAttSubTab('daily')}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide cursor-pointer transition-colors ${attSubTab === 'daily' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}
           >Daily Attendance</button>
-          <button
+          {!isAdmin && <button
             onClick={() => setAttSubTab('register')}
             data-testid="attendance-register-tab"
             className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide cursor-pointer transition-colors flex items-center gap-1.5 ${attSubTab === 'register' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}
-          ><FileSpreadsheet className="h-3.5 w-3.5" /> Month Register</button>
+          ><FileSpreadsheet className="h-3.5 w-3.5" /> Month Register</button>}
           <button
             onClick={() => setAttSubTab('trends')}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide cursor-pointer transition-colors flex items-center gap-1.5 ${attSubTab === 'trends' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}
@@ -2389,7 +2391,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         </div>
 
         {attSubTab === 'register' ? (
-          <MonthRegister employees={employees} leaves={leaves} medicals={medicals} siteDeployed={siteDeployed} holidays={hrHolidaysC.items} profiles={profileById} user={currentUserName} showOrg={!isAdmin} />
+          <MonthRegister employees={employees} leaves={leaves} medicals={medicals} siteDeployed={siteDeployed} holidays={hrHolidaysC.items} profiles={profileById} user={currentUserName} showOrg />
         ) : attSubTab === 'employeeReport' ? (
           <EmployeeAttendanceReport
             employees={employees}
@@ -2570,7 +2572,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
           </div>
         )}
 
-        {!loadingDatePunches && !dayUploaded && !isSelectedDateOff && (
+        {!isAdmin && !loadingDatePunches && !dayUploaded && !isSelectedDateOff && (
           <div className="bg-amber-50 rounded-xl border border-amber-200 px-4 py-3 flex items-center gap-2.5 text-sm text-amber-900">
             <AlertTriangle className="h-4 w-4 shrink-0" /> No attendance is uploaded for {fmtDate(dateFilter)} yet, so nobody is counted as absent.
           </div>
@@ -2977,10 +2979,11 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       .filter(l => !term || l.employeeName.toLowerCase().includes(term) || l.employeeId.toLowerCase().includes(term));
     const { rows: pageRows, pager } = usePager<LeaveRequest>(filtered, `${statusFilter}|${term}`);
 
-    const problem = leaveRequestProblem(leaves, form.employeeId || '', form.fromDate || '', form.toDate || '');
-    // Who else of the same department is away on these days (HR Administration has no departments, so everyone is counted there).
+    // HR Administration keeps the plain leave list and form.
+    const problem = isAdmin ? null : leaveRequestProblem(leaves, form.employeeId || '', form.fromDate || '', form.toDate || '');
+    // Who else of the same department is away on these days.
     const alsoAway = (() => {
-      if (!form.employeeId || !form.fromDate || !form.toDate || form.toDate < form.fromDate) return null;
+      if (isAdmin || !form.employeeId || !form.fromDate || !form.toDate || form.toDate < form.fromDate) return null;
       const dept = employees.find(e => e.id === form.employeeId)?.department || '';
       const same = new Set(employees.filter(e => !dept || e.department === dept).map(e => e.id));
       const names = new Set(leaves.filter(l => l.status === 'Approved' && l.employeeId !== form.employeeId && same.has(l.employeeId) && l.fromDate <= form.toDate! && l.toDate >= form.fromDate!).map(l => l.employeeName));
@@ -3019,9 +3022,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       <div className="space-y-4">
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <div className="flex flex-wrap gap-2 items-center">
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name or badge" aria-label="Search leave by name or badge"
-              className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white w-48 focus:outline-none focus:ring-2 focus:ring-violet-500" />
-            {(['All', 'Away today', 'Pending', 'Approved', 'Rejected'] as const).map(s => (
+            {!isAdmin && <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name or badge" aria-label="Search leave by name or badge"
+              className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white w-48 focus:outline-none focus:ring-2 focus:ring-violet-500" />}
+            {(['All', 'Away today', 'Pending', 'Approved', 'Rejected'] as const).filter(s => !isAdmin || s !== 'Away today').map(s => (
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
@@ -3113,9 +3116,9 @@ export const HRPortal: React.FC<HRPortalProps> = ({
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr><td colSpan={7} className="text-center py-12 text-slate-400 text-sm">No leave requests found</td></tr>
-              ) : pageRows.map(l => (
+              ) : (isAdmin ? filtered : pageRows).map(l => (
                 <tr key={l.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-semibold text-slate-800">{l.employeeName}<div className="text-xs font-normal text-slate-500">{l.employeeId}</div></td>
+                  <td className="px-4 py-3 font-semibold text-slate-800">{l.employeeName}{!isAdmin && <div className="text-xs font-normal text-slate-500">{l.employeeId}</div>}</td>
                   <td className="px-4 py-3">
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                       l.leaveType === 'Annual' ? 'bg-blue-50 text-blue-700' :
@@ -3160,7 +3163,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
               ))}
             </tbody>
           </table>
-          <Pager {...pager} />
+          {!isAdmin && <Pager {...pager} />}
         </div>
       </div>
     );
@@ -5118,10 +5121,10 @@ export const HRPortal: React.FC<HRPortalProps> = ({
     () => indexAttendance({ punches: employeePunches, leaves, medicals, siteDeployed, holidays: hrHolidaysC.items, profiles: profileById }),
     [employeePunches, leaves, medicals, siteDeployed, hrHolidaysC.items, profileById],
   );
-  const followUps = useMemo(() => {
-    const items = buildFollowUps(employees, attendanceIndex, profileById, localDateStr());
-    return isAdmin ? items.filter(i => i.kind !== 'leftButPunching') : items;   // employee status is not shown to HR Administration
-  }, [employees, attendanceIndex, profileById, isAdmin]);
+  const followUps = useMemo(
+    () => (isAdmin ? [] : buildFollowUps(employees, attendanceIndex, profileById, localDateStr())),
+    [employees, attendanceIndex, profileById, isAdmin],
+  );
   const urgentCount = followUps.filter(i => URGENT_KINDS.includes(i.kind)).length;
 
   const pendingLeaveCount = leaves.filter(l => l.status === 'Pending').length;
@@ -5156,7 +5159,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       {paletteOpen && (
         <CommandPalette
           employees={employees}
-          tabs={HR_NAV.flatMap(g => g.items).map(i => ({ id: i.id, label: i.label }))}
+          tabs={HR_NAV.flatMap(g => g.items).filter(i => !isAdmin || !HR_EXECUTIVE_ONLY_TABS.includes(i.id)).map(i => ({ id: i.id, label: i.label }))}
           onOpenEmployee={(id) => { setFocusEmp(f => ({ id, n: f.n + 1 })); setActiveTab('emp360'); }}
           onGoTab={(id) => setActiveTab(id as any)}
           onClose={() => setPaletteOpen(false)}
@@ -5168,7 +5171,8 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         active={activeTab}
         onSelect={(id) => selectTab(id as any)}
         onSearch={() => setPaletteOpen(true)}
-        employeeCount={currentStaff.length}
+        hiddenTabs={isAdmin ? HR_EXECUTIVE_ONLY_TABS : undefined}
+        employeeCount={isAdmin ? employees.length : currentStaff.length}
         onExit={onExitHR}
         badges={{
           followup: { n: urgentCount, what: 'Employees to follow up' },
@@ -5216,7 +5220,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         return null;
       })()}
       {isAdmin && (HR_DEMO_RECORD_TABS as string[]).includes(activeTab) && <DemoRecords kind={activeTab as any} />}
-      {activeTab === 'followup' && (
+      {!isAdmin && activeTab === 'followup' && (
         <FollowUp employees={employees} items={followUps} lastDay={attendanceIndex.recorded[attendanceIndex.recorded.length - 1] || ''} user={currentUserName} saveEmployees={onAddEmployeesBulk}
           onAttendance={(name, date) => { setJump({ name, date }); setActiveTab('attendance'); }}
           onLeave={name => { setJump({ name }); setActiveTab('leave'); }}
@@ -5227,7 +5231,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       {activeTab === 'attendance' && <StableTab render={AttendanceTab} />}
       {!isAdmin && activeTab === 'payroll' && <StableTab render={PayrollTab} />}
       {activeTab === 'leave' && <StableTab render={LeaveTab} />}
-      {activeTab === 'leavetracker' && <LeaveTracker employees={employees} leaves={leaves} user={currentUserName} canEditEmployees={!isAdmin} saveLeaves={list => saveLeaves(list as LeaveRequest[])} />}
+      {!isAdmin && activeTab === 'leavetracker' && <LeaveTracker employees={employees} leaves={leaves} user={currentUserName} canEditEmployees saveLeaves={list => saveLeaves(list as LeaveRequest[])} />}
       {activeTab === 'warnings' && <StableTab render={WarningsTab} />}
       {activeTab === 'accidents' && <StableTab render={AccidentsTab} />}
       {activeTab === 'medical' && <StableTab render={MedicalTab} />}

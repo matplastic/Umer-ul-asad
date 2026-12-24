@@ -30,7 +30,7 @@ export const HR_NAV: HRNavGroup[] = [
     { id: 'settle', label: 'Final Settlement', icon: Calculator, desc: 'End-of-service calculation for leaving employees.' },
   ] },
   { id: 'time', label: 'Time & Leave', items: [
-    { id: 'attendance', label: 'Attendance', icon: Clock, desc: 'Badge punches, absences, the month register and site deployment.' },
+    { id: 'attendance', label: 'Attendance', icon: Clock, desc: 'Badge punches, absences, reports and site deployment.' },
     { id: 'leave', label: 'Leave', icon: CalendarOff, desc: 'Leave requests and approvals.' },
     { id: 'leavetracker', label: 'Leave Tracker', icon: CalendarRange, desc: 'White collar and blue collar leave, filled in from the signed leave forms.' },
     { id: 'holidays', label: 'Holiday Calendar', icon: CalendarDays, desc: 'Public and company holidays used by attendance.' },
@@ -86,11 +86,14 @@ interface ShellProps {
   onExit?: () => void;
   /** Number shown beside a menu entry, with what it counts. Zero is hidden. */
   badges?: Record<string, { n: number; what: string }>;
+  /** Screens this portal does not have. They are left out of the menu. */
+  hiddenTabs?: string[];
   children: React.ReactNode;
 }
 
-export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearch, employeeCount, onExit, badges = {}, children }) => {
-  const group = HR_NAV.find(g => g.items.some(i => i.id === active)) || HR_NAV[0];
+export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearch, employeeCount, onExit, badges = {}, hiddenTabs, children }) => {
+  const nav = useMemo(() => HR_NAV.map(g => ({ ...g, items: g.items.filter(i => !hiddenTabs?.includes(i.id)) })), [hiddenTabs]);
+  const group = nav.find(g => g.items.some(i => i.id === active)) || nav[0];
   const item = group.items.find(i => i.id === active) || group.items[0];
   const [open, setOpen] = useState<string[]>(readGroups);
   const [hidden, setHidden] = useState(() => read(HIDE_KEY) === '1');
@@ -102,16 +105,16 @@ export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearc
   // Keep the current entry visible in the menu (scrolls the menu only, never the page).
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    const nav = navRef.current; const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !el) return;
-    const n = nav.getBoundingClientRect(); const e = el.getBoundingClientRect();
-    if (e.top < n.top) nav.scrollTop -= n.top - e.top + 8;
-    else if (e.bottom > n.bottom) nav.scrollTop += e.bottom - n.bottom + 8;
+    const menu = navRef.current; const el = menu?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!menu || !el) return;
+    const n = menu.getBoundingClientRect(); const e = el.getBoundingClientRect();
+    if (e.top < n.top) menu.scrollTop -= n.top - e.top + 8;
+    else if (e.bottom > n.bottom) menu.scrollTop += e.bottom - n.bottom + 8;
   }, [active, open, hidden]);
 
   const groupBadge = useMemo(
-    () => new Map(HR_NAV.map(g => [g.id, g.items.reduce((s, i) => s + (badges[i.id]?.n || 0), 0)])),
-    [badges],
+    () => new Map(nav.map(g => [g.id, g.items.reduce((s, i) => s + (badges[i.id]?.n || 0), 0)])),
+    [badges, nav],
   );
   const toggleGroup = (id: string) => setOpen(o => (o.includes(id) ? o.filter(x => x !== id) : [...o, id]));
   const toggleHidden = () => setHidden(h => { write(HIDE_KEY, h ? '0' : '1'); return !h; });
@@ -131,7 +134,7 @@ export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearc
           </div>
           {onExit && <div className="px-3 py-2 border-b border-slate-200"><button type="button" onClick={onExit} data-testid="hr-exit" className="w-full flex items-center justify-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg"><ArrowLeft className="h-3.5 w-3.5" />Exit HR</button></div>}
           <nav ref={navRef} aria-label="HR menu" className="hr-side-scroll flex-1 min-h-0 overflow-y-auto py-2">
-            {HR_NAV.map(g => {
+            {nav.map(g => {
               const isOpen = open.includes(g.id);
               const n = groupBadge.get(g.id) || 0;
               return (
@@ -174,7 +177,7 @@ export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearc
           {/* Phones, tablets, or when the side menu is hidden: one drop-down with the same groups. */}
           <select value={active} onChange={e => go(e.target.value)} aria-label="Go to HR screen"
             className={`${hidden ? 'lg:w-56' : 'lg:hidden'} w-full border border-slate-200 bg-white rounded-lg px-3 py-2 text-sm font-semibold text-slate-800`}>
-            {HR_NAV.map(g => (
+            {nav.map(g => (
               <optgroup key={g.id} label={g.label}>
                 {g.items.map(i => <option key={i.id} value={i.id}>{i.label}{badges[i.id]?.n ? ` (${badges[i.id].n})` : ''}</option>)}
               </optgroup>
