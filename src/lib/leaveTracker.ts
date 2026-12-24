@@ -4,6 +4,7 @@
 //   Taken      working days of approved ANNUAL leave; other types are listed but take nothing off
 //   Remaining  earned until today − everything taken
 // White collar works Monday to Friday, blue collar Monday to Saturday. Public holidays are not charged.
+// Blue collar months are counted up to the 1st of the current month, as in the blue collar Excel.
 // White collar staff at the factory have their own Excel with another rule: months are days ÷ 30 (not rounded down),
 // and every calendar day of the leave is charged, weekends and holidays included.
 // ───────────────────────────────────────────────────────────
@@ -84,19 +85,21 @@ export interface TrackerLine {
   before: number; after: number;     // balance before and after this leave
 }
 export interface TrackerRow {
-  id: string; name: string; designation: string; sponsor: string; collar: Collar; joining: string; rate: number;
+  id: string; name: string; designation: string; sponsor: string; passport: string; note: string; collar: Collar; joining: string; rate: number;
   lines: TrackerLine[];              // approved leaves, oldest first
   waiting: LeaveLite[];
+  takenBefore: number;               // part of `taken` that has no single leaves behind it
   months: number; earned: number; taken: number;
   remaining: number | null;          // null = joining date missing
 }
-interface Person { id: string; name: string; role?: string | null; companyName?: string | null }
+interface Person { id: string; name: string; role?: string | null; companyName?: string | null; passportNumber?: string | null }
 
 export function buildTrackerRow(e: Person, profile: HRProfile | undefined, mine: LeaveLite[], holidays: Set<string>, today: string, showDesignation = true): TrackerRow {
   const collar = collarOf(e.id, profile);
   const joining = isIsoDate(profile?.joiningDate) ? profile!.joiningDate! : '';
   const rate = profile?.leaveDaysPerMonth ?? DEFAULT_DAYS_PER_MONTH;
-  let taken = 0;
+  const takenBefore = profile?.leaveTakenBefore || 0;
+  let taken = takenBefore;
   const lines = mine.filter(l => l.status === 'Approved').sort((a, b) => a.fromDate.localeCompare(b.fromDate)).map(leave => {
     const recordedOn = recordedOnOf(leave);
     const months = joining ? monthsOfService(joining, collar === 'Factory' ? recordedOn : monthStart(recordedOn), collar) : 0;
@@ -107,11 +110,12 @@ export function buildTrackerRow(e: Person, profile: HRProfile | undefined, mine:
     taken = round2(taken + charge);
     return { leave, recordedOn, months: round2(months), accrued, days, taken: charge, before, after: round2(before - charge) };
   });
-  const months = joining ? monthsOfService(joining, today, collar) : 0;
+  const months = joining ? monthsOfService(joining, collar === 'Blue' ? monthStart(today) : today, collar) : 0;
   const earned = round2(months * rate);
   return {
     id: e.id, name: e.name, designation: showDesignation ? profile?.designation || e.role || '' : '',
-    sponsor: showDesignation ? e.companyName || profile?.sponsor || '' : '', collar, joining, rate, lines,
+    sponsor: showDesignation ? e.companyName || profile?.sponsor || '' : '',
+    passport: showDesignation ? e.passportNumber || '' : '', note: showDesignation ? profile?.leaveNote || '' : '', takenBefore, collar, joining, rate, lines,
     waiting: mine.filter(l => l.status === 'Pending'), months: round2(months), earned, taken, remaining: joining ? round2(earned - taken) : null,
   };
 }

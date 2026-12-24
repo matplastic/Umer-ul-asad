@@ -10,6 +10,7 @@ import { jsPDF } from 'jspdf';
 import type { LeaveLite } from './hrStore';
 import { Cell, matchEmployee, parseDate, PersonLike } from './excelImport';
 import { addDaysToDate, localDateStr } from './localDate';
+import { buildOverviewWorkbook, readOverviewWorkbook, xlDate } from './leaveOverview';
 import { calendarDays, Collar, COLLAR_LABEL, formTypeOf, LeaveType, TrackerLeave, TrackerLine, TrackerRow } from './leaveTracker';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
@@ -17,8 +18,6 @@ const periodLabel = (from: string, to: string) => {
   const [y1, m1, d1] = from.split('-'), [y2, m2, d2] = to.split('-');
   return `${d1} ${MONTHS[+m1 - 1]}${y1 === y2 ? '' : ` ${y1}`} - ${d2} ${MONTHS[+m2 - 1]} ${y2}`;
 };
-/** Excel dates have no time zone, so they are written as UTC midnight. */
-const xlDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 function save(data: BlobPart, type: string, name: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -49,6 +48,7 @@ const POLICY: [number, string][] = [
   [41, 'The company reserves the right to schedule or defer leave based on business needs.'],
 ];
 
+const BEFORE = 'Taken before the ERP';
 const remarkOf = (l: TrackerLine) => {
   const type = formTypeOf(l.leave), text = l.leave.remarks || '';
   if (l.leave.leaveType === 'Annual') return text;
@@ -85,7 +85,7 @@ export async function buildLeaveWorkbook(rows: TrackerRow[], withPolicy: boolean
     const ws = wb.addWorksheet(tabName(row));
     WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
 
-    const first = 3, last = Math.max(13, first + row.lines.length), sum = last + 1;
+    const first = 3, start = first + (row.takenBefore ? 1 : 0), last = Math.max(13, start + row.lines.length), sum = last + 1;
     ws.getRow(2).height = 33;
     HEADERS.forEach((h, i) => { const c = ws.getCell(2, i + 1); c.value = h; c.font = font({ bold: true, ...(i === 5 ? { color: { argb: 'FFC00000' } } : {}) }); c.alignment = { vertical: 'middle', wrapText: true }; });
     for (let r = 2; r <= last; r++) for (let c = 1; c <= 10; c++) {
@@ -101,8 +101,9 @@ export async function buildLeaveWorkbook(rows: TrackerRow[], withPolicy: boolean
     if (row.joining) { ws.getCell(first, 2).value = xlDate(row.joining); ws.getCell(first, 2).fill = fill('FFFFFF00'); }
     ws.getCell(first, 5).value = row.rate;
 
+    if (row.takenBefore) { ws.getCell(first, 7).value = row.takenBefore; ws.getCell(first, 9).value = BEFORE; }
     row.lines.forEach((l, i) => {
-      const r = first + i, set = (c: number, v: unknown) => { ws.getCell(r, c).value = v; };
+      const r = start + i, set = (c: number, v: unknown) => { ws.getCell(r, c).value = v; };
       if (row.joining) {
         set(2, xlDate(row.joining));
         set(4, { formula: `IFERROR(DATEDIF(B${r},DATE(YEAR(C${r}),MONTH(C${r}),1),"m"),0)`, result: l.months });
@@ -119,9 +120,10 @@ export async function buildLeaveWorkbook(rows: TrackerRow[], withPolicy: boolean
     const label = ws.getCell(sum, 7), left = ws.getCell(sum, 8), note = ws.getCell(sum, 9);
     label.font = font({ bold: true }); label.alignment = { horizontal: 'right' };
     left.font = font({ bold: true }); left.numFmt = '0.00'; left.border = border;
+    const now = row.collar === 'Blue' ? 'DATE(YEAR(TODAY()),MONTH(TODAY()),1)' : 'TODAY()', served = `IFERROR(DATEDIF(B${first},${now},"m"),0)`;
     if (row.joining) {
-      label.value = { formula: `"Remaining Leave In Days ( Months of Service: " &(DATEDIF(B${first},TODAY(),"m")&" )")`, result: `Remaining Leave In Days ( Months of Service: ${row.months} )` };
-      left.value = { formula: `(DATEDIF(B${first},TODAY(),"m") * E${first}) - SUM(G${first}:G${last})`, result: row.remaining };
+      label.value = { formula: `"Remaining Leave In Days ( Months of Service: " &(${served}&" )")`, result: `Remaining Leave In Days ( Months of Service: ${row.months} )` };
+      left.value = { formula: `(${served} * E${first}) - SUM(G${first}:G${last})`, result: row.remaining };
     } else label.value = 'Joining date is missing';
     note.value = 'Sum of leave Taken need to be adjusted in the remaining days equation'; note.font = font({ bold: true, color: { argb: 'FFFF0000' } });
   }
@@ -162,11 +164,12 @@ export async function buildFactoryWorkbook(rows: TrackerRow[]): Promise<ArrayBuf
     ws.mergeCells(1, 1, 1, 9);
     ws.getRow(2).height = 29;
     ['Sr No.', 'Approval Date', 'Leave Description', 'Leave Start', 'Leave End', 'Leave Days Used', 'Unpaid Leave Start', 'Unpaid Leave End', 'Unpaid Leave days'].forEach((h, i) => put(ws, 2, i + 1, h));
-    const sum = Math.max(15, 3 + row.lines.length);
+    const before = row.takenBefore ? 1 : 0, sum = Math.max(15, 3 + before + row.lines.length);
     for (let i = 0; i < sum - 3; i++) {
-      const at = i + 3, line = row.lines[i];
+      const at = i + 3, line = row.lines[i - before];
       put(ws, at, 1, i + 1);
       for (let c = 2; c <= 9; c++) put(ws, at, c, undefined, { numFmt: [2, 4, 5, 7, 8].includes(c) ? date : undefined, color: c === 6 ? red : undefined });
+      if (before && i === 0) { ws.getCell(at, 3).value = BEFORE; ws.getCell(at, 6).value = row.takenBefore; }
       if (!line) continue;
       const l = line.leave, unpaid = l.leaveType === 'Unpaid', c = unpaid ? 7 : 4, L = unpaid ? ['G', 'H'] : ['D', 'E'];
       const set = (k: number, v: unknown) => { ws.getCell(at, k).value = v; };
@@ -197,6 +200,9 @@ export async function buildFactoryWorkbook(rows: TrackerRow[]): Promise<ArrayBuf
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export async function downloadLeaveList(rows: TrackerRow[], collar: Collar) {
   save(await (collar === 'Factory' ? buildFactoryWorkbook(rows) : buildLeaveWorkbook(rows, true)), XLSX_TYPE, `Leave tracker - ${COLLAR_LABEL[collar]} - ${localDateStr()}.xlsx`);
+}
+export async function downloadLeaveOverview(rows: TrackerRow[]) {
+  save(await buildOverviewWorkbook(rows), XLSX_TYPE, `Leave tracker - All employees - ${localDateStr()}.xlsx`);
 }
 export async function downloadLeaveSheet(row: TrackerRow) {
   save(await (row.collar === 'Factory' ? buildFactoryWorkbook([row]) : buildLeaveWorkbook([row], false)), XLSX_TYPE, `Leave sheet - ${fileSafe(row.name)}.xlsx`);
@@ -242,6 +248,8 @@ export interface ImportedPerson {
   tab: string; name: string; joining: string; rate: number | null; leaves: ImportedLeave[]; skipped: string[]; employeeId: string; sure: boolean;
   /** Only in the factory white collar Excel. */
   factory?: boolean; position?: string; sponsor?: string; notes?: string[];
+  /** Only in a list with one line per employee: the total taken, the list it belongs to and the remark. */
+  takenTotal?: number; list?: Collar; note?: string;
 }
 
 const MON: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
@@ -333,13 +341,15 @@ function readFactoryWorkbook(wb: XLSX.WorkBook, employees: PersonLike[]): Import
       position: 'position' in col ? g.text(r, col.position) : '', sponsor: 'sponsor' in col ? g.text(r, col.sponsor) : '',
     });
   }
-  return out;
+  return out.some(p => wb.SheetNames.includes(p.tab)) ? out : [];   // without tabs per employee it is only a list of totals
 }
 
 export async function readLeaveWorkbook(file: File, employees: PersonLike[]): Promise<ImportedPerson[]> {
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
   const factory = readFactoryWorkbook(wb, employees);
   if (factory.length) return factory;
+  const overview = readOverviewWorkbook(wb, employees);
+  if (overview.length) return overview;
   const out: ImportedPerson[] = [];
   for (const tab of wb.SheetNames) {
     const ws = wb.Sheets[tab];
@@ -379,7 +389,7 @@ export async function readLeaveWorkbook(file: File, employees: PersonLike[]): Pr
     const m = matchEmployee('', name, employees);
     out.push({ tab, name, joining, rate, leaves, skipped, employeeId: m.emp?.id || '', sure: m.status === 'name' });
   }
-  if (!out.length) throw new Error('No employees were found. This page reads the office leave sheet and the factory “Annual Leave Tracker”.');
+  if (!out.length) throw new Error('No employees were found. This page reads the office leave sheet, the “Annual Leave Tracker” and the blue collar leave record.');
   return out;
 }
 

@@ -76,6 +76,8 @@ export interface HRProfile {
   joiningDate?: string;
   collar?: 'White' | 'Factory' | 'Blue';   // Leave Tracker list (Factory = white collar at the factory); empty = decided from the badge number
   sponsor?: string;               // from the factory leave Excel; used while the Directory has no company
+  leaveTakenBefore?: number;      // annual leave taken before single leaves were kept in the ERP
+  leaveNote?: string;             // Remarks in the leave lists
   leaveDaysPerMonth?: number;     // annual leave earned per completed month (empty = 2.5)
   probationEndDate?: string;
   contractEndDate?: string;

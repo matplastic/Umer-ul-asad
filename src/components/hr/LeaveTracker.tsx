@@ -13,10 +13,11 @@ import {
   buildTrackerRow, Collar, COLLAR_LABEL, collarOf, decideForm, DEFAULT_DAYS_PER_MONTH, draftProblem, FORM_TYPES, formTypeOf, isIsoDate, leaveFromDraft, LeaveDraft,
   MIN_SERVICE_MONTHS, TrackerLine, TrackerRow, workingDays,
 } from '../../lib/leaveTracker';
-import { downloadLeaveList, downloadLeavePdf, downloadLeaveSheet, ImportedPerson, newImportedLeaves, readLeaveWorkbook } from '../../lib/leaveSheet';
+import { downloadLeaveList, downloadLeaveOverview, downloadLeavePdf, downloadLeaveSheet, ImportedPerson, newImportedLeaves, readLeaveWorkbook } from '../../lib/leaveSheet';
 import { PageTabs } from '../ui/PageTabs';
 import { Pager, usePager } from '../ui/Pager';
 import { EmployeeSearchSelect } from './EmployeeSearchSelect';
+import { LeaveOverview } from './LeaveOverview';
 import { readLeaveForms } from './leaveFormReader';
 import { Badge, btnGhost, btnPrimary, Empty, Field, hrToast, inputCls, Modal, runSave, SearchBox, useConfirm } from './hrUi';
 
@@ -38,6 +39,15 @@ interface FormCard {
 }
 
 const recordWord = (n: number) => `${n} leave record${n === 1 ? '' : 's'}`;
+/** The days taken without single leaves behind them, once this Excel is brought in. */
+function takenBeforeAfter(p: ImportedPerson, old: Pick<HRProfile, 'leaveTakenBefore'> | undefined, inErp: number, fresh: LeaveLite[]): number | undefined {
+  const now = old?.leaveTakenBefore;
+  // A list of totals: only what the ERP does not have yet, and never a second time.
+  if (p.takenTotal !== undefined) return now ?? Math.max(0, Math.round((p.takenTotal - inErp) * 100) / 100);
+  // Single leaves take the place of the days that were only known as a total.
+  const days = fresh.reduce((n, l) => n + (l.leaveType === 'Annual' ? l.chargedDays || 0 : 0), 0);
+  return now ? Math.max(0, Math.round((now - days) * 100) / 100) : now;
+}
 const dayWord = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const period = (l: LeaveLite) => (l.fromDate === l.toDate ? fmtD(l.fromDate) : `${fmtD(l.fromDate)} to ${fmtD(l.toDate)}`);
 const balanceTone = (n: number | null) => (n === null ? 'text-slate-400' : n < 0 ? 'text-rose-700' : 'text-slate-900');
@@ -59,7 +69,10 @@ export const LeaveTracker: React.FC<Props> = ({ employees, leaves, saveLeaves, u
   const profC = useHRCollection<HRProfile>('hrProfiles');
   const holC = useHRCollection<HRHoliday>('hrHolidays');
   const { ask, node: confirmNode } = useConfirm();
-  const [collar, setCollar] = useState<Collar>('White');
+  // All employees together is for HR Executive only.
+  const [view, setView] = useState<Collar | 'All'>(canEditEmployees ? 'All' : 'White');
+  const collar: Collar = view === 'All' ? 'White' : view;
+  const showList = (c: Collar) => setView(v => (v === 'All' ? v : c));
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [cards, setCards] = useState<FormCard[]>([]);
@@ -118,7 +131,7 @@ export const LeaveTracker: React.FC<Props> = ({ employees, leaves, saveLeaves, u
     catch (err: any) { message = `The leave is saved, but the scan was not stored. ${err?.message || ''}`; }
     if (!(await putLeave(leave))) { if (leave.file) void deleteHRFile(leave.file); return false; }
     logAudit(user, 'Leave tracker', `Leave form saved: ${leave.fromDate} to ${leave.toDate}, ${dayWord(leave.chargedDays || 0)}`, emp.name);
-    setCollar(collarOf(emp.id, live.current.profiles.get(emp.id)));
+    showList(collarOf(emp.id, live.current.profiles.get(emp.id)));
     patchCard(card.id, { state: 'saved', leaveId: leave.id, employeeId: emp.id, previous: old, message });
     return true;
   };
@@ -185,24 +198,33 @@ export const LeaveTracker: React.FC<Props> = ({ employees, leaves, saveLeaves, u
     try { setImported(await readLeaveWorkbook(file, employees)); } catch (e: any) { hrToast(e?.message || 'This Excel file could not be read', 'err'); }
   };
   const saveImport = async (people: ImportedPerson[]) => {
-    const list = importList(people), saved = live.current.leaves;
+    const saved = live.current.leaves;
     let added: LeaveLite[] = [];
     const changed: HRProfile[] = [];
     for (const p of people) {
       const emp = employees.find(e => e.id === p.employeeId);
       if (!emp) continue;
-      added = [...added, ...newImportedLeaves(p, emp.name, [...saved, ...added], () => newId('lv'))];
+      const fresh = newImportedLeaves(p, emp.name, [...saved, ...added], () => newId('lv'));
+      added = [...added, ...fresh];
       const old: HRProfile = profiles.get(emp.id) || { id: emp.id };
-      const next: HRProfile = { ...old, collar: list, designation: old.designation || p.position || undefined, sponsor: p.sponsor || old.sponsor, joiningDate: old.joiningDate || p.joining || undefined, leaveDaysPerMonth: p.rate !== null && p.rate !== DEFAULT_DAYS_PER_MONTH ? p.rate : old.leaveDaysPerMonth };
-      if (next.collar !== old.collar || next.designation !== old.designation || next.sponsor !== old.sponsor || next.joiningDate !== old.joiningDate || next.leaveDaysPerMonth !== old.leaveDaysPerMonth) changed.push({ ...next, updatedAt: new Date().toISOString(), updatedBy: user });
+      const next: HRProfile = { ...old, collar: importList(p), leaveNote: old.leaveNote || p.note || undefined, leaveTakenBefore: takenBeforeAfter(p, old, rowOf(emp.id)?.taken || 0, fresh), designation: old.designation || p.position || undefined, sponsor: p.sponsor || old.sponsor, joiningDate: old.joiningDate || p.joining || undefined, leaveDaysPerMonth: p.rate !== null && p.rate !== DEFAULT_DAYS_PER_MONTH && p.takenTotal === undefined ? p.rate : old.leaveDaysPerMonth };
+      if (next.collar !== old.collar || next.leaveNote !== old.leaveNote || next.leaveTakenBefore !== old.leaveTakenBefore || next.designation !== old.designation || next.sponsor !== old.sponsor || next.joiningDate !== old.joiningDate || next.leaveDaysPerMonth !== old.leaveDaysPerMonth) changed.push({ ...next, updatedAt: new Date().toISOString(), updatedBy: user });
     }
     if (added.length && !(await live.current.saveLeaves([...added, ...saved]))) return;
-    const ok = await runSave(async () => { for (const p of changed) await profC.save(p); }, `${recordWord(added.length)} added`);
-    if (ok) { logAudit(user, 'Leave tracker', `Leave history from Excel: ${added.length} record(s)`); setCollar(list); setImported(null); }
+    const ok = await runSave(async () => { for (const p of changed) await profC.save(p); }, people.some(p => p.takenTotal !== undefined) ? 'Employees updated' : `${recordWord(added.length)} added`);
+    if (ok) { logAudit(user, 'Leave tracker', `Leave history from Excel: ${added.length} record(s), ${changed.length} employee(s) updated`); if (people[0]) showList(importList(people[0])); setImported(null); }
   };
 
-  // The factory Excel has its own list and rule; the office sheet goes to the list that is open.
-  const importList = (people: ImportedPerson[]): Collar => (people.some(p => p.factory) ? 'Factory' : collar === 'Factory' ? 'White' : collar);
+  // The factory Excel and the lists of totals say where people belong; the office sheet goes to the list that is open.
+  // A white collar list does not move somebody HR has already placed.
+  const importList = (p: ImportedPerson): Collar =>
+    p.factory ? 'Factory' : p.list ? (p.list === 'White' && profiles.get(p.employeeId)?.collar) || p.list : collar === 'Factory' ? 'White' : collar;
+
+  const actions = <>
+    <button type="button" className={btnGhost} onClick={() => newLeave()}><Plus className="h-3.5 w-3.5" />Add leave</button>
+    {canEditEmployees && <button type="button" className={btnGhost} onClick={() => excelInput.current?.click()}><Upload className="h-3.5 w-3.5" />Bring in old Excel</button>}
+    <input ref={excelInput} type="file" accept=".xlsx,.xls" className="hidden" data-testid="leave-excel-input" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void readExcel(f); }} />
+  </>;
 
   return (
     <div className="space-y-4">
@@ -233,14 +255,14 @@ export const LeaveTracker: React.FC<Props> = ({ employees, leaves, saveLeaves, u
       )}
 
       <div className="bg-white border border-slate-200 rounded-xl">
-        <PageTabs label="Employee lists" idPrefix="collar" active={collar} onChange={id => setCollar(id as Collar)}
-          tabs={(['White', 'Factory', 'Blue'] as const).map(c => ({ id: c, label: COLLAR_LABEL[c], count: rows.filter(r => r.collar === c).length }))} />
+        <PageTabs label="Employee lists" idPrefix="collar" active={view} onChange={id => setView(id as Collar | 'All')}
+          tabs={[...(canEditEmployees ? [{ id: 'All', label: 'All employees', count: rows.length }] : []),
+            ...(['White', 'Factory', 'Blue'] as const).map(c => ({ id: c, label: COLLAR_LABEL[c], count: rows.filter(r => r.collar === c).length }))]} />
+        {view === 'All' ? <LeaveOverview rows={rows} busy={busyFile} actions={actions} onOpen={setOpenId} onExcel={list => makeFile(() => downloadLeaveOverview(list))} /> : <>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-3">
           <SearchBox value={q} onChange={setQ} placeholder="Name or badge" />
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={btnGhost} onClick={() => newLeave()}><Plus className="h-3.5 w-3.5" />Add leave</button>
-            {canEditEmployees && <button type="button" className={btnGhost} onClick={() => excelInput.current?.click()}><Upload className="h-3.5 w-3.5" />Bring in old Excel</button>}
-            <input ref={excelInput} type="file" accept=".xlsx,.xls" className="hidden" data-testid="leave-excel-input" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void readExcel(f); }} />
+            {actions}
             <button type="button" className={btnGhost} disabled={busyFile || !shown.length} onClick={() => makeFile(() => downloadLeaveList(shown, collar))}>
               {busyFile ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}Excel of this list
             </button>
@@ -284,10 +306,13 @@ export const LeaveTracker: React.FC<Props> = ({ employees, leaves, saveLeaves, u
           </div>
         )}
         <Pager {...pager} />
+        </>}
       </div>
-      <p className="text-xs text-slate-500">{collar === 'Factory'
+      <p className="text-xs text-slate-500">{view === 'All'
+        ? 'Every balance follows the rule of the employee’s own list. Open a list above to read its rule. Click a name to see or change the leaves.'
+        : collar === 'Factory'
         ? `Remaining = days since joining ÷ 30 × ${DEFAULT_DAYS_PER_MONTH} days (or the employee’s own rate), less the annual leave taken. Every day of the leave is counted, weekends and holidays included, as in the factory Excel.`
-        : `Remaining = completed months since joining × ${DEFAULT_DAYS_PER_MONTH} days (or the employee’s own rate), less the annual leave taken. White collar leave is counted Monday to Friday, blue collar Monday to Saturday, without public holidays.`}</p>
+        : `Remaining = completed months since joining${collar === 'Blue' ? ', up to the 1st of this month,' : ''} × ${DEFAULT_DAYS_PER_MONTH} days (or the employee’s own rate), less the annual leave taken. White collar leave is counted Monday to Friday, blue collar Monday to Saturday, without public holidays.`}</p>
 
       {open && !editing && <PersonModal row={open} profile={profiles.get(open.id)} canEdit={canEditEmployees} busy={busyFile} onClose={() => setOpenId(null)}
         onSaveProfile={async p => { const ok = await runSave(() => profC.save({ ...p, updatedAt: new Date().toISOString(), updatedBy: user }), 'Employee details saved'); if (ok) logAudit(user, 'Leave tracker', 'Changed leave details of employee', open.name); }}
@@ -295,7 +320,7 @@ export const LeaveTracker: React.FC<Props> = ({ employees, leaves, saveLeaves, u
         onPdf={l => makeFile(() => downloadLeavePdf(open, l))} onExcel={() => makeFile(() => downloadLeaveSheet(open))} />}
       {editing && <LeaveEditor title={editing.title} start={editing.draft} problems={editing.card?.problems} employees={employees} lockEmployee={!!editing.old && !editing.card} isFactory={isFactory}
         countDays={(id, from, to) => workingDays(from, to, collarOf(id, profiles.get(id)), holidays)} onSave={saveEditor} onClose={() => setEditing(null)} />}
-      {imported && <ImportModal people={imported} collar={importList(imported)} employees={employees} leaves={leaves} profiles={profiles} onSave={saveImport} onClose={() => setImported(null)} />}
+      {imported && <ImportModal people={imported} listOf={importList} rowOf={rowOf} employees={employees} leaves={leaves} profiles={profiles} onSave={saveImport} onClose={() => setImported(null)} />}
     </div>
   );
 };
@@ -352,12 +377,14 @@ const PersonModal: React.FC<{
   row: TrackerRow; profile?: HRProfile; canEdit: boolean; busy: boolean; onClose: () => void; onSaveProfile: (p: HRProfile) => void; onAdd: () => void;
   onEdit: (l: LeaveLite, days: number) => void; onDelete: (l: LeaveLite) => void; onPdf: (l: TrackerLine) => void; onExcel: () => void;
 }> = ({ row, profile, canEdit, busy, onClose, onSaveProfile, onAdd, onEdit, onDelete, onPdf, onExcel }) => {
-  const [f, setF] = useState({ collar: row.collar, joining: row.joining, rate: String(row.rate), designation: row.designation });
+  const [f, setF] = useState({ collar: row.collar, joining: row.joining, rate: String(row.rate), designation: row.designation, before: String(row.takenBefore), note: row.note });
   const rate = Number(f.rate);
-  const valid = Number.isFinite(rate) && rate > 0 && rate <= 10 && (!f.joining || isIsoDate(f.joining));
-  const changed = f.collar !== row.collar || f.joining !== row.joining || rate !== row.rate || f.designation.trim() !== row.designation;
+  const before = Number(f.before || 0);
+  const valid = Number.isFinite(before) && before >= 0 && Number.isFinite(rate) && rate > 0 && rate <= 10 && (!f.joining || isIsoDate(f.joining));
+  const changed = f.collar !== row.collar || f.joining !== row.joining || rate !== row.rate || f.designation.trim() !== row.designation || before !== row.takenBefore || f.note.trim() !== row.note;
   const save = () => onSaveProfile({
     ...(profile || { id: row.id }), collar: f.collar, joiningDate: f.joining || undefined, leaveDaysPerMonth: rate === DEFAULT_DAYS_PER_MONTH ? undefined : rate,
+    leaveTakenBefore: before || profile?.leaveTakenBefore !== undefined ? before : undefined, leaveNote: f.note.trim() || undefined,
     ...(f.designation.trim() !== row.designation ? { designation: f.designation.trim() || undefined } : {}),
   });
   return (
@@ -376,6 +403,8 @@ const PersonModal: React.FC<{
           <Field label="Joining date"><input type="date" className={inputCls} value={f.joining} onChange={e => setF(p => ({ ...p, joining: e.target.value }))} /></Field>
           <Field label="Days earned per month"><input type="number" step="0.5" min="0.5" max="10" className={inputCls} value={f.rate} onChange={e => setF(p => ({ ...p, rate: e.target.value }))} /></Field>
           <Field label="Designation"><input className={inputCls} value={f.designation} onChange={e => setF(p => ({ ...p, designation: e.target.value }))} /></Field>
+          <Field label="Taken before the ERP (days)"><input type="number" step="0.5" min="0" className={inputCls} value={f.before} onChange={e => setF(p => ({ ...p, before: e.target.value }))} /></Field>
+          <div className="sm:col-span-1 lg:col-span-3"><Field label="Remarks"><input className={inputCls} value={f.note} onChange={e => setF(p => ({ ...p, note: e.target.value }))} /></Field></div>
           {changed && <div className="sm:col-span-2 lg:col-span-4"><button type="button" className={btnGhost} disabled={!valid} onClick={save}>Save employee details</button></div>}
         </div>
       )}
@@ -450,28 +479,37 @@ const LeaveEditor: React.FC<{
 
 // ─── Leave history from the old Excel ───
 const ImportModal: React.FC<{
-  people: ImportedPerson[]; collar: Collar; employees: Employee[]; leaves: LeaveLite[]; profiles: Map<string, HRProfile>; onSave: (p: ImportedPerson[]) => Promise<void>; onClose: () => void;
-}> = ({ people, collar, employees, leaves, profiles, onSave, onClose }) => {
+  people: ImportedPerson[]; listOf: (p: ImportedPerson) => Collar; rowOf: (id?: string) => TrackerRow | undefined; employees: Employee[]; leaves: LeaveLite[]; profiles: Map<string, HRProfile>; onSave: (p: ImportedPerson[]) => Promise<void>; onClose: () => void;
+}> = ({ people, listOf, rowOf, employees, leaves, profiles, onSave, onClose }) => {
   const [list, setList] = useState(people);
   const [busy, setBusy] = useState(false);
   const chosen = list.filter(p => p.employeeId);
+  const totals = people.some(p => p.takenTotal !== undefined);
+  const lists: Collar[] = Array.from(new Set(people.map((p): Collar => (p.factory ? 'Factory' : p.list || listOf(p)))));
+  const listName = lists.length === 1 ? COLLAR_LABEL[lists[0]] : '';
   const twice = new Set(chosen.map(p => p.employeeId).filter((id, i, all) => all.indexOf(id) !== i));
   const total = chosen.reduce((n, p) => n + newImportedLeaves(p, '', leaves, () => '').length, 0);
   return (
-    <Modal wide title={`Bring in leave history: ${COLLAR_LABEL[collar]}`} onClose={onClose} footer={<>
+    <Modal wide title={`Bring in leave history${listName ? `: ${listName}` : ''}`} onClose={onClose} footer={<>
       <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-      <button type="button" className={btnPrimary} disabled={busy || !chosen.length || twice.size > 0} onClick={async () => { setBusy(true); await onSave(chosen); setBusy(false); }}>{busy ? 'Saving…' : `Add ${recordWord(total)}`}</button></>}>
-      <p className="text-sm text-slate-600">Check that every tab goes to the right employee. Leaves already in the ERP are not added again, and these employees are placed in the list “{COLLAR_LABEL[collar]}”.</p>
+      <button type="button" className={btnPrimary} disabled={busy || !chosen.length || twice.size > 0} onClick={async () => { setBusy(true); await onSave(chosen); setBusy(false); }}>{busy ? 'Saving…' : totals ? `Update ${chosen.length} ${chosen.length === 1 ? 'employee' : 'employees'}` : `Add ${recordWord(total)}`}</button></>}>
+      <p className="text-sm text-slate-600">{totals ? `Check that every line goes to the right employee. This file has only the total leave taken, so that number is saved without dates. Leave already in the ERP is not counted twice, and new employees in this file are placed in ${listName ? `the list “${listName}”` : 'the list the file names'}.`
+        : `Check that every tab goes to the right employee. Leaves already in the ERP are not added again, and these employees are placed in the list “${listName}”.`}</p>
       <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
         {list.map((p, i) => {
-          const saved = profiles.get(p.employeeId)?.joiningDate;
+          const saved = profiles.get(p.employeeId)?.joiningDate, before = profiles.get(p.employeeId)?.leaveTakenBefore;
+          const inErp = rowOf(p.employeeId)?.taken || 0;
+          const more = p.takenTotal !== undefined && inErp ? Math.round((p.takenTotal - inErp) * 100) / 100 : 0;
           return (
             <div key={p.tab} className="grid grid-cols-1 sm:grid-cols-2 gap-3 px-4 py-3">
               <div className="text-sm">
                 <div className="font-semibold text-slate-900">{p.name}</div>
-                <div className="text-slate-600">{recordWord(p.leaves.length)}{p.joining ? `, joined ${fmtD(p.joining)}` : ''}</div>
+                <div className="text-slate-600">{p.takenTotal === undefined ? recordWord(p.leaves.length) : `${dayWord(p.takenTotal)} taken`}{p.joining ? `, joined ${fmtD(p.joining)}` : ''}</div>
                 {saved && p.joining && saved !== p.joining && <div className="text-amber-700">The ERP has joining date {fmtD(saved)}, which is kept.</div>}
                 {p.leaves.filter(l => l.guessed).map(l => <div key={l.periodText} className="text-amber-700">Dates not clear in “{l.periodText}”, saved as {fmtD(l.fromDate)}.</div>)}
+                {more !== 0 && <div className="text-amber-700">The ERP already has {dayWord(inErp)} taken{more < 0 || before !== undefined ? ', which is kept.' : `. The other ${dayWord(more)} will be added.`}</div>}
+                {p.takenTotal !== undefined && p.rate !== null && p.rate !== DEFAULT_DAYS_PER_MONTH && <div className="text-amber-700">The Excel gives {p.rate} days per month. This is not copied; if it is right, change it in the employee’s window.</div>}
+                {p.takenTotal !== undefined && !p.joining && !saved && <div className="text-amber-700">No joining date.</div>}
                 {p.notes?.map(n => <div key={n} className="text-amber-700">{n}</div>)}
                 {p.skipped.map(s => <div key={s} className="text-slate-500">Left out: {s}</div>)}
               </div>
