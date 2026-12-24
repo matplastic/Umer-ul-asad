@@ -232,17 +232,17 @@ interface HRPortalProps {
   companyList?: string[];
   onSaveCompanies?: (list: string[]) => void;
   /** 'executive' = the full HR Executive portal (everything).
-   *  'admin' = HR Administration: only Directory, Attendance, Leave, Warnings, Accidents and Medical. */
+   *  'admin' = HR Administration: only Attendance and Leave. */
   mode?: 'executive' | 'admin';
   /** Leaves HR for another portal. Not given when the account can only open HR. */
   onExitHR?: () => void;
 }
 
 // The only tabs the HR Administration portal shows.
-const HR_ADMIN_TABS = ['directory', 'attendance', 'leave', 'warnings', 'accidents', 'medical'] as const;
-// Screens only HR Executive has: not in the HR Administration menu, search or saved tab.
-const HR_EXECUTIVE_ONLY_TABS = ['followup', 'leavetracker'];
-// Everything else is shown to HR Administration as a DEMO (sample data, nothing saved).
+const HR_ADMIN_TABS = ['attendance', 'leave'];
+// Everything else is left out of its menu, search and saved tab. HR Executive has every screen.
+const HR_ADMIN_HIDDEN_TABS = HR_NAV.flatMap(g => g.items).map(i => i.id).filter(id => !HR_ADMIN_TABS.includes(id));
+// The suite screens, and their sample-data (DEMO) versions for HR Administration, which are not in its menu now.
 const HR_SUITE_TAB_IDS = ['otcalc', 'mastersal', 'wps', 'expenses', 'holidays', 'reminders', 'health', 'grid', 'import', 'fleet', 'hrdash', 'emp360', 'docs', 'cases', 'requests', 'safety', 'reviews', 'letters', 'recruit', 'relations', 'settle', 'audit'];
 const HR_DEMO_RECORD_TABS = ['passports', 'payroll', 'purchases', 'reports', 'accounts'];
 const HR_RECORD_TAB_IDS = ['followup', 'directory', 'passports', 'attendance', 'payroll', 'leave', 'leavetracker', 'warnings', 'accidents', 'medical', 'purchases', 'reports', 'accounts'];
@@ -259,9 +259,9 @@ const StableTab: React.FC<{ render: () => React.ReactElement | null }> = ({ rend
 // Remember the open tab (per portal) so even a full remount lands back on the same tab.
 const tabStorageKey = (mode: string) => `hr_active_tab_${mode}`;
 const readSavedTab = (mode: string): string => {
-  const valid = [...HR_RECORD_TAB_IDS, ...HR_SUITE_TAB_IDS];
-  try { const v = sessionStorage.getItem(tabStorageKey(mode)); if (v && valid.includes(v) && !(mode === 'admin' && HR_EXECUTIVE_ONLY_TABS.includes(v))) return v; } catch { /* storage blocked */ }
-  return mode === 'admin' ? 'directory' : 'hrdash';
+  const valid = mode === 'admin' ? HR_ADMIN_TABS : [...HR_RECORD_TAB_IDS, ...HR_SUITE_TAB_IDS];
+  try { const v = sessionStorage.getItem(tabStorageKey(mode)); if (v && valid.includes(v)) return v; } catch { /* storage blocked */ }
+  return mode === 'admin' ? 'attendance' : 'hrdash';
 };
 
 // A staff member currently deployed to a site/factory job away from the
@@ -5159,8 +5159,12 @@ export const HRPortal: React.FC<HRPortalProps> = ({
       {paletteOpen && (
         <CommandPalette
           employees={employees}
-          tabs={HR_NAV.flatMap(g => g.items).filter(i => !isAdmin || !HR_EXECUTIVE_ONLY_TABS.includes(i.id)).map(i => ({ id: i.id, label: i.label }))}
-          onOpenEmployee={(id) => { setFocusEmp(f => ({ id, n: f.n + 1 })); setActiveTab('emp360'); }}
+          tabs={HR_NAV.flatMap(g => g.items).filter(i => !isAdmin || HR_ADMIN_TABS.includes(i.id)).map(i => ({ id: i.id, label: i.label }))}
+          onOpenEmployee={(id) => {
+            // HR Administration has no employee file, so the search opens the attendance of that person.
+            if (isAdmin) { setJump({ name: employees.find(e => e.id === id)?.name }); selectTab('attendance'); return; }
+            setFocusEmp(f => ({ id, n: f.n + 1 })); setActiveTab('emp360');
+          }}
           onGoTab={(id) => setActiveTab(id as any)}
           onClose={() => setPaletteOpen(false)}
         />
@@ -5171,7 +5175,7 @@ export const HRPortal: React.FC<HRPortalProps> = ({
         active={activeTab}
         onSelect={(id) => selectTab(id as any)}
         onSearch={() => setPaletteOpen(true)}
-        hiddenTabs={isAdmin ? HR_EXECUTIVE_ONLY_TABS : undefined}
+        hiddenTabs={isAdmin ? HR_ADMIN_HIDDEN_TABS : undefined}
         employeeCount={isAdmin ? employees.length : currentStaff.length}
         onExit={onExitHR}
         badges={{

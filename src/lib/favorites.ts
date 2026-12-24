@@ -137,9 +137,7 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
   hr_admin: {
     label: 'HR Administration',
     tabs: [
-      { id: 'directory', label: 'Employees' }, { id: 'attendance', label: 'Attendance' },
-      { id: 'leave', label: 'Leave' }, { id: 'warnings', label: 'Warnings' },
-      { id: 'accidents', label: 'Accidents' }, { id: 'medical', label: 'Medical' },
+      { id: 'attendance', label: 'Attendance' }, { id: 'leave', label: 'Leave' },
     ],
   },
 };

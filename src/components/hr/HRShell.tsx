@@ -92,7 +92,7 @@ interface ShellProps {
 }
 
 export const HRShell: React.FC<ShellProps> = ({ title, active, onSelect, onSearch, employeeCount, onExit, badges = {}, hiddenTabs, children }) => {
-  const nav = useMemo(() => HR_NAV.map(g => ({ ...g, items: g.items.filter(i => !hiddenTabs?.includes(i.id)) })), [hiddenTabs]);
+  const nav = useMemo(() => HR_NAV.map(g => ({ ...g, items: g.items.filter(i => !hiddenTabs?.includes(i.id)) })).filter(g => g.items.length > 0), [hiddenTabs]);
   const group = nav.find(g => g.items.some(i => i.id === active)) || nav[0];
   const item = group.items.find(i => i.id === active) || group.items[0];
   const [open, setOpen] = useState<string[]>(readGroups);
