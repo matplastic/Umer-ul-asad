@@ -91,10 +91,10 @@ export const SPCDashboard: React.FC<SPCDashboardProps> = ({ pools, qcDefects }) 
       <div className="bg-white rounded-2xl border border-slate-100 p-4">
         <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5 mb-3">
           <TrendingUp className="h-4 w-4 text-indigo-500" />
-          Rejection Rate by Stage
+          Rejected work by stage
         </h3>
         {rejectionByStage.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">No inspection data yet.</p>
+          <p className="text-xs text-slate-400 py-4 text-center">No checks recorded yet.</p>
         ) : (
           <div className="space-y-2">
             {rejectionByStage.map(s => (
@@ -117,10 +117,10 @@ export const SPCDashboard: React.FC<SPCDashboardProps> = ({ pools, qcDefects }) 
       <div className="bg-white rounded-2xl border border-slate-100 p-4">
         <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5 mb-3">
           <AlertTriangle className="h-4 w-4 text-amber-500" />
-          Top Defect Types
+          Most common defects
         </h3>
         {defectPareto.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">No defects logged yet.</p>
+          <p className="text-xs text-slate-400 py-4 text-center">No defects recorded yet.</p>
         ) : (
           <div className="space-y-2">
             {defectPareto.map(d => (
@@ -140,10 +140,10 @@ export const SPCDashboard: React.FC<SPCDashboardProps> = ({ pools, qcDefects }) 
       <div className="bg-white rounded-2xl border border-slate-100 p-4">
         <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5 mb-3">
           <Clock3 className="h-4 w-4 text-rose-500" />
-          Open NCRs — Oldest First
+          Defects still open (NCR), oldest first
         </h3>
         {openNcrAging.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">No open NCRs — clean sheet.</p>
+          <p className="text-xs text-slate-400 py-4 text-center">No open defects.</p>
         ) : (
           <div className="divide-y divide-slate-100">
             {openNcrAging.map(d => (

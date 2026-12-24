@@ -138,7 +138,7 @@ export const DailyDefectReport: React.FC<DailyDefectReportProps> = ({ logs, qcDe
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-2">
             <ClipboardList className="h-5 w-5 text-emerald-500" />
-            <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">Daily Defect Report — Auto-Generated</h3>
+            <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">Daily defect report</h3>
           </div>
           <button
             type="button"
@@ -149,7 +149,7 @@ export const DailyDefectReport: React.FC<DailyDefectReportProps> = ({ logs, qcDe
           </button>
         </div>
         <p className="text-[11px] text-slate-400 -mt-3">
-          This report builds itself from what's already been recorded — every pool approved at a stage and every defect logged on the Inspection Queue tab shows up here automatically. Nothing to type in by hand.
+          Filled in for you from the approved pools and the defects recorded by Quality.
         </p>
 
         {/* Workshop tabs */}
@@ -227,7 +227,7 @@ export const DailyDefectReport: React.FC<DailyDefectReportProps> = ({ logs, qcDe
           </div>
         ) : filteredPools.length > 0 ? (
           <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2">
-            <CheckCircle2 className="h-4 w-4" /> No defects logged for this workshop on this date — clean run.
+            <CheckCircle2 className="h-4 w-4" /> No defects recorded for this section on this date.
           </div>
         ) : (
           <div className="flex items-center gap-2 text-xs font-bold text-slate-500 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
@@ -260,7 +260,7 @@ export const DailyDefectReport: React.FC<DailyDefectReportProps> = ({ logs, qcDe
         )}
 
         {catalog.length === 0 && (
-          <p className="text-[10px] text-amber-600 font-bold">No defect catalogue configured for this workshop yet.</p>
+          <p className="text-[10px] text-amber-600 font-bold">No defect list is set up for this section yet.</p>
         )}
       </div>
     </div>
