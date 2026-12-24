@@ -49,6 +49,7 @@ import {
 } from 'lucide-react';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
 import MgmtTabBar from './MgmtTabBar';
+import { ProjectsList } from './ProjectsList';
 
 interface ManagementDashboardProps {
   pools: Pool[];
@@ -1199,8 +1200,6 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
 
   // Filter project summaries state in management portal
-  const [summaryFilterOrientation, setSummaryFilterOrientation] = useState<string>('all');
-  const [summarySearchQuery, setSummarySearchQuery] = useState<string>('');
 
   // Selected Month Target dashboard dropdown state
   const [selectedTargetMonthId, setSelectedTargetMonthId] = useState<string>(() => {
@@ -2391,8 +2390,17 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
   });
 
   return (
-    <div className="space-y-6">
-      
+    <div className="space-y-4">
+      {/* Management navigation: section switch (Overview / Operations / Admin)
+          + the tabs of the chosen section. See MgmtTabBar.tsx. */}
+      <MgmtTabBar
+        activeTab={activeTab}
+        onChange={handleTabChange}
+        onRefresh={onRefreshAll}
+        isSyncing={isFullSyncing}
+        lastSyncTime={lastSyncTime}
+      />
+
       {/* HOME vs TAB VIEWS: the date filter, KPI cards, warehouse strip and live
           operations panel belong to the home (Analytics) view only. Every other
           tab opens on its own, right under the tab bar, so nothing has to be
@@ -2795,16 +2803,6 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
       </>
       )}
-
-      {/* Management navigation: section switch (Overview / Operations / Admin)
-          + the tabs of the chosen section. See MgmtTabBar.tsx. */}
-      <MgmtTabBar
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        onRefresh={onRefreshAll}
-        isSyncing={isFullSyncing}
-        lastSyncTime={lastSyncTime}
-      />
 
       {/* Panels viewport (key changes when the open tab is clicked again, restarting it) */}
       <div key={tabResetKey} className="grid grid-cols-1 gap-6">
@@ -4652,147 +4650,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
         {/* Tab 1.1: Dedicated All Projects Portal (ReadOnly View for Managers) */}
         {activeTab === 'projects_portal' && (
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5 animate-fadeIn" id="mgmt-project-portal-container">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="text-base font-black text-slate-800 tracking-tight flex items-center gap-2">
-                  <Briefcase className="h-5 w-5 text-indigo-600" />
-                  Live Pool Projects Cumulative Balance
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Analytical tracking registry of contract quotas: Tiger 188, normal vs mirror designs, produced, and shipping balances.
-                </p>
-              </div>
-
-              {/* Filters */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search project..."
-                    value={summarySearchQuery}
-                    onChange={(e) => setSummarySearchQuery(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-700 w-44 focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex items-center gap-1 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
-                  <Filter className="h-3 w-3 text-slate-500" />
-                  <select
-                    value={summaryFilterOrientation}
-                    onChange={(e) => setSummaryFilterOrientation(e.target.value)}
-                    className="bg-transparent text-xs text-slate-705 text-slate-700 focus:outline-none cursor-pointer"
-                  >
-                    <option value="all">All Orientations</option>
-                    <option value="Normal">Normal Only</option>
-                    <option value="Mirror">Mirror Only</option>
-                    <option value="Both">Both Only</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* List Table */}
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-100 text-slate-400 font-bold text-[10px] uppercase tracking-wider">
-                    <th className="py-3 px-3">Project / Client Contract</th>
-                    <th className="py-3 px-3">Orientation Specs</th>
-                    <th className="py-3 px-3 text-center">Total Balance</th>
-                    <th className="py-3 px-3 text-center text-emerald-600">Delivered Pools</th>
-                    <th className="py-3 px-3 text-center text-amber-600">Produced Pools</th>
-                    <th className="py-3 px-3 text-center text-rose-600">Remaining Balance</th>
-                    <th className="py-3 px-3 text-right">Progress Bar</th>
-                    <th className="py-3 px-3 text-right">Delete Operations</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs text-slate-800">
-                  {projectRows
-                    .filter(proj => {
-                      if (summaryFilterOrientation !== 'all' && proj.orientation !== summaryFilterOrientation) {
-                        return false;
-                      }
-                      if (summarySearchQuery.trim()) {
-                        return proj.projectName.toLowerCase().includes(summarySearchQuery.toLowerCase());
-                      }
-                      return true;
-                    })
-                    .map((proj) => {
-                      const percentDelivered = Math.round((proj.deliveredPools / (proj.totalPools || 1)) * 100);
-                      const percentProduced = Math.round((proj.producedPools / (proj.totalPools || 1)) * 100);
-                      return (
-                        <tr key={proj.id} className="hover:bg-slate-50/40 transition-colors">
-                          <td className="py-3 px-3">
-                            <span className="font-extrabold text-slate-900 block">{proj.projectName}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">UUID: {proj.id}</span>
-                          </td>
-                          <td className="py-3 px-3 font-mono text-[10px]">
-                            <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-md font-bold uppercase shrink-0 mr-1.5">{proj.poolType || 'Type 3'}</span>
-                            <span className={`px-2 py-0.5 rounded-md font-bold uppercase shrink-0 ${proj.orientation === 'Mirror' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700'}`}>{proj.orientation}</span>
-                          </td>
-                          <td className="py-3 px-3 text-center font-bold text-slate-800">
-                            {proj.totalPools}
-                            {proj.contractPools !== undefined && (
-                              <span className="block text-[9px] text-slate-400 font-normal">Contract {proj.contractPools}</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-3 text-center text-emerald-700 font-semibold bg-emerald-50/10">
-                            {proj.deliveredPools}
-                            <span className="block text-[9px] text-slate-400 font-normal">{percentDelivered}%</span>
-                          </td>
-                          <td className="py-3 px-3 text-center text-amber-700 font-semibold bg-amber-50/10">
-                            {proj.producedPools}
-                            <span className="block text-[9px] text-slate-400 font-normal">{percentProduced}%</span>
-                          </td>
-                          <td className="py-3 px-3 text-center text-rose-750 font-extrabold bg-rose-50/10 font-mono text-sm">
-                            {proj.remainingPools}
-                          </td>
-                          <td className="py-3 px-3 text-right">
-                            <div className="w-28 bg-slate-100 h-2 rounded-full overflow-hidden ml-auto flex">
-                              <div className="h-full bg-emerald-500" style={{ width: `${Math.min(100, percentDelivered)}%` }} title="Delivered" />
-                              <div className="h-full bg-amber-400" style={{ width: `${Math.min(100, percentProduced - percentDelivered)}%` }} title="Produced but not delivered" />
-                            </div>
-                            <span className="block text-[9.5px] mt-0.5 text-slate-400 text-right">{percentDelivered}% Deliv / {percentProduced}% Prod</span>
-                          </td>
-                          <td className="py-3 px-3 text-right">
-                            <button
-                              onClick={() => {
-                                if (window.confirm(`Are you absolutely sure you want to delete Project contract "${proj.projectName}" permanently from Cloud SQL?`)) {
-                                  onDeleteProjectSummary?.(proj.id);
-                                  alert('Project record deleted successfully.');
-                                }
-                              }}
-                              className="p-1 px-2.5 bg-rose-50 text-rose-600 rounded border border-rose-100 hover:bg-rose-150 transition text-[10px] uppercase font-bold inline-flex items-center gap-1 cursor-pointer"
-                              title="Delete project"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span>Delete</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  {projectRows.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="py-8 text-center text-slate-400 font-mono text-[11px]">
-                        No legacy or active projects logged in Cloud database. Set them up inside the Planning Department portal.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex gap-3 text-xs text-slate-500 leading-relaxed">
-              <Info className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold text-slate-700 block">Orientation Ratio & Backlog Balance Analysis</span>
-                Use this portal to monitor how many pools are currently in processing queue vs shipped on real locations. Mirror allocations require specialized tooling designs on stages 2 & 4. Keep an eye on normal vs mirror density bounds.
-              </div>
-            </div>
-          </div>
+          <ProjectsList projects={projectRows} onDelete={onDeleteProjectSummary} />
         )}
 
         {/* Tab 2: Pools Registry Tracker */}
@@ -7852,7 +7710,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
 
                 <div className="space-y-3 max-h-[220px] overflow-y-auto pr-1">
                   {uniqueProjectsList.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-4 text-center whitespace-nowrap">No projects registered yet! Go to Production Eng. to release a pool.</p>
+                    <p className="text-xs text-slate-400 py-4 text-center whitespace-nowrap">No projects registered yet! Go to Production Engineer to release a pool.</p>
                   ) : (
                     uniqueProjectsList.map((project) => (
                       <div key={project} className="p-3 bg-slate-50 border border-slate-105 rounded-xl text-xs flex items-center justify-between">
@@ -8461,7 +8319,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                         <option value="trolley_prod">Trolley Production Ledger</option>
                         <option value="planning_department">Planning Department Portal</option>
                         <option value="quality_inspector">Quality Control Panel</option>
-                        <option value="production_engineer">Production Eng. Release</option>
+                        <option value="production_engineer">Production Engineer</option>
                         <option value="section_dashboard">Section TV Display</option>
                         <option value="factory_entrance">Factory Entrance TV</option>
                         <option value="management">Management Center Portal</option>

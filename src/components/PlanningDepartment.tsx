@@ -1,3 +1,4 @@
+import { PageTabs } from './ui/PageTabs';
 import React, { useState, useMemo } from 'react';
 import { useFavoriteNav } from '../lib/favorites';
 import { useTabReset } from '../hooks/useTabReset';
@@ -1482,106 +1483,25 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
   return (
     <div id="planning-department-section" className="space-y-6">
       
-      {/* Upper Title Area */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
-        <div>
-          <h2 className="text-2xl font-black text-slate-800 tracking-tight font-sans flex items-center gap-2">
-            <Layers className="h-6 w-6 text-indigo-650 text-indigo-600" />
-            Planning Department Control Portal
-          </h2>
-          <p className="text-sm text-slate-500 max-w-2xl mt-1">
-            Build layout plans, pre-register project requirements in bulk, audit mirror/normal design ratios, and push scheduled targets down onto the factory active production lanes.
-          </p>
-        </div>
-
-        {/* Action Quick Links tabs */}
-        <div className="flex bg-slate-100 p-1 rounded-xl shrink-0 self-start md:self-center">
-          <button
-            onClick={() => selectTab('dashboard')}
-            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              activeTab === 'dashboard'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-805 hover:bg-slate-200'
-            }`}
-          >
-            Dashboard Analytics
-          </button>
-          <button
-            onClick={() => selectTab('all_projects_portal')}
-            className={`px-3 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              activeTab === 'all_projects_portal'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-805 hover:bg-slate-200'
-            }`}
-            id="tab-all-projects-portal"
-          >
-            All Projects Portal
-          </button>
-          <button
-            onClick={() => selectTab('monthly_targets')}
-            className={`px-3 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              activeTab === 'monthly_targets'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-805 hover:bg-slate-200'
-            }`}
-            id="tab-kpi-targets-scheduler"
-          >
-            KPI Targets Scheduler
-          </button>
-          <button
-            onClick={() => selectTab('registry')}
-            className={`px-3 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              activeTab === 'registry'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-810 hover:bg-slate-200'
-            }`}
-          >
-            Inventory Registry ({combinedRegistryPools.length})
-          </button>
-          <button
-            onClick={() => selectTab('quick_launch')}
-            className={`px-3 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              activeTab === 'quick_launch'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-805 hover:bg-slate-200'
-            }`}
-          >
-            + Create / Batch Spawner
-          </button>
-          <button
-            onClick={() => selectTab('direct_stage_portal')}
-            className={`px-3 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'direct_stage_portal'
-                ? 'bg-indigo-650 text-white shadow-xs bg-indigo-600'
-                : 'text-slate-600 hover:text-slate-805 hover:bg-slate-200'
-            }`}
-            id="tab-direct-stage-portal"
-          >
-            🕹️ Direct Stage & Status Updater
-          </button>
-          <button
-            onClick={() => selectTab('roles')}
-            className={`px-3 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'roles'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-805 hover:bg-slate-200'
-            }`}
-            id="tab-roles"
-          >
-            👷 Roles ({inspectors.length + engineers.length})
-          </button>
-          <button
-            onClick={() => selectTab('pool_manager')}
-            className={`px-3 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'pool_manager'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-rose-600 hover:bg-rose-100'
-            }`}
-            id="tab-pool-manager"
-          >
-            🗑️ Delete Any Pool
-          </button>
-        </div>
+      {/* Title and tabs */}
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 pt-4">
+        <h2 className="text-lg font-bold text-slate-900">Planning</h2>
+        <p className="text-sm text-slate-500 mb-3">Add pools, plan projects and monthly targets, and send pools to the factory.</p>
+        <PageTabs
+          label="Planning pages"
+          active={activeTab}
+          onChange={id => selectTab(id as typeof activeTab)}
+          tabs={[
+            { id: 'dashboard', label: 'Dashboard' },
+            { id: 'all_projects_portal', label: 'Projects' },
+            { id: 'monthly_targets', label: 'Monthly targets' },
+            { id: 'registry', label: 'Pool register', count: combinedRegistryPools.length },
+            { id: 'quick_launch', label: 'Add pools' },
+            { id: 'direct_stage_portal', label: 'Change stage' },
+            { id: 'roles', label: 'Inspectors and engineers', count: inspectors.length + engineers.length },
+            { id: 'pool_manager', label: 'Delete pools' },
+          ]}
+        />
       </div>
 
       {/* RENDER ACTIVE TAB */}
@@ -1677,7 +1597,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
 
             {Object.keys(dashboardStats.projectStats).length === 0 ? (
               <div className="p-8 text-center text-slate-400 text-xs">
-                No project planning summaries are loaded. Navigate to "Create / Batch Spawner" to register pools.
+                No project planning summaries are loaded. Open "Add pools" to register pools.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -3485,7 +3405,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                           targetOee: targetOee,
                           notes: targetNotes.trim() || undefined
                         });
-                        alert(`KPI Targets Scheduler broadcasted successfully for ${targetMonthName}!`);
+                        alert(`Monthly targets saved for ${targetMonthName}!`);
                       }
                     }}
                     className="bg-white hover:bg-slate-100 text-indigo-900 font-extrabold py-2 px-3 text-xs rounded-lg shadow-sm font-sans transition-all cursor-pointer"
@@ -4316,7 +4236,7 @@ export const PlanningDepartment: React.FC<PlanningDepartmentProps> = ({
                   Confirm Deletion
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  You are about to permanently delete <strong>{selectedRegistryIds.size}</strong> item(s) from the Inventory Registry. This cannot be undone. Enter your username and password to confirm — this action is recorded in the audit log.
+                  You are about to permanently delete <strong>{selectedRegistryIds.size}</strong> item(s) from the pool register. This cannot be undone. Enter your username and password to confirm — this action is recorded in the audit log.
                 </p>
               </div>
             </div>

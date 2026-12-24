@@ -45,14 +45,14 @@ export const FavoritesBar: React.FC<FavoritesBarProps> = ({ userId, allowedRoles
 
   return (
     <div className="relative mb-3" data-testid="favorites-bar">
-      <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/60 px-3 py-2">
+      <div className={`flex items-center gap-2 ${visible.length ? 'rounded-lg border border-slate-200 bg-white px-3 py-1.5' : 'px-1'}`}>
         <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-500" aria-hidden />
-        <span className="hidden sm:inline shrink-0 text-xs font-bold text-amber-800">Favourites</span>
+        <span className="hidden sm:inline shrink-0 text-xs font-semibold text-slate-600">Favourites</span>
 
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
           {visible.length === 0 && (
             <span className="text-xs text-slate-500">
-              Nothing pinned yet — open any page and tap the ☆, or use Manage to pick your most-used buttons.
+              Add the pages you use most.
             </span>
           )}
           {visible.map(({ key, info }) => {
@@ -66,8 +66,8 @@ export const FavoritesBar: React.FC<FavoritesBarProps> = ({ userId, allowedRoles
                 aria-current={active ? 'page' : undefined}
                 className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'border-amber-500 bg-amber-500 text-white shadow-sm'
-                    : 'border-amber-200 bg-white text-slate-700 hover:bg-amber-100'
+                    ? 'border-primary-600 bg-primary-50 text-primary-700'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 <span className="opacity-60 mr-1">{info.portal} ›</span>{info.label}
@@ -80,12 +80,12 @@ export const FavoritesBar: React.FC<FavoritesBarProps> = ({ userId, allowedRoles
           <button
             type="button"
             onClick={() => toggle(currentKey!)}
-            title={currentPinned ? 'Remove this page from favourites' : 'Pin this page to favourites'}
+            title={currentPinned ? 'Remove this page from favourites' : 'Add this page to favourites'}
             aria-pressed={currentPinned}
-            className="shrink-0 flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+            className="shrink-0 flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             <Star className={`h-3.5 w-3.5 ${currentPinned ? 'fill-amber-400 text-amber-500' : ''}`} />
-            <span className="hidden md:inline">{currentPinned ? 'Pinned' : 'Pin this page'}</span>
+            <span className="hidden md:inline">{currentPinned ? 'Added' : 'Add this page'}</span>
           </button>
         )}
 
@@ -93,9 +93,10 @@ export const FavoritesBar: React.FC<FavoritesBarProps> = ({ userId, allowedRoles
           type="button"
           onClick={() => setOpen(o => !o)}
           aria-expanded={open}
+          aria-label="Choose favourites"
           className="shrink-0 flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
         >
-          <Settings2 className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Manage</span>
+          <Settings2 className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Choose</span>
         </button>
       </div>
 

@@ -1,0 +1,105 @@
+/*
+  App skin — every office and shop floor portal
+  ----------------------------------------------------
+  One calm, readable look for all portals. The screens were written at
+  different times with very small text, capital-letter labels, code-style fonts
+  and many corner sizes; this file evens that out in one place.
+  It only changes how things look, and only inside .app-ui (set on <main> in
+  App.tsx). The two TV displays are left out because they are designed to be
+  read from a distance. Store, Procurement and HR add erp-skin.css on top.
+*/
+
+.app-ui {
+  --ui-ink: #1c2530;
+  --ui-muted: #566272;
+  --ui-line: #dbe1e8;
+  --ui-line-soft: #e8ecf1;
+  --ui-head: #f3f5f8;
+  --ui-hover: #f6f8fa;
+  --ui-card: 10px;
+  --ui-control: 8px;
+}
+.dark .app-ui {
+  --ui-ink: #e2e8f0;
+  --ui-muted: #9aa8bb;
+  --ui-line: #2a3646;
+  --ui-line-soft: #202b38;
+  --ui-head: #17212c;
+  --ui-hover: #16212d;
+}
+
+/* ---- Text: nothing smaller than 12px, normal letters, calm weights ---- */
+.app-ui .text-\[8px\],
+.app-ui .text-\[8\.5px\],
+.app-ui .text-\[9px\],
+.app-ui .text-\[9\.2px\],
+.app-ui .text-\[9\.5px\],
+.app-ui .text-\[10px\],
+.app-ui .text-\[10\.2px\],
+.app-ui .text-\[10\.5px\],
+.app-ui .text-\[11px\],
+.app-ui .text-\[11\.5px\] { font-size: 12px; line-height: 1.4; }
+.app-ui .text-xs { font-size: 13px; line-height: 1.45; }
+.app-ui .erp-ui .text-xs { font-size: 12px; } /* Store, Procurement and HR are laid out for 12px */
+.app-ui .uppercase:not(input):not(textarea) { text-transform: none; }
+.app-ui [class*="tracking-"] { letter-spacing: 0; }
+.app-ui .font-black,
+.app-ui .font-extrabold { font-weight: 700; }
+.app-ui .font-mono { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+/* Pale grey helper text was too faint to read on white */
+html:not(.dark) .app-ui .text-slate-400,
+html:not(.dark) .app-ui .text-neutral-400 { color: #64748b; }
+html:not(.dark) .app-ui .text-slate-500,
+html:not(.dark) .app-ui .text-neutral-500 { color: var(--ui-muted); }
+.dark .app-ui .text-slate-400,
+.dark .app-ui .text-neutral-400 { color: #8d9bb0; }
+
+/* ---- Shape: one corner size for cards, one for controls, thin borders ---- */
+.app-ui .rounded-3xl,
+.app-ui .rounded-2xl,
+.app-ui .rounded-xl { border-radius: var(--ui-card); }
+.app-ui button.rounded-xl,
+.app-ui input.rounded-xl,
+.app-ui select.rounded-xl,
+.app-ui .rounded-lg { border-radius: var(--ui-control); }
+.app-ui .shadow-sm,
+.app-ui .shadow,
+.app-ui .shadow-md { box-shadow: none; }
+.app-ui .bg-white.border-slate-100,
+.app-ui .bg-white.border-slate-200,
+.app-ui .bg-white.border-neutral-200 { border-color: var(--ui-line); }
+
+/* ---- Tables ---- */
+.app-ui thead th {
+  font-size: 12.5px; font-weight: 600; color: var(--ui-muted);
+  padding-top: 9px; padding-bottom: 9px;
+}
+.app-ui thead:not([class*="bg-"]) > tr:not([class*="bg-"]) { background: var(--ui-head); }
+.app-ui tbody tr:not([class*="bg-"]):hover { background: var(--ui-hover); }
+/* dark table heads keep their own light text */
+.app-ui thead[class*="bg-slate-8"] th, .app-ui thead[class*="bg-slate-9"] th,
+.app-ui thead tr[class*="bg-slate-8"] th, .app-ui thead tr[class*="bg-slate-9"] th { color: #e2e8f0; }
+
+/* ---- Fields: a clear edge so people can see where to type ---- */
+html:not(.dark) .app-ui input.border-slate-200,
+html:not(.dark) .app-ui select.border-slate-200,
+html:not(.dark) .app-ui textarea.border-slate-200 { border-color: #c5ced9; }
+html:not(.dark) .app-ui input.bg-slate-50:not(:disabled),
+html:not(.dark) .app-ui select.bg-slate-50:not(:disabled),
+html:not(.dark) .app-ui textarea.bg-slate-50:not(:disabled) { background-color: #fff; }
+.app-ui input:focus, .app-ui select:focus, .app-ui textarea:focus { border-color: var(--color-primary-500); }
+
+/* ---- Main action buttons share the brand colour ---- */
+.app-ui button.bg-indigo-600,
+.app-ui button.bg-violet-600,
+.app-ui button.bg-blue-600 { background-color: var(--color-primary-600); }
+.app-ui button.bg-indigo-600:hover,
+.app-ui button.bg-violet-600:hover,
+.app-ui button.bg-blue-600:hover { background-color: var(--color-primary-700); }
+
+/* ---- Phones: text fields at 16px stop the page zooming in when tapped ---- */
+@media (max-width: 640px) {
+  .app-ui input:not([type="checkbox"]):not([type="radio"]),
+  .app-ui select,
+  .app-ui textarea { font-size: 16px; }
+}

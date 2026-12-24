@@ -32,12 +32,10 @@ interface RoleSelectorProps {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TOP BAR — always visible, full width, logo + company name centered.
+// TOP BAR — always visible, full width: company on the left, then the
+// connection mark, auto-logout time, theme switch and Sign out on the right.
 // The hamburger button is only shown on smaller screens (< lg breakpoint),
-// where the sidebar collapses back to an overlay drawer. On lg+ screens the
-// sidebar is a permanent flex column next to the content (see RoleSelector
-// below), so the hamburger has nothing to toggle there and is hidden.
-// Rendered by App.tsx above the main content, same as before.
+// where the sidebar collapses back to an overlay drawer.
 // ─────────────────────────────────────────────────────────────────────────────
 export const TopBar: React.FC<{
   onMenuClick: () => void;
@@ -46,47 +44,42 @@ export const TopBar: React.FC<{
   onExitPortal?: () => void;
   /** Signed-in user's id. When set, the small auto-logout time picker is shown. */
   idleUserId?: string | null;
-}> = ({ onMenuClick, showMenuButton = true, workerExit, onExitPortal, idleUserId }) => (
-  <header className="sticky top-0 z-30 h-16 shrink-0 w-full bg-white border-b border-slate-200 grid grid-cols-[1fr_auto_1fr] items-center px-3 sm:px-5">
-    {/* Left slot — hamburger on mobile, empty on desktop (keeps the logo truly centered) */}
-    <div className="flex items-center justify-start">
-      {showMenuButton ? (
-        <button
-          onClick={onMenuClick}
-          aria-label="Open portal menu"
-          title="Open portal menu"
-          className="h-10 w-10 shrink-0 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-95 transition-all cursor-pointer lg:hidden"
-        >
-          <Menu className="h-6 w-6" />
-        </button>
-      ) : (
-        <div className="h-10 w-10 shrink-0 lg:hidden" aria-hidden="true" />
+  /** True when connected and everything on this device has been saved to the cloud. */
+  online?: boolean;
+}> = ({ onMenuClick, showMenuButton = true, workerExit, onExitPortal, idleUserId, online }) => (
+  <header className="sticky top-0 z-30 h-16 shrink-0 w-full bg-white border-b border-slate-200 flex items-center gap-2 px-3 sm:px-5">
+    {showMenuButton && (
+      <button
+        onClick={onMenuClick}
+        aria-label="Open menu"
+        title="Open menu"
+        className="h-11 w-11 -ml-1 shrink-0 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer lg:hidden"
+      >
+        <Menu className="h-6 w-6" />
+      </button>
+    )}
+
+    <div className="flex flex-1 items-center gap-3 min-w-0">
+      <img src="/logo.png" alt="" className="h-10 w-10 shrink-0 object-contain" />
+      <div className="min-w-0 leading-tight">
+        <h1 className="hidden sm:block text-base font-bold text-slate-900 truncate">MAT Plastic Industries</h1>
+        <h1 className="sm:hidden text-base font-bold text-slate-900">MAT ERP</h1>
+        <p className="hidden sm:block text-xs text-slate-500 truncate">Manufacturing ERP</p>
+      </div>
+    </div>
+
+    <div className="flex shrink-0 items-center justify-end gap-2">
+      {online && (
+        <span title="Connected. All changes are saved." className="hidden md:flex items-center gap-1.5 px-2 text-xs font-medium text-slate-500">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" /> Online
+        </span>
       )}
-    </div>
-
-    {/* Center — MAT logo + name, always centered on every screen size */}
-    <div className="flex items-center justify-center gap-3 min-w-0 px-2">
-      <div className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 flex items-center justify-center">
-        <img src="/logo.png" alt="MAT Plastic Industries LLC" className="h-full w-full object-contain" />
-      </div>
-      <div className="min-w-0 text-center leading-tight">
-        <h1 className="text-[14px] sm:text-[17px] font-bold text-slate-900 truncate">
-          MAT Plastic Industries
-        </h1>
-        <p className="text-[10px] sm:text-xs font-medium text-slate-500 truncate">
-          Manufacturing ERP
-        </p>
-      </div>
-    </div>
-
-    {/* Right slot — theme switch + Exit Portal (office users) or Exit (kiosk worker) */}
-    <div className="flex items-center justify-end gap-2">
       {idleUserId && <IdleTimeoutSetting userId={idleUserId} />}
       <ThemeToggle />
       {workerExit ? (
         <button
           onClick={workerExit.onExit}
-          className="shrink-0 flex items-center gap-1.5 h-10 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer active:scale-95 transition-all"
+          className="shrink-0 flex items-center gap-1.5 h-10 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold cursor-pointer"
         >
           <LogOut className="h-4 w-4" />
           <span className="hidden sm:inline">Exit ({workerExit.teamName})</span>
@@ -95,15 +88,14 @@ export const TopBar: React.FC<{
       ) : onExitPortal ? (
         <button
           onClick={onExitPortal}
-          title="Exit Portal"
-          className="shrink-0 flex items-center gap-1.5 h-10 px-3.5 rounded-lg bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-xs font-semibold cursor-pointer active:scale-95 transition-all"
+          aria-label="Sign out"
+          title="Sign out"
+          className="shrink-0 flex items-center gap-1.5 h-10 px-3 rounded-lg bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-[13px] font-semibold cursor-pointer"
         >
           <LogOut className="h-4 w-4" />
-          <span className="hidden sm:inline">Exit Portal</span>
+          <span className="hidden sm:inline">Sign out</span>
         </button>
-      ) : (
-        <div className="h-10 w-10 shrink-0 lg:hidden" aria-hidden="true" />
-      )}
+      ) : null}
     </div>
   </header>
 );
@@ -111,19 +103,19 @@ export const TopBar: React.FC<{
 const NAV_ITEMS: { role: ViewRole; label: string; icon: React.ElementType; testId?: string }[] = [
   { role: 'management', label: 'Management', icon: BarChart3 },
   { role: 'factory_entrance', label: 'Entrance TV', icon: Monitor },
-  { role: 'planning_department', label: 'Planning Dept.', icon: ClipboardList },
-  { role: 'production_engineer', label: 'Production Eng.', icon: Wrench },
+  { role: 'planning_department', label: 'Planning', icon: ClipboardList },
+  { role: 'production_engineer', label: 'Production Engineer', icon: Wrench },
   { role: 'quality_inspector', label: 'Quality', icon: Shield },
   { role: 'stage_worker', label: 'Shop Floor', icon: HardHat },
   { role: 'section_dashboard', label: 'Section TVs', icon: Tv },
-  { role: 'trolley_prod', label: 'Trolley Prod.', icon: Boxes },
+  { role: 'trolley_prod', label: 'Trolley Production', icon: Boxes },
   { role: 'hr_portal', label: 'HR Executive', icon: UserCog },
   { role: 'hr_admin', label: 'HR Administration', icon: ClipboardList },
-  { role: 'store', label: 'Store Portal', icon: Warehouse, testId: 'role-store' },
+  { role: 'store', label: 'Store', icon: Warehouse, testId: 'role-store' },
   { role: 'section_supervisor', label: 'Section Supervisor', icon: HardHat, testId: 'role-section-supervisor' },
   { role: 'factory_supervisor', label: 'Factory Supervisor', icon: Factory, testId: 'role-factory-supervisor' },
   { role: 'reports_analytics', label: 'Reports & Analytics', icon: FileBarChart, testId: 'role-reports-analytics' },
-  { role: 'site_team', label: 'Site Team (Receiving)', icon: Truck, testId: 'role-site-team' },
+  { role: 'site_team', label: 'Site Deliveries', icon: Truck, testId: 'role-site-team' },
   { role: 'warehouse', label: 'Warehouse', icon: PackageCheck, testId: 'role-warehouse' },
   { role: 'procurement', label: 'Procurement', icon: ShoppingCart, testId: 'role-procurement' },
 ];
@@ -185,7 +177,7 @@ export const RoleSelector: React.FC<RoleSelectorProps> = ({
   };
 
   const itemClass = (active: boolean) =>
-    `group relative w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] cursor-pointer transition-colors ${
+    `group relative w-full min-h-11 lg:min-h-9 flex items-center gap-3 px-3 py-2.5 lg:py-1.5 rounded-lg text-sm cursor-pointer transition-colors ${
       collapsed ? 'lg:justify-center lg:px-0' : ''
     } ${
       active
@@ -225,18 +217,18 @@ export const RoleSelector: React.FC<RoleSelectorProps> = ({
           page content (see the flex wrapper in App.tsx), collapsible between
           a full 18rem rail and an icon-only 5rem rail. */}
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-hidden={!isOpen}
+        role={isOpen ? 'dialog' : undefined}
+        aria-modal={isOpen || undefined}
         className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] h-screen bg-white text-slate-700 border-r border-slate-200 flex flex-col overflow-y-auto shadow-2xl transform transition-transform duration-300 ease-in-out
-          ${isOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'}
+          ${isOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none invisible'}
+          lg:visible
           lg:sticky lg:top-16 lg:left-auto lg:inset-y-auto lg:translate-x-0 lg:pointer-events-auto lg:shadow-none lg:shrink-0 lg:h-[calc(100vh-4rem)] lg:transition-[width] lg:duration-200
           ${collapsed ? 'lg:w-[4.5rem] lg:max-w-none' : 'lg:w-64 lg:max-w-none'}
         `}
       >
         {/* Drawer header: close button (mobile) / collapse toggle (desktop) */}
         <div className={`flex items-center pt-4 pb-2 ${collapsed ? 'lg:justify-center px-2' : 'justify-between px-4'}`}>
-          <span className={`text-xs font-semibold text-slate-400 ${collapsed ? 'lg:hidden' : ''}`}>Portals</span>
+          <span className={`text-xs font-semibold text-slate-400 ${collapsed ? 'lg:hidden' : ''}`}>Menu</span>
           <button
             onClick={onClose}
             aria-label="Close portal menu"
@@ -270,7 +262,7 @@ export const RoleSelector: React.FC<RoleSelectorProps> = ({
             const myAllowedRoles = loggedInUser ? getAllowedRoles(loggedInUser) : [];
             const visibleNavItems = NAV_ITEMS.filter(item => myAllowedRoles.includes(item.role));
             return visibleNavItems.length > 1 ? (
-              <nav className="flex flex-col gap-4">
+              <nav aria-label="Portals" className="flex flex-col gap-3">
                 {NAV_GROUPS.map((group) => {
                   const items = group.roles
                     .map((r) => visibleNavItems.find((n) => n.role === r))
@@ -278,7 +270,7 @@ export const RoleSelector: React.FC<RoleSelectorProps> = ({
                   if (items.length === 0) return null;
                   return (
                     <div key={group.title} className="flex flex-col gap-0.5">
-                      <p className={`px-3 pb-1 text-xs font-semibold text-slate-400 ${collapsed ? 'lg:hidden' : ''}`}>
+                      <p className={`px-3 pb-1 text-xs font-semibold text-slate-500 ${collapsed ? 'lg:hidden' : ''}`}>
                         {group.title}
                       </p>
                       {collapsed && <div className="hidden lg:block mx-3 mb-1 border-t border-slate-200" />}
@@ -504,36 +496,5 @@ export const RoleContextPanel: React.FC<RoleContextPanelProps> = ({
     );
   }
 
-  const infoByRole: Partial<Record<ViewRole, { dot: string; text: React.ReactNode }>> = {
-    quality_inspector: {
-      dot: 'bg-emerald-500',
-      text: <>You are viewing as <strong className="text-slate-800">Lead QA Inspector</strong>. All step completions trigger notification flags below. Only QA-approved items proceed to upstream manufacturing stages.</>,
-    },
-    production_engineer: {
-      dot: 'bg-amber-500',
-      text: <>Signed in as <strong className="text-slate-800">Lead Production Engineer</strong>. Pull registered pools from the pre-planned registry or initialize bulk fabrication runs.</>,
-    },
-    planning_department: {
-      dot: 'bg-indigo-500',
-      text: <>Signed in as <strong className="text-slate-800">Planning Coordinator</strong>. Register future production pools in bulk, review orientation ratios, and release items to fabrication.</>,
-    },
-    section_dashboard: {
-      dot: 'bg-cyan-500',
-      text: <>Casting active <strong className="text-slate-800">Physical Section Screen</strong>. Select individual department feeds at top-right to filter workspace tracking indices live.</>,
-    },
-    trolley_prod: {
-      dot: 'bg-rose-500',
-      text: <>Logged in as <strong className="text-slate-800">Trolley Production Supervisor</strong>. Track daily trolley manufacturing yields independently without affecting pool manufacturing logs.</>,
-    },
-  };
-
-  const info = infoByRole[currentRole];
-  if (!info) return null;
-
-  return (
-    <div className="bg-white border border-slate-200 rounded-xl py-2.5 px-4 mb-6 text-slate-500 text-xs flex items-center gap-2">
-      <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${info.dot} animate-pulse`}></span>
-      <span>{info.text}</span>
-    </div>
-  );
+  return null;
 };
