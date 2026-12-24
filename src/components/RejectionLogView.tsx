@@ -71,10 +71,10 @@ export const RejectionLogView: React.FC<RejectionLogViewProps> = ({ pools, teams
           <div>
             <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
               <AlertTriangle className="h-4 w-4 text-red-500" />
-              Rejection Log
+              Rejected pools
             </h3>
             <p className="text-xs text-slate-400 mt-1">
-              Every pool rejected at QC inspection — pool number, stage, team, inspector notes. Filter by day or by a date range.
+              Pools that Quality sent back, with the team and the reason.
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -83,13 +83,13 @@ export const RejectionLogView: React.FC<RejectionLogViewProps> = ({ pools, teams
                 onClick={() => setRejectionFilterMode('day')}
                 className={`text-xs font-bold px-3 py-2 cursor-pointer ${rejectionFilterMode === 'day' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:bg-slate-50'}`}
               >
-                Single Day
+                One day
               </button>
               <button
                 onClick={() => setRejectionFilterMode('range')}
                 className={`text-xs font-bold px-3 py-2 cursor-pointer ${rejectionFilterMode === 'range' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:bg-slate-50'}`}
               >
-                Date Range
+                Dates
               </button>
             </div>
             {rejectionFilterMode === 'day' ? (
@@ -148,7 +148,7 @@ export const RejectionLogView: React.FC<RejectionLogViewProps> = ({ pools, teams
           {rejectionLoading && <p className="text-[11px] text-slate-500 mt-1">Loading full history…</p>}
           {!rejectionLoading && rejectionRecordCount > 0 && (
             <p className="text-[11px] text-amber-600 mt-1 max-w-md">
-              {rejectionRecordCount} of these come from older stage records (no detailed log kept) — they show the last inspection date and note only.
+              {rejectionRecordCount} of these are old records. They show only the last check date and note.
             </p>
           )}
         </div>
@@ -165,7 +165,7 @@ export const RejectionLogView: React.FC<RejectionLogViewProps> = ({ pools, teams
       {rejectionRows.length === 0 ? (
         <div className="text-center py-16 bg-white border border-slate-100 rounded-2xl">
           <AlertTriangle className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm font-bold text-slate-500">{rejectionLoading ? 'Loading full history…' : 'No rejections recorded for this filter.'}</p>
+          <p className="text-sm font-bold text-slate-500">{rejectionLoading ? 'Loading full history…' : 'No rejected pools here.'}</p>
           <p className="text-xs text-slate-400 mt-1">Try another date, range, or stage.</p>
         </div>
       ) : (
@@ -173,7 +173,7 @@ export const RejectionLogView: React.FC<RejectionLogViewProps> = ({ pools, teams
           {/* Detailed rejection list */}
           <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
             <div className="px-4 py-3 bg-slate-50 border-b border-slate-100">
-              <span className="text-xs font-bold text-slate-700">Rejection Details</span>
+              <span className="text-xs font-bold text-slate-700">Details</span>
             </div>
             <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
               {rejectionRows.map((r) => (
@@ -218,7 +218,7 @@ export const RejectionLogView: React.FC<RejectionLogViewProps> = ({ pools, teams
           {/* Side breakdown: most-rejected pools */}
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
             <div className="px-4 py-3 bg-slate-50 border-b border-slate-100">
-              <span className="text-xs font-bold text-slate-700">Most Rejected Pools (this filter)</span>
+              <span className="text-xs font-bold text-slate-700">Rejected most often</span>
             </div>
             <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
               {rejectionsByPool.map((p, idx) => (

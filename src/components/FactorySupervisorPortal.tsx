@@ -1,9 +1,9 @@
+import { PageTabs } from './ui/PageTabs';
 import React, { useState, useEffect } from 'react';
 import type { MosaicSectionKey } from '../types';
 import { useFavoriteNav } from '../lib/favorites';
 import { Pool, StageId, Team, ActivityLog, PlannedPool } from '../types';
 import { STAGES } from '../data/mockData';
-import { Eye, ClipboardList, Tv, RefreshCw, ListChecks, AlertTriangle, Recycle } from 'lucide-react';
 import { StageDashboard } from './StageDashboard';
 import { SupervisorPortal } from './SupervisorPortal';
 import { SectionDashboardTV } from './SectionDashboardTV';
@@ -96,87 +96,70 @@ export const FactorySupervisorPortal: React.FC<FactorySupervisorPortalProps> = (
     return acc;
   }, {});
 
-  const TABS: { id: FactorySupervisorTab; label: string; icon: React.ElementType }[] = [
-    { id: 'monitor', label: 'Stage Floor Monitor', icon: Eye },
-    { id: 'supervisor', label: 'Section Supervisor Portal', icon: ClipboardList },
-    { id: 'tv', label: 'Section TV', icon: Tv },
-    { id: 'pool_register', label: 'Pool Register', icon: ListChecks },
-    { id: 'rejection_log', label: 'Rejection Log', icon: AlertTriangle },
-    { id: 'scrap', label: 'Scrap', icon: Recycle },
-  ];
-
   return (
     <div className="space-y-4 animate-fadeIn">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">Factory Supervisor Portal</h1>
-          <p className="text-xs text-slate-400">
-            Signed in as <span className="text-amber-600 font-semibold">{currentUserName}</span>
-          </p>
-        </div>
-        {onSwitchUser && (
-          <button
-            onClick={onSwitchUser}
-            data-testid="factory-supervisor-switch-user"
-            className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-medium cursor-pointer"
-          >
-            Switch Supervisor
-          </button>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-100 shadow-sm w-fit">
-        {TABS.map(tab => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 pt-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div>
+            <h1 className="text-lg font-bold text-slate-900">Factory Supervisor</h1>
+            <p className="text-sm text-slate-500">
+              See and run every section. Signed in as <span className="font-semibold text-slate-700">{currentUserName}</span>
+            </p>
+          </div>
+          {onSwitchUser && (
             <button
-              key={tab.id}
-              onClick={() => selectTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                isActive ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-50'
-              }`}
+              onClick={onSwitchUser}
+              data-testid="factory-supervisor-switch-user"
+              className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium cursor-pointer"
             >
-              <Icon className="h-3.5 w-3.5" />
-              {tab.label}
+              Change supervisor
             </button>
-          );
-        })}
+          )}
+        </div>
+        <PageTabs
+          label="Factory Supervisor pages"
+          active={activeTab}
+          onChange={id => selectTab(id as FactorySupervisorTab)}
+          tabs={[
+            { id: 'monitor', label: 'Shop floor' },
+            { id: 'supervisor', label: 'Materials and production' },
+            { id: 'tv', label: 'Section TV' },
+            { id: 'pool_register', label: 'Pools' },
+            { id: 'rejection_log', label: 'Rejected pools' },
+            { id: 'scrap', label: 'Scrap' },
+          ]}
+        />
       </div>
 
       <React.Fragment key={tabResetKey}>
       {activeTab === 'monitor' && (
         <div className="space-y-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Section:</span>
-              <div className="flex flex-wrap gap-1.5">
-                {STAGES.map(stage => (
-                  <button
-                    key={stage.id}
-                    onClick={() => setMonitorStageId(stage.id)}
-                    className={`px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer ${
-                      monitorStageId === stage.id ? 'text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-500'
-                    }`}
-                    style={{ backgroundColor: monitorStageId === stage.id ? stage.color : undefined }}
-                  >
-                    {stage.name}
-                  </button>
+          <div className="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="text-sm font-medium text-slate-600">
+              Section
+              <select
+                value={monitorStageId}
+                onChange={(e) => setMonitorStageId(e.target.value as StageId)}
+                data-testid="monitor-section"
+                className="mt-1 block w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800"
+              >
+                {STAGES.map((stage, i) => (
+                  <option key={stage.id} value={stage.id}>{i + 1}. {stage.name}</option>
                 ))}
-              </div>
-            </div>
-            <div className="flex items-center gap-2 ml-auto">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Viewing as team:</span>
+              </select>
+            </label>
+            <label className="text-sm font-medium text-slate-600">
+              Team
               <select
                 value={monitorTeamId}
                 onChange={(e) => setMonitorTeamId(e.target.value)}
-                className="text-xs border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                className="mt-1 block w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800"
               >
                 {monitorStageTeams.map(t => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
               </select>
-            </div>
+            </label>
           </div>
 
           {monitorTeamId ? (
@@ -201,7 +184,7 @@ export const FactorySupervisorPortal: React.FC<FactorySupervisorPortalProps> = (
             />
           ) : (
             <div className="bg-white p-8 rounded-2xl border border-slate-100 shadow-sm text-center text-xs text-slate-400">
-              No teams set up for this section yet.
+              This section has no teams yet.
             </div>
           )}
         </div>

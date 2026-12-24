@@ -17,6 +17,16 @@ interface PoolRegisterViewProps {
 
 const POOLS_PER_PAGE = 7;
 
+const STATUS_WORDS: Record<string, string> = {
+  NOT_STARTED: 'Not started',
+  IN_PROGRESS: 'In work',
+  PENDING_INSPECTION: 'With Quality',
+  APPROVED: 'Approved',
+  REJECTED: 'Needs rework',
+  SKIPPED: 'Skipped',
+  CARRIED_ON_SITE: 'Finish on site',
+};
+
 export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedProjectFilter, setSelectedProjectFilter] = useState<string>('ALL');
@@ -53,7 +63,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
               <Search className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search project name or pool ID..."
+                placeholder="Search by pool number or project"
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -76,7 +86,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
                 }}
                 className="w-full text-xs bg-slate-50 border border-slate-200 text-slate-700 px-2 py-1.5 rounded-lg font-semibold outline-none focus:border-slate-300"
               >
-                <option value="ALL">All Active Projects ({uniqueProjectsList.length})</option>
+                <option value="ALL">All projects ({uniqueProjectsList.length})</option>
                 {uniqueProjectsList.map(proj => (
                   <option key={proj} value={proj}>{proj}</option>
                 ))}
@@ -86,7 +96,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
 
           <div className="space-y-1.5 max-h-[380px] overflow-y-auto">
             {paginatedPools.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-10">No matching pool registrations.</p>
+              <p className="text-xs text-slate-400 text-center py-10">No pools found.</p>
             ) : (
               paginatedPools.map((pool) => {
                 const isSelected = pool.id === selectedPoolId || (!selectedPoolId && pool.id === pools[0]?.id);
@@ -116,7 +126,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
                         </span>
                       </span>
                       <span className={`text-[9.5px] font-bold ${isSelected ? 'text-teal-100' : 'text-slate-500'}`}>
-                        {currentStage ? currentStage.name : 'Completed & Dispatched'}
+                        {currentStage ? currentStage.name : 'Delivered or finished'}
                       </span>
                     </div>
                     <h4 className="text-xs font-extrabold mt-1.5 tracking-tight truncate">{pool.projectName}</h4>
@@ -130,7 +140,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
         {totalPoolsPages > 1 && (
           <div className="flex items-center justify-between border-t border-slate-150 pt-3 text-xs">
             <span className="text-slate-400 font-medium">
-              Showing {paginatedPools.length} of {filteredPools.length} shells
+              Showing {paginatedPools.length} of {filteredPools.length} pools
             </span>
             <div className="flex gap-1">
               <button
@@ -172,7 +182,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
                 </div>
                 <span className="px-3 py-1.5 bg-slate-50 border border-slate-100 text-slate-400 text-xs font-extrabold uppercase rounded-lg flex items-center gap-1 shrink-0">
                   <Eye className="h-3.5 w-3.5" />
-                  <span>View Only</span>
+                  <span>View only</span>
                 </span>
               </div>
 
@@ -185,20 +195,20 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block font-bold">Base Dimensions</span>
+                  <span className="text-slate-400 block font-bold">Size</span>
                   <strong className="text-slate-700 flex items-center gap-1 mt-0.5">
                     <Ruler className="h-4 w-4 text-blue-500" />
                     {selectedPool.dimensions}
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block font-bold">Curvature Shape</span>
+                  <span className="text-slate-400 block font-bold">Shape</span>
                   <strong className="text-slate-700 mt-0.5 block truncate">
                     {selectedPool.shape}
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block font-bold">Release Timestamp</span>
+                  <span className="text-slate-400 block font-bold">Sent to factory</span>
                   <strong className="text-slate-500 mt-0.5 block truncate font-mono text-[10px]">
                     {new Date(selectedPool.createdAt).toLocaleDateString()}
                   </strong>
@@ -209,7 +219,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
             <div className="space-y-4">
               <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-1">
                 <Layers className="h-4 w-4" />
-                Stage Clearance Progress Ledger
+                Stages
               </h4>
 
               <div className="space-y-5 relative pl-4 before:absolute before:inset-y-1 before:left-1.5 before:w-[1px] before:bg-slate-100">
@@ -235,15 +245,15 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
                       <div className="space-y-1 md:max-w-xs">
                         <h5 className="font-bold text-slate-900 flex items-center gap-1.5">
                           {stage.name}
-                          {isActive && <span className="bg-blue-100 text-blue-800 text-[9px] font-bold px-1.5 py-0.2 rounded font-mono animate-pulse">Floor Active</span>}
+                          {isActive && <span className="bg-blue-100 text-blue-800 text-[9px] font-bold px-1.5 py-0.2 rounded font-mono animate-pulse">In work</span>}
                         </h5>
                         <p className="text-[11px] text-slate-505 text-slate-500 font-medium">
-                          status: <strong className="text-slate-700">{hist ? hist.status : 'NOT_STARTED'}</strong>
-                          {hist?.rejectionCount > 0 && <span className="text-rose-600 font-bold ml-2">({hist.rejectionCount} rework loops)</span>}
+                          {STATUS_WORDS[hist?.status || 'NOT_STARTED'] || hist?.status}
+                          {hist?.rejectionCount > 0 && <span className="text-rose-600 font-bold ml-2">({hist.rejectionCount} times reworked)</span>}
                         </p>
                         {hist?.startTime && (
                           <p className="text-[10px] text-slate-400 font-mono">
-                            Time frame: {new Date(hist.startTime).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            Time: {new Date(hist.startTime).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                             {hist.endTime ? ` → ${new Date(hist.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ' (Ongoing)'}
                           </p>
                         )}
@@ -258,7 +268,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
                             )}
                             {hist.inspectorId && (
                               <div className="border-t border-slate-200/50 pt-1 mt-1 font-sans text-slate-500 text-[10.5px]">
-                                <p className="font-bold text-emerald-700">QC signed: {hist.inspectorId}</p>
+                                <p className="font-bold text-emerald-700">Approved by: {hist.inspectorId}</p>
                                 <p className="italic text-[9.5px] line-clamp-2" title={hist.inspectorNotes}>&quot;{hist.inspectorNotes}&quot;</p>
                                 {hist.inspectorPicture && (
                                   <div className="mt-1 flex justify-end relative group">
@@ -282,7 +292,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
                             )}
                           </div>
                         ) : (
-                          <span className="text-slate-400 italic">No activity logged</span>
+                          <span className="text-slate-400 italic">Not started</span>
                         )}
                       </div>
                     </div>
@@ -294,7 +304,7 @@ export const PoolRegisterView: React.FC<PoolRegisterViewProps> = ({ pools, teams
           </div>
         ) : (
           <div className="py-24 text-center">
-            <span className="text-xs text-slate-400">Select a pool to inspect historical details</span>
+            <span className="text-xs text-slate-400">Choose a pool to see its history</span>
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pool, StageId, Team, StageDefinition } from '../types';
 import { STAGES, DUAL_STAGE_IDS, getDualGroupForIndex, getMaxConcurrentClaims, UNLIMITED_CLAIMS, allowsExtraClaimWhileAwaitingQC, isPoolAwaitingQcAtStage, isClaimFinished } from '../data/mockData';
-import { Play, CheckSquare, Users, AlertTriangle, Clock, ChevronRight, Compass, Printer, X, Cloud, Loader2, CheckCircle2, Eye, RefreshCw, PauseCircle } from 'lucide-react';
+import { Play, CheckSquare, Users, AlertTriangle, Clock, ChevronRight, Search, Printer, X, Cloud, Loader2, CheckCircle2, Eye, RefreshCw, PauseCircle } from 'lucide-react';
 import { uploadToGoogleDrive } from '../lib/googleDrive';
 import { QCDefectBadge, QCDefect } from './QCDefectPanel';
 import { MosaicSectionsPortal } from './MosaicSectionsPortal';
@@ -189,7 +189,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
   // Source-of-truth set of team IDs genuinely occupied in this stage right now, derived
   // directly from pool.stageHistory rather than the team doc's own status/activePoolId
   // fields. The two are normally kept in sync, but if that write ever drops, this keeps
-  // the "Department Teams Load" panel honest instead of showing a stale "Idle".
+  // the "Teams in this section" panel honest instead of showing a stale "Idle".
   const teamIdsBusyInStage = new Set(
     inProgressPools
       .map((p) => (p.stageHistory[stage.id] || {}).teamId)
@@ -260,72 +260,55 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'NOT_STARTED':
-        return <span className="bg-slate-100 text-slate-800 text-[10px] font-bold px-2 py-0.5 rounded border border-slate-200">Idle Queue</span>;
+        return <span className="bg-slate-100 text-slate-800 text-[10px] font-bold px-2 py-0.5 rounded border border-slate-200">Waiting</span>;
       case 'IN_PROGRESS':
-        return <span className="bg-blue-105 bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded border border-blue-200 animate-pulse">Active Work</span>;
+        return <span className="bg-blue-105 bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded border border-blue-200">In work</span>;
       case 'PENDING_INSPECTION':
-        return <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-200 animate-pulse">Awaiting QA</span>;
+        return <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-200">With Quality</span>;
       case 'REJECTED':
-        return <span className="bg-rose-105 bg-rose-100 text-rose-800 text-[10px] font-black px-2 py-0.5 rounded border border-rose-250 border-rose-200">Rework Required</span>;
+        return <span className="bg-rose-105 bg-rose-100 text-rose-800 text-[10px] font-black px-2 py-0.5 rounded border border-rose-250 border-rose-200">Needs rework</span>;
       case 'SKIPPED':
-        return <span className="bg-amber-50 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-200">Skipped (Bypassed)</span>;
+        return <span className="bg-amber-50 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-200">Skipped</span>;
       case 'CARRIED_ON_SITE':
-        return <span className="bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5 rounded border border-purple-200">Carry on Site</span>;
+        return <span className="bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5 rounded border border-purple-200">Finish on site</span>;
       default:
-        return <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded border border-emerald-200">Pass</span>;
+        return <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded border border-emerald-200">Approved</span>;
     }
   };
 
   return (
     <div className="space-y-6">
       
-      {/* Header Banner */}
-      <div 
-        className="p-6 rounded-2xl border text-white shadow-md relative overflow-hidden transition-all duration-300"
-        style={{
-          background: `linear-gradient(135deg, ${stage.color}ee, ${stage.color})`,
-          borderColor: stage.color,
-          boxShadow: `0 4px 20px ${stage.color}30`
-        }}
+      {/* Title and counts */}
+      <div
+        className="bg-white rounded-xl border border-slate-200 border-l-4 px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+        style={{ borderLeftColor: stage.color }}
       >
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <span className="text-[10px] font-black bg-white/20 px-2.5 py-1 rounded-full uppercase tracking-wider text-slate-100">
-              Department Shop Floor Panel
-            </span>
-            <h2 className="text-2xl font-extrabold tracking-tight mt-1 px-1">{stage.name} Section</h2>
-            <p className="text-sm text-slate-150 text-slate-100/90 mt-1 px-1">
-              Active and waiting manufacturing cards for pool shell structures. Claim and track timing precisely.
-            </p>
-            {onRefresh && (
-              <button
-                onClick={onRefresh}
-                disabled={isSyncing}
-                className="mt-2 ml-1 flex items-center gap-1.5 text-[10px] font-bold bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-full border border-white/20 transition-colors disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`} />
-                {isSyncing ? 'Syncing...' : 'Sync Latest Data'}
-              </button>
-            )}
-          </div>
-          <div className="flex gap-3 bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/10">
-            <div className="text-center px-2">
-              <span className="block text-xl font-bold">{stageTeams.length}</span>
-              <span className="text-[9px] text-white/70 uppercase font-bold tracking-wider">Total Teams</span>
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">{stage.name}</h2>
+          <p className="text-sm text-slate-500">Take a pool, start the work, then send it to Quality.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          {[
+            ['Ready to take', availablePools.length],
+            ['In work', currentStagePools.filter(p => p.stageHistory[stage.id]?.status === 'IN_PROGRESS').length],
+            ['Teams', stageTeams.length],
+          ].map(([label, count]) => (
+            <div key={label}>
+              <span className="block text-xl font-bold leading-tight text-slate-900">{count}</span>
+              <span className="text-xs text-slate-500">{label}</span>
             </div>
-            <div className="w-[1px] bg-white/20"></div>
-            <div className="text-center px-2">
-              <span className="block text-xl font-bold">{availablePools.length}</span>
-              <span className="text-[9px] text-white/70 uppercase font-bold tracking-wider">Unclaimed</span>
-            </div>
-            <div className="w-[1px] bg-white/20"></div>
-            <div className="text-center px-2">
-              <span className="block text-xl font-bold">
-                {currentStagePools.filter(p => p.stageHistory[stage.id]?.status === 'IN_PROGRESS').length}
-              </span>
-              <span className="text-[9px] text-white/70 uppercase font-bold tracking-wider">In Progress</span>
-            </div>
-          </div>
+          ))}
+          {onRefresh && (
+            <button
+              onClick={onRefresh}
+              disabled={isSyncing}
+              className="flex items-center gap-1.5 text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-2 rounded-lg cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              {isSyncing ? 'Refreshing...' : 'Refresh'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -388,17 +371,17 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
             <h3 className="text-sm font-black text-slate-500 uppercase tracking-wider border-b border-slate-100 pb-2 mb-4 flex items-center gap-1.5">
               <Users className="h-4 w-4 text-slate-400" />
-              Workstation: {activeTeam ? activeTeam.name : 'Unassigned'}
+              {activeTeam ? activeTeam.name : 'No team chosen'}
             </h3>
 
             {!activeTeam ? (
               <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs space-y-2">
                 <p className="font-bold flex items-center gap-1.5">
                   <AlertTriangle className="h-4.5 w-4.5 text-amber-600" />
-                  Select a Team to Interact
+                  Choose your team
                 </p>
                 <p className="text-slate-600 leading-relaxed">
-                  Choose a Team assignment in the header dropdown to claim incoming queue tasks, initiate timers, or sign off build stages.
+                  Choose your team at the top of the page. Then you can take pools and start work.
                 </p>
               </div>
             ) : (
@@ -406,17 +389,14 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                 {/* Active Team is logged in */}
                 <div className="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Current Status</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Team status</span>
                     <span className={`text-xs font-semibold inline-flex items-center gap-1 mt-0.5 ${
                       teamIsIdle ? 'text-emerald-600' : 'text-amber-600'
                     }`}>
-                      <span className={`h-1.5 w-1.5 rounded-full ${teamIsIdle ? 'bg-emerald-500' : 'bg-amber-500 animate-ping'}`} />
-                      {teamIsIdle ? 'Ready for New Work' : 'Currently Active'}
+                      <span className={`h-1.5 w-1.5 rounded-full ${teamIsIdle ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                      {teamIsIdle ? 'Ready for work' : 'Working'}
                     </span>
                   </div>
-                  <span className="font-mono text-[10px] bg-slate-200/55 px-2 py-0.5 rounded font-black text-slate-500">
-                    {activeTeam.id}
-                  </span>
                 </div>
 
                 {/* Claimed pool information block(s). Most stages allow just
@@ -426,7 +406,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                     independent card with its own Start/Finish/Undo controls. */}
                 {maxClaims > 1 && (
                   <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 px-1">
-                    <span className="uppercase tracking-wider">Claimed Pools</span>
+                    <span className="uppercase tracking-wider">Your pools</span>
                     <span className="font-mono bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                       {stage.batchClaim || maxClaims >= UNLIMITED_CLAIMS ? myClaimedPools.length : `${myClaimedPools.length} / ${maxClaims}`}
                     </span>
@@ -450,25 +430,23 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                       {getStatusBadge(claimedHist.status)}
                     </div>
 
-                    <div className="text-xs text-slate-500 space-y-1 bg-white p-2.5 rounded-lg border border-slate-100">
-                      <p>Shape: <strong className="text-slate-800">{claimedPool.shape}</strong></p>
-                      <p>Dimensions: <strong className="text-slate-800">{claimedPool.dimensions}</strong></p>
-                      <p>Orientation: <strong className="text-slate-800">{claimedPool.orientation}</strong></p>
-                    </div>
+                    <p className="text-xs text-slate-600">
+                      {[claimedPool.orientation, claimedPool.dimensions, claimedPool.shape].filter(Boolean).join(', ')}
+                    </p>
 
                     <button
                       onClick={() => setPrintPool(claimedPool)}
                       className="w-full py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-205 border-slate-200 font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                     >
                       <Printer className="h-3.5 w-3.5" />
-                      <span>Print Shop Traveler Slip</span>
+                      <span>Print pool card</span>
                     </button>
 
                     {claimedHist.status === 'REJECTED' && (
                       <div className="p-2.5 bg-rose-50 border border-rose-100 text-rose-800 text-xs rounded-lg space-y-1 font-sans">
                         <p className="font-semibold flex items-center gap-1 text-rose-700">
                           <AlertTriangle className="h-3.5 w-3.5 text-rose-550" />
-                          QA Rejection Note Checklist:
+                          What Quality asked you to fix
                         </p>
                         <p className="italic bg-white/60 p-2 rounded border border-rose-100 text-[11px] leading-relaxed">
                           &quot;{claimedHist.inspectorNotes || 'No notes left'}&quot;
@@ -493,7 +471,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                         <div className="space-y-2">
                           <div className="flex items-center gap-2 text-[10px] text-slate-500 font-semibold bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
                             <Clock className="h-3.5 w-3.5 text-slate-400" />
-                            Start time will be recorded automatically
+                            The start time is saved for you
                           </div>
                           <button
                             onClick={() => {
@@ -502,7 +480,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                             className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-emerald-100"
                           >
                             <Play className="h-3.5 w-3.5 fill-current" />
-                            <span>Start Stage Production Timer</span>
+                            <span>Start work</span>
                           </button>
                         </div>
                       )}
@@ -510,12 +488,12 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                       {claimedHist.status === 'IN_PROGRESS' && (
                         <div>
                           <div className="flex items-center gap-2 text-[10px] text-slate-400 font-bold mb-2 p-1.5 bg-blue-50/50 rounded border border-blue-105">
-                            <Clock className="h-3.5 w-3.5 text-blue-500 animate-spin" />
+                            <Clock className="h-3.5 w-3.5 text-blue-500" />
                             <span>Started: {claimedHist.startTime ? new Date(claimedHist.startTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'Timer running...'}</span>
                           </div>
                           <div className="flex items-center gap-2 text-[10px] text-slate-500 font-semibold bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 mb-2">
                             <Clock className="h-3.5 w-3.5 text-slate-400" />
-                            Finish time will be recorded automatically
+                            The finish time is saved for you
                           </div>
                           <button
                             onClick={() => {
@@ -524,14 +502,14 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                             className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-blue-150"
                           >
                             <CheckSquare className="h-3.5 w-3.5" />
-                            <span>Complete & Request QA Signoff</span>
+                            <span>Finish and send to Quality</span>
                           </button>
                         </div>
                       )}
 
                       {claimedHist.status === 'PENDING_INSPECTION' && (
                         <div className="p-3 bg-amber-50 border border-amber-100 text-amber-800 text-[11px] rounded-lg text-center font-medium">
-                          Sent to Quality Inspection Queue.<br /> awaiting QA sign-off before proceeding upwards.
+                          Sent to Quality. Please wait for approval.
                         </div>
                       )}
 
@@ -539,20 +517,20 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                       {onRequestUndoClaim && (
                         <div className="mt-3 pt-3 border-t border-slate-200">
                           <span className="text-[10px] font-black text-slate-500 block mb-1.5 uppercase tracking-wider">
-                            Wrong Assignment?
+                            Wrong pool or team?
                           </span>
                           <button
                             type="button"
                             onClick={() => {
-                              const reason = window.prompt(`Request QA to undo claim for ${claimedPool.poolNo}?\n\nEnter reason (e.g. "Claimed under wrong team name"):`);
+                              const reason = window.prompt(`Ask Quality to free pool ${claimedPool.poolNo}?\n\nWrite the reason, for example: taken by the wrong team`);
                               if (reason) onRequestUndoClaim(claimedPool.id, stage.id, activeTeam?.name || 'Unknown Team', reason);
                             }}
                             className="w-full py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 font-black text-[10.5px] rounded border border-amber-200 text-center cursor-pointer flex items-center justify-center gap-1.5"
                           >
-                            <span>⚠</span> Request QA to Undo Claim
+                            Ask Quality to free this pool
                           </button>
                           <p className="text-[9.5px] text-slate-400 mt-1.5 leading-tight">
-                            Sends a request to Quality Control to unclaim this pool so the correct team can pick it.
+                            If Quality agrees, the right team can take it.
                           </p>
                         </div>
                       )}
@@ -561,8 +539,8 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                   );
                 }) : (
                   <div className="text-center py-8 bg-slate-50 border border-slate-100 border-dashed rounded-xl">
-                    <p className="text-xs font-bold text-slate-500">No active claimed pool card</p>
-                    <p className="text-[10px] text-slate-400 mt-1">Select an item from the Available Queue or waiting list on the right to start work.</p>
+                    <p className="text-xs font-bold text-slate-500">You have no pool now</p>
+                    <p className="text-[10px] text-slate-400 mt-1">Choose a pool from the list and press Take pool.</p>
                   </div>
                 )}
 
@@ -576,7 +554,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                     <div key={reworkPool.id} className="border border-rose-200 rounded-xl bg-rose-50/40 p-4 space-y-3 mt-3">
                       <div className="flex justify-between items-start">
                         <div>
-                          <span className="text-[9px] font-black text-rose-600 uppercase tracking-wider">Auto-Assigned Rework (Auto-Started)</span>
+                          <span className="text-[9px] font-black text-rose-600 uppercase tracking-wider">Rework, already started</span>
                           <div className="mt-1">
                             <span className="font-mono text-xs font-black text-slate-500 bg-slate-200 px-1.5 py-0.5 rounded">
                               {reworkPool.poolNo}
@@ -584,11 +562,11 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                             <h4 className="text-sm font-bold text-slate-800 mt-1.5">{reworkPool.projectName}</h4>
                           </div>
                         </div>
-                        {/* QC HOLD takes visual priority over the raw stage status — the
+                        {/* On hold takes visual priority over the raw stage status — the
                             floor needs to see the timer is paused, not that work is "active". */}
                         {reworkPool.isOnHold ? (
                           <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 text-[10px] font-bold px-2 py-0.5 rounded border border-orange-300">
-                            <PauseCircle className="h-3 w-3" /> QC HOLD
+                            <PauseCircle className="h-3 w-3" /> On hold
                           </span>
                         ) : (
                           getStatusBadge(reworkHist.status)
@@ -598,42 +576,42 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                       <div className="p-2.5 bg-rose-50 border border-rose-100 text-rose-800 text-xs rounded-lg space-y-1 font-sans">
                         <p className="font-semibold flex items-center gap-1 text-rose-700">
                           <AlertTriangle className="h-3.5 w-3.5 text-rose-550" />
-                          QA Rejection Note Checklist:
+                          What Quality asked you to fix
                         </p>
                         <p className="italic bg-white/60 p-2 rounded border border-rose-100 text-[11px] leading-relaxed">
                           &quot;{reworkHist.inspectorNotes || 'No notes left'}&quot;
                         </p>
                       </div>
 
-                      {/* QC HOLD notice — mirrors the notice on the normal available-pool
+                      {/* On hold notice — mirrors the notice on the normal available-pool
                           card, and hides the Complete button so the team can't finish
                           (and lock in a duration) while the clock is paused. */}
                       {reworkPool.isOnHold && (
                         <div className="text-[10.5px] text-orange-800 bg-orange-100 border border-orange-200 rounded px-2 py-1">
                           <strong>On hold by QC</strong> ({reworkPool.holdInfo?.heldBy || 'Quality'})
-                          {reworkPool.holdInfo?.reason ? ` — ${reworkPool.holdInfo.reason}` : ''}. Timer paused until released.
+                          {reworkPool.holdInfo?.reason ? ` — ${reworkPool.holdInfo.reason}` : ''}. The time is stopped until Quality releases it.
                         </div>
                       )}
 
                       {reworkHist.status === 'IN_PROGRESS' && !reworkPool.isOnHold && (
                         <>
                           <div className="flex items-center gap-2 text-[10px] text-slate-400 font-bold p-1.5 bg-blue-50/50 rounded border border-blue-105">
-                            <Clock className="h-3.5 w-3.5 text-blue-500 animate-spin" />
-                            <span>Auto-started: {reworkHist.startTime ? new Date(reworkHist.startTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'Timer running...'}</span>
+                            <Clock className="h-3.5 w-3.5 text-blue-500" />
+                            <span>Started: {reworkHist.startTime ? new Date(reworkHist.startTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'Timer running...'}</span>
                           </div>
                           <button
                             onClick={() => onFinishStage(reworkPool.id, stage.id)}
                             className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-blue-150"
                           >
                             <CheckSquare className="h-3.5 w-3.5" />
-                            <span>Complete Rework & Send to QA</span>
+                            <span>Finish rework and send to Quality</span>
                           </button>
                         </>
                       )}
 
                       {reworkHist.status === 'PENDING_INSPECTION' && (
                         <div className="p-3 bg-amber-50 border border-amber-100 text-amber-800 text-[11px] rounded-lg text-center font-medium">
-                          Rework sent back to QA automatically — awaiting sign-off.
+                          Rework sent to Quality. Please wait for approval.
                         </div>
                       )}
                     </div>
@@ -649,7 +627,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
           <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
             <h3 className="text-sm font-black text-slate-500 uppercase tracking-wider border-b border-slate-100 pb-2 mb-3 flex items-center gap-1.5">
               <Users className="h-4 w-4 text-slate-400" />
-              Department Teams Load
+              Teams in this section
             </h3>
             <div className="space-y-2">
               {stageTeams.map((team) => (
@@ -678,12 +656,12 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
           {/* Pool Search Bar - lets labour quickly find their pool across all queues below */}
           <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
             <div className="relative">
-              <Compass className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+              <Search className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 value={poolSearchQuery}
                 onChange={(e) => setPoolSearchQuery(e.target.value)}
-                placeholder="Search your pool by Pool No or Project Name..."
+                placeholder="Search by pool number or project"
                 className="w-full pl-9 pr-9 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-slate-400"
               />
               {poolSearchQuery && (
@@ -703,24 +681,24 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
             <div className="pb-3 border-b border-slate-100 flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-slate-800 tracking-tight flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: stage.color }} />
-                Unclaimed Available Pool Tasks
+                Pools ready to take
               </h3>
               <span className="text-xs text-slate-400 font-bold font-mono">
-                {availablePools.filter(matchesPoolSearch).length} pools available
+                {availablePools.filter(matchesPoolSearch).length} pools
               </span>
             </div>
 
             {availablePools.length === 0 ? (
               <div className="text-center py-10 bg-slate-50 border border-slate-100 rounded-xl">
                 <CheckSquare className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                <p className="text-xs font-bold text-slate-500">All pools are currently claimed or processed for {stage.name}!</p>
-                <p className="text-[10px] text-slate-450 text-slate-400 mt-1">Waiting for production engineer releases or previous-stage inspections.</p>
+                <p className="text-xs font-bold text-slate-500">No pools are waiting for {stage.name}.</p>
+                <p className="text-[10px] text-slate-450 text-slate-400 mt-1">New pools show here when the stage before is approved.</p>
               </div>
             ) : availablePools.filter(matchesPoolSearch).length === 0 ? (
               <div className="text-center py-10 bg-slate-50 border border-slate-100 rounded-xl">
-                <Compass className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+                <Search className="h-8 w-8 text-slate-300 mx-auto mb-2" />
                 <p className="text-xs font-bold text-slate-500">No pool matches "{poolSearchQuery}"</p>
-                <p className="text-[10px] text-slate-450 text-slate-400 mt-1">Check the Pool No or Project Name spelling.</p>
+                <p className="text-[10px] text-slate-450 text-slate-400 mt-1">Check the pool number or project name.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -729,7 +707,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                   return (
                     <div 
                       key={pool.id} 
-                      className={`p-4 border rounded-xl shadow-sm transition-all flex flex-col justify-between ${
+                      className={`p-3 border rounded-xl shadow-sm transition-all flex flex-col justify-between ${
                         pool.isOnHold
                           ? 'border-orange-200 bg-orange-50/60 opacity-80'
                           : 'border-slate-205 border-slate-100 hover:shadow bg-slate-50 hover:bg-slate-50/70 hover:border-slate-300'
@@ -748,7 +726,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                             )}
                             {pool.isOnHold && (
                               <span className="inline-flex items-center gap-1 font-mono text-[9px] font-black text-orange-700 bg-orange-100 border border-orange-300 px-1.5 py-0.5 rounded">
-                                <PauseCircle className="h-3 w-3" /> QC HOLD
+                                <PauseCircle className="h-3 w-3" /> On hold
                               </span>
                             )}
                           </div>
@@ -757,7 +735,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                               <button
                                 onClick={() => setViewingDrawingPool(pool)}
                                 className="p-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded transition-colors cursor-pointer"
-                                title="View Blueprint / CAD Layout Drawing"
+                                title="See the drawing"
                               >
                                 <Eye className="h-3.5 w-3.5" />
                               </button>
@@ -765,20 +743,20 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                             <button
                               onClick={() => setPrintPool(pool)}
                               className="p-1.5 bg-white hover:bg-slate-150 border border-slate-200 rounded text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                              title="Print Traveler Report"
+                              title="Print pool card"
                             >
                               <Printer className="h-3.5 w-3.5" />
                             </button>
-                            {getStatusBadge(hist.status)}
+                            {hist.status !== 'NOT_STARTED' && getStatusBadge(hist.status)}
                           </div>
                         </div>
 
                         <h4 className="text-sm font-bold text-slate-900 mt-2">{pool.projectName}</h4>
-                        {/* QC HOLD notice — floor workers see exactly why this pool can't be claimed */}
+                        {/* On hold notice — floor workers see exactly why this pool can't be claimed */}
                         {pool.isOnHold && (
                           <div className="mt-1.5 text-[10.5px] text-orange-800 bg-orange-100 border border-orange-200 rounded px-2 py-1">
                             <strong>On hold by QC</strong> ({pool.holdInfo?.heldBy || 'Quality'})
-                            {pool.holdInfo?.reason ? ` — ${pool.holdInfo.reason}` : ''}. Cannot be claimed until released.
+                            {pool.holdInfo?.reason ? ` — ${pool.holdInfo.reason}` : ''}. It can be taken when Quality releases it.
                           </div>
                         )}
                         {/* QC defect badge — visible to floor workers so they know hold status */}
@@ -788,11 +766,10 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                         })()}
 
                         {/* Specs list */}
-                        <div className="mt-2.5 space-y-1.5">
-                          <div className="flex gap-x-3 text-[11px] text-slate-505 text-slate-500">
-                            <span>Orient: <strong className="text-slate-800">{pool.orientation}</strong></span>
-                            <span>Dim: <strong className="text-slate-800">{pool.dimensions}</strong></span>
-                          </div>
+                        <div className="mt-0.5 space-y-1.5">
+                          <p className="text-xs text-slate-600">
+                            {[pool.orientation, pool.dimensions].filter(Boolean).join(', ')}
+                          </p>
                           {pool.notes && (
                             <p className="text-[10.5px] text-slate-500 italic bg-white p-1.5 rounded border border-slate-100 line-clamp-2">
                               &quot;{pool.notes}&quot;
@@ -803,29 +780,29 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                         {/* Skip/Carry moved to QA portal only */}
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-slate-200/50 flex items-center justify-between">
+                      <div className="mt-2 flex items-center justify-between gap-2">
                         <span className="text-[9.5px] text-slate-400 font-mono">
-                          Released: {new Date(pool.createdAt).toLocaleDateString()}
+                          Sent {new Date(pool.createdAt).toLocaleDateString()}
                         </span>
                         
                         <button
                           disabled={!activeTeam || myClaimedPools.length >= maxClaims || !!pool.isOnHold}
                           onClick={() => onClaimPool(pool.id, activeTeam!.id, stage.id)}
-                          className={`px-3 py-1.5 rounded text-xs font-semibold cursor-pointer transition-all flex items-center gap-1 ${
+                          className={`px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-all flex items-center gap-1 whitespace-nowrap ${
                             activeTeam && myClaimedPools.length < maxClaims && !pool.isOnHold
                               ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'
                               : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                           }`}
-                          title={pool.isOnHold ? "This pool is on hold by QC" : !activeTeam ? "Select a team first" : myClaimedPools.length >= maxClaims ? (maxClaims > 1 ? `All ${maxClaims} slots full — finish or send one to QA first` : "Finish current task first") : "Claim this pool"}
+                          title={pool.isOnHold ? "This pool is on hold by QC" : !activeTeam ? "Choose a team first" : myClaimedPools.length >= maxClaims ? (maxClaims > 1 ? `Your team already has ${maxClaims} pools. Finish one first` : "Finish your pool first") : "Take this pool"}
                         >
                           {pool.isOnHold ? (
                             <>
                               <PauseCircle className="h-3.5 w-3.5" />
-                              <span>On Hold</span>
+                              <span>On hold</span>
                             </>
                           ) : (
                             <>
-                              <span>Claim Task</span>
+                              <span>Take pool</span>
                               <ChevronRight className="h-3.5 w-3.5" />
                             </>
                           )}
@@ -841,11 +818,11 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
           {/* Underway Fabrication in this stage (claimed by other teams) */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
             <h3 className="text-sm font-black text-slate-500 uppercase tracking-wider border-b border-slate-100 pb-2 mb-4">
-              Active Stage Fabrication Flow
+              Being worked on now
             </h3>
 
             {inProgressPools.length === 0 ? (
-              <p className="text-xs text-slate-400 py-4 text-center">No active work currently underway on the floor.</p>
+              <p className="text-xs text-slate-400 py-4 text-center">No team is working on a pool now.</p>
             ) : inProgressPools.filter(matchesPoolSearch).length === 0 ? (
               <p className="text-xs text-slate-400 py-4 text-center">No pool matches "{poolSearchQuery}" in this section.</p>
             ) : (
@@ -881,7 +858,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                           })()}
                         </div>
                         <div className="text-slate-500">
-                          Assigned: <strong className="text-slate-700">{claimingTeamName}</strong>
+                          Team: <strong className="text-slate-700">{claimingTeamName}</strong>
                           {hist.startTime && (
                             <span className="ml-3 font-mono text-[10px] text-slate-400">
                               Started: {new Date(hist.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -894,7 +871,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                           <button
                             onClick={() => setViewingDrawingPool(pool)}
                             className="p-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded transition-colors cursor-pointer mr-1"
-                            title="View Blueprint / CAD Layout Drawing"
+                            title="See the drawing"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
@@ -902,20 +879,20 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                         <button
                           onClick={() => setPrintPool(pool)}
                           className="p-1 bg-white hover:bg-slate-100 border border-slate-200 rounded text-slate-500 hover:text-slate-800 transition-colors cursor-pointer mr-1"
-                          title="Print Traveler Report"
+                          title="Print pool card"
                         >
                           <Printer className="h-3.5 w-3.5" />
                         </button>
                         {pool.isOnHold ? (
                           <span className="inline-flex items-center gap-1 bg-orange-100 text-orange-800 text-[10px] font-bold px-2 py-0.5 rounded border border-orange-300">
-                            <PauseCircle className="h-3 w-3" /> QC HOLD
+                            <PauseCircle className="h-3 w-3" /> On hold
                           </span>
                         ) : (
                           getStatusBadge(hist.status)
                         )}
                         {hist.rejectionCount > 0 && (
                           <span className="px-1.5 py-0.5 bg-rose-50 text-rose-700 border border-rose-100 rounded text-[10px] font-bold">
-                            Re-worked {hist.rejectionCount}x
+                            Rework {hist.rejectionCount} time{hist.rejectionCount === 1 ? '' : 's'}
                           </span>
                         )}
                       </div>
@@ -966,7 +943,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
             <div className="no-print flex items-center justify-between border-b border-slate-200 pb-3 mb-4 shrink-0">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-indigo-500 animate-pulse" />
-                <span className="text-xs font-bold font-mono tracking-widest uppercase text-slate-500">Print Preview Slip</span>
+                <span className="text-xs font-bold font-mono tracking-widest uppercase text-slate-500">Pool card</span>
               </div>
               <div className="flex flex-wrap gap-2 items-center">
                 {googleUser ? (
@@ -992,14 +969,14 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                     ) : driveUploading === 'success' ? (
                       <>
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-                        <span>Sent to Drive Folder!</span>
+                        <span>Saved to Drive</span>
                       </>
                     ) : driveUploading === 'error' ? (
-                      <span>Failed (Retry)</span>
+                      <span>Not saved. Try again</span>
                     ) : (
                       <>
                         <Cloud className="h-3.5 w-3.5 text-cyan-700 shrink-0" />
-                        <span>Store in Google Drive</span>
+                        <span>Save to Google Drive</span>
                       </>
                     )}
                   </button>
@@ -1008,7 +985,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                     type="button"
                     onClick={onGoogleSignIn}
                     className="px-3 py-2 bg-slate-100 hover:bg-slate-100 border border-slate-300 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-mono font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-                    title="Connect Google Drive to direct-store Travelers"
+                    title="Connect Google Drive to save pool cards there"
                   >
                     <Cloud className="h-3.5 w-3.5 text-cyan-700" />
                     <span>Connect Drive</span>
@@ -1025,7 +1002,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                   className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-md shadow-indigo-200 font-mono"
                 >
                   <Printer className="h-4 w-4" />
-                  <span>Browser Print</span>
+                  <span>Print</span>
                 </button>
 
                 <button
@@ -1252,10 +1229,10 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
               <div>
                 <h3 className="font-extrabold text-sm tracking-wide flex items-center gap-2">
                   <Eye className="h-4.5 w-4.5 text-indigo-400" />
-                  <span>CAD DRAWING BLUEPRINT</span>
+                  <span>Drawing</span>
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Showing blueprint layout for Pool <span className="text-white font-mono font-bold font-black">{viewingDrawingPool.poolNo}</span> ({viewingDrawingPool.poolType || 'Type Default'})
+                  Pool <span className="text-white font-mono font-bold font-black">{viewingDrawingPool.poolNo}</span> ({viewingDrawingPool.poolType || 'Type Default'})
                 </p>
               </div>
               <button
@@ -1278,7 +1255,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                   />
                 ) : (
                   <div className="h-[200px] flex flex-col items-center justify-center text-slate-500 space-y-2">
-                    <span className="text-xs">No vector blueprint is loaded for this model.</span>
+                    <span className="text-xs">There is no drawing for this pool.</span>
                   </div>
                 )}
               </div>
@@ -1306,7 +1283,7 @@ export const StageDashboard: React.FC<StageDashboardProps> = ({
                 onClick={() => setViewingDrawingPool(null)}
                 className="bg-primary-600 hover:bg-primary-700 text-white font-black px-4 py-2 rounded-xl text-xs cursor-pointer shadow-sm ml-auto"
               >
-                Close Drawing Screen
+                Close
               </button>
             </div>
 
@@ -1378,23 +1355,23 @@ const QuickTestChecklist: React.FC<QuickTestChecklistProps> = ({ stage, activeTe
     <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
       <h3 className="text-sm font-black text-slate-500 uppercase tracking-wider border-b border-slate-100 pb-2 mb-4 flex items-center gap-1.5">
         <CheckSquare className="h-4 w-4 text-slate-400" />
-        Quick Test Checklist: {activeTeam ? activeTeam.name : 'Unassigned'}
+        Tested pools: {activeTeam ? activeTeam.name : 'no team chosen'}
       </h3>
 
       {!activeTeam ? (
         <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs space-y-2">
           <p className="font-bold flex items-center gap-1.5">
             <AlertTriangle className="h-4.5 w-4.5 text-amber-600" />
-            Select a Team to Interact
+            Choose your team
           </p>
           <p className="text-slate-600 leading-relaxed">
-            Choose a Team assignment in the header dropdown, then tick off pools as you test each one and send them all to QA together.
+            Choose your team at the top of the page, then tick the pools you tested.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           <p className="text-[11px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-100 rounded-lg p-2.5">
-            Tick each pool right after finishing it, then send them all to QA in one go — no per-pool timer needed.
+            Tick the pools you tested, then send them all to Quality together.
           </p>
 
           {allPools.length === 0 ? (
@@ -1409,7 +1386,7 @@ const QuickTestChecklist: React.FC<QuickTestChecklistProps> = ({ stage, activeTe
                 </span>
                 <div className="flex gap-2">
                   <button onClick={selectAll} className="text-[10px] font-bold text-orange-600 hover:text-orange-700 cursor-pointer">
-                    Select All
+                    Select all
                   </button>
                   <span className="text-slate-300">|</span>
                   <button onClick={clearAll} className="text-[10px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -1465,12 +1442,12 @@ const QuickTestChecklist: React.FC<QuickTestChecklistProps> = ({ stage, activeTe
                 className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shadow-sm"
               >
                 <CheckSquare className="h-3.5 w-3.5" />
-                <span>Send {checkedIds.size || ''} Tested Pool{checkedIds.size === 1 ? '' : 's'} to QA</span>
+                <span>Send {checkedIds.size || ''} tested pool{checkedIds.size === 1 ? '' : 's'} to Quality</span>
               </button>
 
               {justSubmitted && (
                 <div className="p-2.5 bg-emerald-50 border border-emerald-100 text-emerald-800 text-[11px] rounded-lg text-center font-bold">
-                  Sent to Quality Inspection Queue.
+                  Sent to Quality.
                 </div>
               )}
             </>
@@ -1542,23 +1519,23 @@ const BatchClaimChecklist: React.FC<BatchClaimChecklistProps> = ({ stage, active
     <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
       <h3 className="text-sm font-black text-slate-500 uppercase tracking-wider border-b border-slate-100 pb-2 mb-4 flex items-center gap-1.5">
         <CheckSquare className="h-4 w-4 text-slate-400" />
-        Select Pools to Claim: {activeTeam ? activeTeam.name : 'Unassigned'}
+        Take pools: {activeTeam ? activeTeam.name : 'Unassigned'}
       </h3>
 
       {!activeTeam ? (
         <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs space-y-2">
           <p className="font-bold flex items-center gap-1.5">
             <AlertTriangle className="h-4.5 w-4.5 text-amber-600" />
-            Select a Team to Interact
+            Choose your team
           </p>
           <p className="text-slate-600 leading-relaxed">
-            Choose a Team assignment in the header dropdown, then tick as many pools as your team wants to take.
+            Choose your team at the top of the page, then tick the pools you want.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           <p className="text-[11px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-100 rounded-lg p-2.5">
-            Tick the pools your team wants to work on, then claim and start them all in one tap — every pool's timer starts immediately.
+            Tick the pools you want, then take them all together. The work starts at once.
           </p>
 
           {claimable.length === 0 ? (
@@ -1573,7 +1550,7 @@ const BatchClaimChecklist: React.FC<BatchClaimChecklistProps> = ({ stage, active
                 </span>
                 <div className="flex gap-2">
                   <button onClick={selectAll} className="text-[10px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer">
-                    Select All
+                    Select all
                   </button>
                   <span className="text-slate-300">|</span>
                   <button onClick={clearAll} className="text-[10px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -1624,12 +1601,12 @@ const BatchClaimChecklist: React.FC<BatchClaimChecklistProps> = ({ stage, active
                 className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shadow-sm"
               >
                 <CheckSquare className="h-3.5 w-3.5" />
-                <span>Claim &amp; Start {validChecked.length || ''} Selected Pool{validChecked.length === 1 ? '' : 's'}</span>
+                <span>Take and start {validChecked.length || ''} pool{validChecked.length === 1 ? '' : 's'}</span>
               </button>
 
               {justClaimed > 0 && (
                 <div className="p-2.5 bg-emerald-50 border border-emerald-100 text-emerald-800 text-[11px] rounded-lg text-center font-bold">
-                  {justClaimed} pool{justClaimed === 1 ? '' : 's'} claimed and started.
+                  {justClaimed} pool{justClaimed === 1 ? '' : 's'} taken and started.
                 </div>
               )}
             </>
@@ -1702,12 +1679,12 @@ const BatchFinishChecklist: React.FC<BatchFinishChecklistProps> = ({ stage, acti
     <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
       <h3 className="text-sm font-black text-slate-500 uppercase tracking-wider border-b border-slate-100 pb-2 mb-4 flex items-center gap-1.5">
         <CheckSquare className="h-4 w-4 text-slate-400" />
-        Finish Pools: {activeTeam.name}
+        Finish pools: {activeTeam.name}
       </h3>
 
       <div className="space-y-3">
         <p className="text-[11px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-100 rounded-lg p-2.5">
-          Tick every pool your team has finished, then send them all to QA in one tap — each pool&apos;s finish time is recorded automatically.
+          Tick the pools you finished, then send them all to Quality. The finish time is saved for you.
         </p>
 
         {finishable.length > 0 && (
@@ -1718,7 +1695,7 @@ const BatchFinishChecklist: React.FC<BatchFinishChecklistProps> = ({ stage, acti
               </span>
               <div className="flex gap-2">
                 <button onClick={selectAll} className="text-[10px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer">
-                  Select All
+                  Select all
                 </button>
                 <span className="text-slate-300">|</span>
                 <button onClick={clearAll} className="text-[10px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -1764,14 +1741,14 @@ const BatchFinishChecklist: React.FC<BatchFinishChecklistProps> = ({ stage, acti
               className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shadow-sm"
             >
               <CheckSquare className="h-3.5 w-3.5" />
-              <span>Finish {validChecked.length || ''} Selected Pool{validChecked.length === 1 ? '' : 's'} &amp; Send to QA</span>
+              <span>Finish {validChecked.length || ''} pool{validChecked.length === 1 ? '' : 's'} and send to Quality</span>
             </button>
           </>
         )}
 
         {justSent > 0 && (
           <div className="p-2.5 bg-emerald-50 border border-emerald-100 text-emerald-800 text-[11px] rounded-lg text-center font-bold">
-            {justSent} pool{justSent === 1 ? '' : 's'} sent to Quality Inspection Queue.
+            {justSent} pool{justSent === 1 ? '' : 's'} sent to Quality.
           </div>
         )}
       </div>

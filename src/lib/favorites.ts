@@ -54,9 +54,9 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
   quality_inspector: {
     label: 'Quality',
     tabs: [
-      { id: 'queue', label: 'Inspection Queue' }, { id: 'incoming_qc', label: 'Incoming Material QC' },
-      { id: 'daily_report', label: 'Daily Defect Report' }, { id: 'hold_pool', label: 'Hold / Release Pool' },
-      { id: 'spc', label: 'SPC' },
+      { id: 'queue', label: 'Pools to check' }, { id: 'incoming_qc', label: 'Incoming material' },
+      { id: 'daily_report', label: 'Daily defects' }, { id: 'hold_pool', label: 'Pools on hold' },
+      { id: 'spc', label: 'Quality numbers' },
     ],
   },
   store: {
@@ -73,17 +73,17 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
   section_supervisor: {
     label: 'Section Supervisor',
     tabs: [
-      { id: 'consumption', label: 'Consumption' }, { id: 'production', label: 'Log Production' },
-      { id: 'request', label: 'Request Material' }, { id: 'purchases', label: 'Purchases' },
-      { id: 'history', label: 'Today vs Plan' }, { id: 'scrap', label: 'Scrap' },
+      { id: 'consumption', label: 'Materials used' }, { id: 'production', label: 'Add production' },
+      { id: 'request', label: 'Ask for material' }, { id: 'purchases', label: 'Purchases' },
+      { id: 'history', label: 'Today and plan' }, { id: 'scrap', label: 'Scrap' },
     ],
   },
   factory_supervisor: {
     label: 'Factory Supervisor',
     tabs: [
-      { id: 'monitor', label: 'Stage Floor Monitor' }, { id: 'supervisor', label: 'Section Supervisor Portal' },
-      { id: 'tv', label: 'Section TV' }, { id: 'pool_register', label: 'Pool Register' },
-      { id: 'rejection_log', label: 'Rejection Log' }, { id: 'scrap', label: 'Scrap' },
+      { id: 'monitor', label: 'Shop floor' }, { id: 'supervisor', label: 'Materials and production' },
+      { id: 'tv', label: 'Section TV' }, { id: 'pool_register', label: 'Pools' },
+      { id: 'rejection_log', label: 'Rejected pools' }, { id: 'scrap', label: 'Scrap' },
     ],
   },
   reports_analytics: {

@@ -36,6 +36,7 @@ export const PageTabs: React.FC<PageTabsProps> = ({ tabs, active, onChange, labe
             key={t.id}
             type="button"
             id={`tab-${t.id}`}
+            data-testid={`tab-${t.id}`}
             aria-current={active === t.id ? 'page' : undefined}
             onClick={() => onChange(t.id)}
             className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-sm cursor-pointer transition-colors ${

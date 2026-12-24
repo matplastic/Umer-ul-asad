@@ -8,7 +8,7 @@ import {
 
 // Mosaic stage portal — four tick-based sub-tabs (Internal Mosaic, Internal
 // Grout, Outside Mosaic, Outside Grout). Any team can pick any section of any
-// pool, in any order. A pool can be sent to QC only when all four are done.
+// pool, in any order. A pool can be sent to Quality only when all four are done.
 
 type Action = 'claim' | 'done' | 'release' | 'reopen';
 
@@ -87,8 +87,8 @@ export const MosaicSectionsPortal: React.FC<Props> = ({
   if (!activeTeam) {
     return (
       <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs space-y-2">
-        <p className="font-bold flex items-center gap-1.5"><AlertTriangle className="h-4 w-4 text-amber-600" />Select a Team to Interact</p>
-        <p className="text-slate-600">Choose a Mosaic team in the header dropdown to pick sections and tick them done.</p>
+        <p className="font-bold flex items-center gap-1.5"><AlertTriangle className="h-4 w-4 text-amber-600" />Choose your team</p>
+        <p className="text-slate-600">Choose a Mosaic team at the top of the page.</p>
       </div>
     );
   }
@@ -117,7 +117,7 @@ export const MosaicSectionsPortal: React.FC<Props> = ({
         <input
           value={searchQuery}
           onChange={e => onSearchChange(e.target.value)}
-          placeholder="Search pool no or project…"
+          placeholder="Search by pool number or project"
           className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-1 focus:ring-slate-400"
         />
       </div>
@@ -265,14 +265,14 @@ export const MosaicSectionsPortal: React.FC<Props> = ({
       {/* Ready for QC */}
       <div className="bg-white rounded-2xl border-2 border-emerald-200 shadow-sm overflow-hidden">
         <div className="px-4 py-3 flex items-center justify-between bg-emerald-50 border-b border-emerald-100">
-          <h3 className="text-xs font-black uppercase tracking-wider text-emerald-800">All 4 sections done — send to Quality ({readyForQc.length})</h3>
+          <h3 className="text-xs font-black uppercase tracking-wider text-emerald-800">All 4 parts done, ready for Quality ({readyForQc.length})</h3>
           <button type="button" onClick={() => allToggle(readyForQc, pickedQc, setPickedQc)} className="text-[11px] font-bold text-emerald-700">
             {readyForQc.length > 0 && readyForQc.every(p => pickedQc.has(p.id)) ? 'Clear' : 'Select all'}
           </button>
         </div>
         <div className="max-h-[260px] overflow-y-auto">
           {readyForQc.length === 0 ? (
-            <p className="text-xs text-slate-400 text-center py-6">No pool has all four sections done yet.</p>
+            <p className="text-xs text-slate-400 text-center py-6">No pool has all four parts done yet.</p>
           ) : readyForQc.map(p => (
             <Row key={p.id} p={p} checked={pickedQc.has(p.id)} onToggle={() => toggle(pickedQc, setPickedQc, p.id)} />
           ))}
@@ -284,7 +284,7 @@ export const MosaicSectionsPortal: React.FC<Props> = ({
             onClick={() => { onSendToQC(qcSel.map(p => p.id), activeTeam.id); setPickedQc(new Set()); }}
             className="w-full flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold text-white bg-emerald-600 disabled:opacity-40"
           >
-            <Send className="h-4 w-4" /> Send {qcSel.length || ''} to QC
+            <Send className="h-4 w-4" /> Send {qcSel.length || ''} to Quality
           </button>
         </div>
       </div>
@@ -309,7 +309,7 @@ export const MosaicSectionsPortal: React.FC<Props> = ({
                     <button type="button" onClick={() => onStartStage(p.id, MOSAIC_STAGE_ID)} className="text-xs font-bold px-3 py-2 rounded-xl bg-blue-600 text-white">Start rework</button>
                   )}
                   {mineRw && h.status === 'IN_PROGRESS' && (
-                    <button type="button" onClick={() => onFinishStage(p.id, MOSAIC_STAGE_ID)} className="text-xs font-bold px-3 py-2 rounded-xl bg-emerald-600 text-white">Finish & send to QC</button>
+                    <button type="button" onClick={() => onFinishStage(p.id, MOSAIC_STAGE_ID)} className="text-xs font-bold px-3 py-2 rounded-xl bg-emerald-600 text-white">Finish and send to Quality</button>
                   )}
                 </div>
               </div>
@@ -321,8 +321,8 @@ export const MosaicSectionsPortal: React.FC<Props> = ({
       {/* Progress board */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">Section progress — all Mosaic pools</h3>
-          <span className="text-[11px] text-slate-400">{waitingQc.length} waiting for QC</span>
+          <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">All Mosaic pools</h3>
+          <span className="text-[11px] text-slate-400">{waitingQc.length} with Quality</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
