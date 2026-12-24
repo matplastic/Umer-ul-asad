@@ -5,6 +5,8 @@ import { exportToExcel, exportTablePdf } from '../lib/exportUtils';
 import { Employee, EmployeePunch } from '../types';
 import { dbGetEmployeePunchesInRange } from '../lib/firebaseService';
 import { localDateStr, localDayOf } from '../lib/localDate';
+import { employedOn, isWeeklyOff } from '../lib/attendanceRegister';
+import type { HRProfile } from '../lib/hrStore';
 
 // Loosely typed so this component works whether it's fed HR's local
 // LeaveRequest/MedicalRecord/SiteDeployedEntry shapes or the plain Firestore
@@ -35,9 +37,11 @@ interface EmployeeAttendanceReportProps {
   medicals: MedicalLike[];
   siteDeployed: DeployedLike[];
   holidays?: HolidayLike[]; // Holiday Calendar days — never counted as absent
+  /** Joining and leaving dates. Without them everyone counts as employed. */
+  profiles?: Map<string, HRProfile>;
 }
 
-type DayStatus = 'Present' | 'Absent' | 'On Leave' | 'Medical' | 'Deployed' | 'Holiday';
+type DayStatus = 'Present' | 'Absent' | 'On Leave' | 'Medical' | 'Deployed' | 'Holiday' | 'Not uploaded' | 'Not employed';
 
 interface DayRow {
   date: string;
@@ -54,6 +58,8 @@ const STATUS_STYLE: Record<DayStatus, string> = {
   Medical: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   Deployed: 'bg-sky-50 text-sky-700 border-sky-200',
   Holiday: 'bg-slate-100 text-slate-500 border-slate-200',
+  'Not uploaded': 'bg-white text-slate-500 border-slate-200',
+  'Not employed': 'bg-white text-slate-500 border-slate-200',
 };
 
 const fmt = localDateStr;
@@ -99,7 +105,7 @@ function enumerateDates(start: string, end: string): string[] {
 }
 
 export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> = ({
-  employees, employeePunches, leaves, medicals, siteDeployed, holidays = [],
+  employees, employeePunches, leaves, medicals, siteDeployed, holidays = [], profiles,
 }) => {
   const [employeeId, setEmployeeId] = useState<string>('');
   const [preset, setPreset] = useState<string>('month');
@@ -172,6 +178,9 @@ export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> =
     [rangePunches, employeeId, punchesForEmp]
   );
 
+  // A day on which nobody punched was not uploaded, so it is not an absence.
+  const uploadedDays = useMemo(() => new Set((rangePunches || employeePunches).map(p => p.date)), [rangePunches, employeePunches]);
+
   const dayRows: DayRow[] = useMemo(() => {
     if (!employeeId) return [];
     const dates = enumerateDates(range.startDate, range.endDate);
@@ -181,14 +190,16 @@ export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> =
       const inPunch = dayPunches.find(p => p.punchType === 'IN');
       const outPunch = [...dayPunches].reverse().find(p => p.punchType === 'OUT');
 
-      if (inPunch) {
-        return { date, dayName, status: 'Present' as DayStatus, inTime: inPunch.timestamp, outTime: outPunch?.timestamp };
+      if (inPunch || outPunch) {
+        return { date, dayName, status: 'Present' as DayStatus, inTime: inPunch?.timestamp, outTime: outPunch?.timestamp };
       }
+      if (!employedOn(profiles?.get(employeeId), date)) return { date, dayName, status: 'Not employed' as DayStatus };
       // Sunday is the standing weekly holiday — a Sunday with no punch is a
       // day off, not an absence, and shouldn't count against the employee.
-      const isSunday = new Date(date + 'T00:00:00').getDay() === 0;
+      // Office white collar is also off on Saturday.
+      const isDayOff = isWeeklyOff(employeeId, profiles?.get(employeeId), date);
       const isCalendarHoliday = holidays.some(h => h.kind !== 'Optional' && date >= h.date && date <= (h.endDate && h.endDate >= h.date ? h.endDate : h.date));
-      if (isSunday || isCalendarHoliday) {
+      if (isDayOff || isCalendarHoliday) {
         return { date, dayName, status: 'Holiday' as DayStatus };
       }
       if (deployedEntriesForEmp.some(d => isDeployedOnDate(d, date))) {
@@ -201,12 +212,12 @@ export const EmployeeAttendanceReport: React.FC<EmployeeAttendanceReportProps> =
       if (medicalsForEmp.has(date)) {
         return { date, dayName, status: 'Medical' as DayStatus };
       }
-      return { date, dayName, status: 'Absent' as DayStatus };
+      return { date, dayName, status: (uploadedDays.has(date) ? 'Absent' : 'Not uploaded') as DayStatus };
     });
-  }, [employeeId, range, effectivePunchesForEmp, deployedEntriesForEmp, approvedLeavesForEmp, medicalsForEmp, holidays]);
+  }, [employeeId, range, effectivePunchesForEmp, deployedEntriesForEmp, approvedLeavesForEmp, medicalsForEmp, holidays, uploadedDays, profiles]);
 
   const summary = useMemo(() => {
-    const counts: Record<DayStatus, number> = { Present: 0, Absent: 0, 'On Leave': 0, Medical: 0, Deployed: 0, Holiday: 0 };
+    const counts: Record<DayStatus, number> = { Present: 0, Absent: 0, 'On Leave': 0, Medical: 0, Deployed: 0, Holiday: 0, 'Not uploaded': 0, 'Not employed': 0 };
     dayRows.forEach(r => { counts[r.status]++; });
     return counts;
   }, [dayRows]);

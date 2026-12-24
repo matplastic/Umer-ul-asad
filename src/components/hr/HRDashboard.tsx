@@ -19,6 +19,8 @@ interface Props {
   leaves: LeaveLite[];
   warnings: WarningLite[];
   accidents: AccidentLite[];
+  /** People the Follow up page asks HR to look at. */
+  followUps: number;
   onNavigate: (tab: string) => void;
 }
 
@@ -41,7 +43,7 @@ const BarList: React.FC<{ data: { name: string; count: number }[]; total: number
 
 type Alert = { tone: 'rose' | 'amber' | 'sky'; text: string; tab: string };
 
-export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leaves, warnings, accidents, onNavigate }) => {
+export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leaves, warnings, accidents, followUps, onNavigate }) => {
   const profC = useHRCollection<HRProfile>('hrProfiles');
   const docsC = useHRCollection<HRDocument>('hrDocuments');
   const casesC = useHRCollection<HRCase>('hrCases');
@@ -61,13 +63,13 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
 
     // Attendance — only staff who actually use the badge machine.
     const punching = active.filter(e => !e.nonPunching);
-    const punchedOn = (date: string) => new Set(employeePunches.filter(p => p.date === date && p.punchType === 'IN').map(p => p.employeeId));
+    const punchedOn = (date: string) => new Set(employeePunches.filter(p => p.date === date).map(p => p.employeeId));
     const presentToday = punching.filter(e => punchedOn(today).has(e.id)).length;
     const trend = Array.from({ length: 14 }, (_, i) => {
       const date = ago(13 - i);
       const set = punchedOn(date);
-      return { date: date.slice(5), present: punching.filter(e => set.has(e.id)).length, sunday: new Date(date + 'T00:00:00').getDay() === 0 || holC.items.some(h => h.kind !== 'Optional' && date >= h.date && date <= (h.endDate && h.endDate >= h.date ? h.endDate : h.date)) };
-    }).filter(r => !r.sunday);   // Sundays and Holiday Calendar days are hidden
+      return { date: date.slice(5), uploaded: set.size > 0, present: punching.filter(e => set.has(e.id)).length, sunday: new Date(date + 'T00:00:00').getDay() === 0 || holC.items.some(h => h.kind !== 'Optional' && date >= h.date && date <= (h.endDate && h.endDate >= h.date ? h.endDate : h.date)) };
+    }).filter(r => !r.sunday && r.uploaded);   // Sundays, Holiday Calendar days and days without an upload are hidden
 
     const onLeave = leaves.filter(l => l.status === 'Approved' && l.fromDate <= today && l.toDate >= today).length;
     const pendingLeave = leaves.filter(l => l.status === 'Pending').length;
@@ -116,6 +118,7 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
 
     // Needs attention
     const alerts: Alert[] = [];
+    if (followUps) alerts.push({ tone: 'rose', text: `${followUps} attendance or leave problem(s) to follow up`, tab: 'followup' });
     if (docExpired) alerts.push({ tone: 'rose', text: `${docExpired} document(s) already expired`, tab: 'docs' });
     if (docSoon) alerts.push({ tone: 'amber', text: `${docSoon} document(s) expire within 30 days`, tab: 'docs' });
     if (pendingReq) alerts.push({ tone: 'amber', text: `${pendingReq} request(s) waiting for approval`, tab: 'requests' });
@@ -159,7 +162,7 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
 
     return { janFirst, docTypes, celebrations, activeCount: active.length, presentToday, punchingCount: punching.length, trend, onLeave, pendingLeave, pendingReq, joined30, exited90,
       docExpired, docSoon, openCases, unsigned, warn30, daysSinceAcc, openAcc, deptData, companyData, alerts };
-  }, [employees, employeePunches, leaves, warnings, accidents, profC.items, docsC.items, casesC.items, reqC.items, trainC.items, ppeC.items, accC.items, vehC.items, fineC.items, holC.items]);
+  }, [employees, employeePunches, leaves, warnings, accidents, followUps, profC.items, docsC.items, casesC.items, reqC.items, trainC.items, ppeC.items, accC.items, vehC.items, fineC.items, holC.items]);
 
   const total = d.activeCount;
   const exportSummary = async () => {
@@ -224,7 +227,7 @@ export const HRDashboard: React.FC<Props> = ({ employees, employeePunches, leave
           </SectionCard>
         </div>
         <div className="xl:col-span-3">
-          <SectionCard title="Attendance, last 14 days" right={<span className="text-xs text-slate-500">Sundays and holidays hidden</span>}>
+          <SectionCard title="Attendance, last 14 days" right={<span className="text-xs text-slate-500">Sundays, holidays and days without upload hidden</span>}>
             {d.trend.every(t => t.present === 0) ? <p className="text-sm text-slate-400 py-8 text-center">No punch data in the last 14 days.</p> : (
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">

@@ -124,7 +124,7 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
       { id: 'relations', label: 'Employee Relations' }, { id: 'settle', label: 'Final Settlement' },
       { id: 'letters', label: 'Letters' }, { id: 'audit', label: 'Change history' },
       { id: 'otcalc', label: 'Overtime & Salary Sheet' }, { id: 'wps', label: 'Payslips & WPS' },
-      { id: 'expenses', label: 'Office Expenses' }, { id: 'balance', label: 'Leave Balance' },
+      { id: 'expenses', label: 'Office Expenses' }, { id: 'followup', label: 'Follow up' },
       { id: 'holidays', label: 'Holiday Calendar' }, { id: 'reminders', label: 'Expiry Reminders' },
       { id: 'directory', label: 'Employees' }, { id: 'passports', label: 'Passports' },
       { id: 'attendance', label: 'Attendance' }, { id: 'payroll', label: 'Payroll' },
@@ -137,7 +137,7 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
   hr_admin: {
     label: 'HR Administration',
     tabs: [
-      { id: 'directory', label: 'Employees' }, { id: 'attendance', label: 'Attendance' },
+      { id: 'followup', label: 'Follow up' }, { id: 'directory', label: 'Employees' }, { id: 'attendance', label: 'Attendance' },
       { id: 'leave', label: 'Leave' }, { id: 'leavetracker', label: 'Leave Tracker' }, { id: 'warnings', label: 'Warnings' },
       { id: 'accidents', label: 'Accidents' }, { id: 'medical', label: 'Medical' },
     ],

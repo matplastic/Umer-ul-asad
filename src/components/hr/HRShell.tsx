@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, Clock, DollarSign, CalendarOff, AlertTriangle, BarChart2, FileText, ShieldAlert, Stethoscope,
   KeyRound, ShoppingCart, LayoutDashboard, UserSquare2, FolderOpen, Gavel, Inbox, HardHat, Star, Mail,
-  History, UserPlus, Calculator, Megaphone, Car, FileSpreadsheet, ClipboardCheck, Table2, CalendarCheck,
+  History, UserPlus, Calculator, Megaphone, Car, FileSpreadsheet, ClipboardCheck, Table2, ListChecks,
   CalendarDays, CalendarRange, BellRing, Banknote, Wallet, ChevronDown, Search, PanelLeftClose, PanelLeftOpen, UserCog, ArrowLeft,
 } from 'lucide-react';
 import './hrShell.css';
@@ -16,6 +16,7 @@ export interface HRNavGroup { id: string; label: string; items: HRNavItem[] }
 export const HR_NAV: HRNavGroup[] = [
   { id: 'overview', label: 'Overview', items: [
     { id: 'hrdash', label: 'Dashboard', icon: LayoutDashboard, desc: 'Workforce today and everything that needs action.' },
+    { id: 'followup', label: 'Follow up', icon: ListChecks, desc: 'Not back from leave, absent for days, missing punches and leave to approve.' },
     { id: 'requests', label: 'Requests', icon: Inbox, desc: 'Advances, loans, overtime and certificate requests waiting for a decision.' },
     { id: 'reminders', label: 'Expiry Reminders', icon: BellRing, desc: 'Automatic e-mails before passports, visas and cards expire.' },
   ] },
@@ -29,10 +30,9 @@ export const HR_NAV: HRNavGroup[] = [
     { id: 'settle', label: 'Final Settlement', icon: Calculator, desc: 'End-of-service calculation for leaving employees.' },
   ] },
   { id: 'time', label: 'Time & Leave', items: [
-    { id: 'attendance', label: 'Attendance', icon: Clock, desc: 'Badge punches, absences and site deployment.' },
+    { id: 'attendance', label: 'Attendance', icon: Clock, desc: 'Badge punches, absences, the month register and site deployment.' },
     { id: 'leave', label: 'Leave', icon: CalendarOff, desc: 'Leave requests and approvals.' },
     { id: 'leavetracker', label: 'Leave Tracker', icon: CalendarRange, desc: 'White collar and blue collar leave, filled in from the signed leave forms.' },
-    { id: 'balance', label: 'Leave Balance', icon: CalendarCheck, desc: 'Earned, taken and remaining leave days.' },
     { id: 'holidays', label: 'Holiday Calendar', icon: CalendarDays, desc: 'Public and company holidays used by attendance.' },
   ] },
   { id: 'pay', label: 'Payroll & Finance', items: [

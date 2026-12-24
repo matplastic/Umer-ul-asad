@@ -408,4 +408,4 @@ const expenses: ImportType = {
 };
 
 export const IMPORT_TYPES: Record<ImportTypeId, ImportType> = { passport, profile, documents, training, ppe, vehicles, fuel, leavebalance, expenses };
-export const IMPORT_ORDER: ImportTypeId[] = ['passport', 'profile', 'documents', 'training', 'ppe', 'leavebalance', 'expenses', 'vehicles', 'fuel'];
+export const IMPORT_ORDER: ImportTypeId[] = ['passport', 'profile', 'documents', 'training', 'ppe', 'expenses', 'vehicles', 'fuel'];   // 'leavebalance' only feeds the hidden Leave Balance page
