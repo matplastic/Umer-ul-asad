@@ -1,3 +1,4 @@
+import { Pager, usePager } from './ui/Pager';
 import React, { useState } from 'react';
 import { TrolleyProduction } from '../types';
 import { Boxes, Plus, Trash2, Calendar, Users, ClipboardList, TrendingUp } from 'lucide-react';
@@ -54,7 +55,7 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
 
     try {
       onSaveTrolley(newRecord);
-      setSuccessMsg(`Successfully logged production of ${quantity} trolleys!`);
+      setSuccessMsg(`Saved ${quantity} trolleys.`);
       setQuantity(0);
       setNotes('');
       setTeamName('');
@@ -96,20 +97,14 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
     );
   }).sort((a, b) => b.date.localeCompare(a.date));
 
+  const { rows, pager } = usePager<(typeof trolleys)[number]>(filteredTrolleys, searchQuery);
+
   return (
     <div className="space-y-6">
       
-      {/* Upper Segment: Welcome and Title */}
-      <div className="bg-slate-55 border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <Boxes className="h-6 w-6 text-rose-550 text-rose-600" />
-            Trolley Production Ledger
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Record and supervise trolley manufacturing throughput separate from pool fabrication.
-          </p>
-        </div>
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 py-4">
+        <h2 className="text-lg font-bold text-slate-900">Trolley Production</h2>
+        <p className="text-sm text-slate-500">Record how many trolleys each team makes every day.</p>
       </div>
 
       {/* Analytics Summaries */}
@@ -121,9 +116,9 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
             <Boxes className="h-6 w-6" />
           </div>
           <div>
-            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">Total Cumulative Yield</span>
+            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">All trolleys made</span>
             <span className="text-2xl font-black text-slate-800 font-mono tracking-tight">{totalProduced}</span>
-            <span className="text-[10.5px] text-slate-400 block">Trolleys registered in stock</span>
+            <span className="text-[10.5px] text-slate-400 block">since the first record</span>
           </div>
         </div>
 
@@ -133,9 +128,9 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
             <Calendar className="h-6 w-6" />
           </div>
           <div>
-            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">Today's Production Yield</span>
+            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">Made today</span>
             <span className="text-2xl font-black text-slate-850 text-slate-800 font-mono tracking-tight">{todaysYield}</span>
-            <span className="text-[10.5px] text-slate-400 block">Target: Continuous optimization</span>
+            <span className="text-[10.5px] text-slate-400 block">trolleys</span>
           </div>
         </div>
 
@@ -145,9 +140,9 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
             <TrendingUp className="h-6 w-6" />
           </div>
           <div>
-            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">Lead Production Team</span>
+            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block font-mono">Team with the most</span>
             <span className="text-lg font-bold text-slate-800 truncate block max-w-[180px]">{topTeam}</span>
-            <span className="text-[10.5px] text-slate-400 block">Yield: {topTeamYield} trolley units</span>
+            <span className="text-[10.5px] text-slate-400 block">{topTeamYield} trolleys</span>
           </div>
         </div>
 
@@ -160,14 +155,14 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
         <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-100 shadow-xs h-fit">
           <h3 className="text-sm font-black text-slate-800 mb-4 pb-2 border-b border-slate-100 uppercase tracking-wide flex items-center gap-2">
             <ClipboardList className="h-4 w-4 text-rose-500" />
-            Log Daily Quantity
+            Add trolleys
           </h3>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             
             {/* Input: Date */}
             <div>
-              <label className="text-[10.5px] font-black text-slate-500 block uppercase mb-1 font-mono">Production Date</label>
+              <label className="text-[10.5px] font-black text-slate-500 block uppercase mb-1 font-mono">Date</label>
               <div className="relative">
                 <input
                   type="date"
@@ -180,21 +175,20 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
 
             {/* Input: Team Name */}
             <div>
-              <label className="text-[10.5px] font-black text-slate-500 block uppercase mb-1 font-mono">Executing Team Name</label>
+              <label className="text-[10.5px] font-black text-slate-500 block uppercase mb-1 font-mono">Team</label>
               <input
                 type="text"
                 required
                 value={teamName}
-                placeholder="e.g. Assembly Shop Team 3"
+                placeholder="For example, Trolley Team 1"
                 onChange={(e) => setTeamName(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 text-xs px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-rose-500"
               />
-              <span className="text-[9.2px] text-slate-400 block mt-1 leading-none">Specify team name tracking this yield.</span>
             </div>
 
             {/* Input: Quantity */}
             <div>
-              <label className="text-[10.5px] font-black text-slate-500 block uppercase mb-1 font-mono">Quantity Produced (Units)</label>
+              <label className="text-[10.5px] font-black text-slate-500 block uppercase mb-1 font-mono">How many</label>
               <input
                 type="number"
                 required
@@ -208,10 +202,10 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
 
             {/* Input: Notes */}
             <div>
-              <label className="text-[10.5px] font-black text-slate-500 block uppercase mb-1 font-mono">Operational Notes (Optional)</label>
+              <label className="text-[10.5px] font-black text-slate-500 block uppercase mb-1 font-mono">Notes (optional)</label>
               <textarea
                 value={notes}
-                placeholder="e.g. Seamless build. Day shift output."
+                placeholder="Anything to remember"
                 onChange={(e) => setNotes(e.target.value)}
                 rows={3}
                 className="w-full bg-slate-50 border border-slate-200 text-xs px-3 py-2 rounded-xl focus:outline-none focus:ring-1 focus:ring-rose-500"
@@ -232,29 +226,29 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
 
             <button
               type="submit"
-              className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Plus className="h-4 w-4" />
-              <span>Log Production</span>
+              <span>Save</span>
             </button>
 
           </form>
         </div>
 
         {/* Right Column: List Section */}
-        <div className="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between min-h-[500px]">
+        <div className="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between ">
           
           <div className="space-y-4 flex-1">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 border-b border-slate-100 gap-3">
               <h3 className="text-sm font-black text-slate-800 uppercase tracking-wide flex items-center gap-2">
-                <Users className="h-4 w-4 text-rose-605 text-rose-600 animate-pulse" />
-                Ledger Logs History
+                <Users className="h-4 w-4 text-rose-605 text-slate-500" />
+                Records
               </h3>
               
               <div className="relative">
                 <input
                   type="text"
-                  placeholder="Filter ledger records..."
+                  placeholder="Search team, date or notes"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="bg-slate-50 border border-slate-200 text-xs px-3 py-1.5 rounded-lg w-56 focus:outline-none focus:ring-1 focus:ring-rose-500"
@@ -269,46 +263,40 @@ export const TrolleyProductionTracker: React.FC<TrolleyProductionProps> = ({
                   <thead>
                     <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[9.5px] font-mono">
                       <th className="py-2 px-3">Date</th>
-                      <th className="py-2 px-3">Team Name</th>
-                      <th className="py-2 px-3 text-center">Batch Quantity</th>
-                      <th className="py-2 px-3">Executive Notes</th>
-                      <th className="py-2 px-3 text-right">Verification</th>
+                      <th className="py-2 px-3">Team</th>
+                      <th className="py-2 px-3 text-center">Trolleys</th>
+                      <th className="py-2 px-3">Notes</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredTrolleys.map((trolley) => (
+                    {rows.map((trolley) => (
                       <tr key={trolley.id} className="border-b border-slate-50/75 hover:bg-slate-50/50 transition-colors">
-                        <td className="py-2.5 px-3 font-semibold text-slate-800 font-mono">{trolley.date}</td>
-                        <td className="py-2.5 px-3 font-medium text-slate-700">{trolley.teamName}</td>
+                        <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap">{trolley.date}</td>
+                        <td className="py-2.5 px-3 font-medium text-slate-700 whitespace-nowrap">{trolley.teamName}</td>
                         <td className="py-2.5 px-3 text-center">
-                          <span className="bg-rose-50 border border-rose-100 text-rose-700 px-2.5 py-1 text-xs rounded-md font-mono font-extrabold shadow-2xs">
-                            {trolley.quantityProduced} units
-                          </span>
+                          <strong className="text-slate-900">{trolley.quantityProduced}</strong>
                         </td>
                         <td className="py-2.5 px-3 max-w-[200px] truncate text-slate-500 italic">
                           {trolley.notes || '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-[10px] text-slate-400 font-mono italic">
-                          Registered (Management Auth Only for deletion)
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                <Pager {...pager} />
               </div>
             ) : (
               <div className="py-12 text-center text-slate-400 border border-dashed border-slate-100 rounded-xl space-y-1 bg-slate-50/50">
                 <Boxes className="h-8 w-8 text-slate-300 mx-auto" />
-                <p className="text-xs font-semibold text-slate-500 mt-2">No Trolley Records Found</p>
-                <p className="text-[10px] text-slate-400">Fill in the log panel on the left to register a daily production batch.</p>
+                <p className="text-xs font-semibold text-slate-500 mt-2">No records found</p>
+                <p className="text-[10px] text-slate-400">Use the form to add the first one.</p>
               </div>
             )}
           </div>
 
-          <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-400 font-mono flex items-center justify-between">
-            <span>Showing {filteredTrolleys.length} in history ledger</span>
-            <span>MAT PLASTIC MFG • SECURITY AUTHORISED SYSTEM</span>
-          </div>
+          <p className="pt-4 text-xs text-slate-500">
+            {filteredTrolleys.length} records. Only Management can delete a record.
+          </p>
 
         </div>
 

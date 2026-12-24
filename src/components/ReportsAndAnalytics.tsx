@@ -1,3 +1,4 @@
+import { PageTabs } from './ui/PageTabs';
 import React, { useState, useMemo } from 'react';
 import { useFavoriteNav } from '../lib/favorites';
 import { Pool, ActivityLog, ProjectSummary, MonthlyTarget, Employee, PlannedPool, Team, EmployeePunch } from '../types';
@@ -42,42 +43,23 @@ export const ReportsAndAnalytics: React.FC<ReportsAndAnalyticsProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <BarChart3 className="h-6 w-6 text-indigo-600" />
-            Reports &amp; Analytics
-          </h2>
-          <p className="text-sm text-slate-500 max-w-2xl mt-1">
-            Production trends, bottleneck detection, printable PDF reports, and one-click Excel exports for every dataset in your factory ledger.
-          </p>
-        </div>
-
-        {/* Tab switcher */}
-        <div className="flex bg-slate-100 p-1 rounded-xl shrink-0 self-start md:self-center">
-          {[
-            { id: 'all' as TabId, label: 'All Reports', icon: FileSpreadsheet },
-            { id: 'purchases' as TabId, label: 'Purchase Requests', icon: ShoppingCart },
-            { id: 'analytics' as TabId, label: 'Live Analytics', icon: TrendingUp },
-            { id: 'reports' as TabId, label: 'PDF Reports', icon: FileText },
-            { id: 'exports' as TabId, label: 'Excel Exports', icon: FileSpreadsheet },
-          ].map(t => (
-            <button
-              key={t.id}
-              onClick={() => selectTab(t.id)}
-              data-testid={`reports-tab-${t.id}`}
-              className={`px-4 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                tab === t.id
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-800 hover:bg-slate-200'
-              }`}
-            >
-              <t.icon className="h-3.5 w-3.5" />
-              {t.label}
-            </button>
-          ))}
-        </div>
+      {/* Title and tabs */}
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 pt-4">
+        <h2 className="text-lg font-bold text-slate-900">Reports</h2>
+        <p className="text-sm text-slate-500 mb-3">See how the factory is doing, and download reports as PDF or Excel.</p>
+        <PageTabs
+          label="Report pages"
+          idPrefix="reports-tab"
+          active={tab}
+          onChange={id => selectTab(id as TabId)}
+          tabs={[
+            { id: 'analytics', label: 'Live numbers' },
+            { id: 'all', label: 'All reports' },
+            { id: 'purchases', label: 'Purchase requests' },
+            { id: 'reports', label: 'PDF reports' },
+            { id: 'exports', label: 'Excel files' },
+          ]}
+        />
       </div>
 
       <React.Fragment key={tabResetKey}>
@@ -383,7 +365,7 @@ const ReportsTab: React.FC<{
                   className="mt-3 bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700 font-bold py-2 px-4 rounded-xl text-xs cursor-pointer transition-all flex items-center gap-1.5"
                 >
                   <Printer className="h-3.5 w-3.5" />
-                  Generate PDF
+                  Download PDF
                 </button>
               </div>
             </div>
@@ -398,9 +380,9 @@ const ReportsTab: React.FC<{
             <FileText className="h-5 w-5" />
           </div>
           <div className="flex-1">
-            <h3 className="font-extrabold text-slate-800 text-sm">Individual Pool Lifecycle Report</h3>
+            <h3 className="font-extrabold text-slate-800 text-sm">Report for one pool</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Pick any pool to generate a full lifecycle PDF: specs, every stage's status, team, inspector, duration, and rejection counts.
+              Choose a pool to get a PDF with every stage, team, inspector, time and rejection.
             </p>
             <div className="mt-3 flex flex-col gap-2">
               <div className="flex flex-col sm:flex-row gap-2">
@@ -408,7 +390,7 @@ const ReportsTab: React.FC<{
                   type="text"
                   value={poolSearchQuery}
                   onChange={(e) => setPoolSearchQuery(e.target.value)}
-                  placeholder="Search by pool number, type, or project…"
+                  placeholder="Search by pool number, type or project"
                   data-testid="report-pool-search"
                   className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-400"
                 />
@@ -449,7 +431,7 @@ const ReportsTab: React.FC<{
                   className="bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-2 px-4 rounded-xl text-xs cursor-pointer transition-all flex items-center gap-1.5"
                 >
                   <Printer className="h-3.5 w-3.5" />
-                  Generate PDF
+                  Download PDF
                 </button>
                 <button
                   onClick={generateBirthCertificate}
@@ -458,7 +440,7 @@ const ReportsTab: React.FC<{
                   className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-2 px-4 rounded-xl text-xs cursor-pointer transition-all flex items-center gap-1.5"
                 >
                   <FileText className="h-3.5 w-3.5" />
-                  {isGeneratingBirthCert ? 'Generating…' : 'Birth Certificate'}
+                  {isGeneratingBirthCert ? 'Generating…' : 'Birth certificate'}
                 </button>
               </div>
             </div>
@@ -608,7 +590,7 @@ const ExportsTab: React.FC<{
             className="mt-3 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs cursor-pointer transition-all flex items-center justify-center gap-1.5"
           >
             <Download className="h-3.5 w-3.5" />
-            Download .xlsx
+            Download Excel
           </button>
         </div>
       ))}

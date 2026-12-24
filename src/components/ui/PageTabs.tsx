@@ -12,13 +12,15 @@ interface PageTabsProps {
   onChange: (id: string) => void;
   /** Read out by screen readers, e.g. "Planning pages". */
   label: string;
+  /** Start of each button's id and data-testid; set it when two sets of tabs share a page. */
+  idPrefix?: string;
 }
 
 /**
  * The tabs of a portal: one line of underlined tabs on a computer, and a single
  * list to pick from on a phone (rows of buttons would push the page off screen).
  */
-export const PageTabs: React.FC<PageTabsProps> = ({ tabs, active, onChange, label }) => {
+export const PageTabs: React.FC<PageTabsProps> = ({ tabs, active, onChange, label, idPrefix = 'tab' }) => {
   const text = (t: PageTab) => (t.count === undefined ? t.label : `${t.label} (${t.count})`);
   return (
     <nav aria-label={label}>
@@ -35,8 +37,8 @@ export const PageTabs: React.FC<PageTabsProps> = ({ tabs, active, onChange, labe
           <button
             key={t.id}
             type="button"
-            id={`tab-${t.id}`}
-            data-testid={`tab-${t.id}`}
+            id={`${idPrefix}-${t.id}`}
+            data-testid={`${idPrefix}-${t.id}`}
             aria-current={active === t.id ? 'page' : undefined}
             onClick={() => onChange(t.id)}
             className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-sm cursor-pointer transition-colors ${

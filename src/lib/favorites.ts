@@ -89,9 +89,9 @@ export const FAV_REGISTRY: Partial<Record<ViewRole, FavPortalDef>> = {
   reports_analytics: {
     label: 'Reports & Analytics',
     tabs: [
-      { id: 'all', label: 'All Reports' }, { id: 'purchases', label: 'Purchase Requests' },
-      { id: 'analytics', label: 'Live Analytics' }, { id: 'reports', label: 'PDF Reports' },
-      { id: 'exports', label: 'Excel Exports' },
+      { id: 'all', label: 'All reports' }, { id: 'purchases', label: 'Purchase requests' },
+      { id: 'analytics', label: 'Live numbers' }, { id: 'reports', label: 'PDF reports' },
+      { id: 'exports', label: 'Excel files' },
     ],
   },
   hr_portal: {

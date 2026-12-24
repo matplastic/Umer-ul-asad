@@ -95,9 +95,9 @@ export const WarehouseSummaryStrip: React.FC<{ pools: Pool[]; onOpen?: () => voi
         )}
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {tile('In Factory', c.inFactory, 'in production + finished, still here', 'bg-amber-50 border-amber-100 text-amber-800', Factory)}
-        {tile('In Warehouse', c.inWarehouse, `sent to ${WAREHOUSE_NAME}`, 'bg-indigo-50 border-indigo-100 text-indigo-800', Warehouse)}
-        {tile('Received Today', receivedToday, 'entered in the warehouse today', 'bg-emerald-50 border-emerald-100 text-emerald-800', PackagePlus)}
+        {tile('In factory', c.inFactory, 'in production + finished, still here', 'bg-amber-50 border-amber-100 text-amber-800', Factory)}
+        {tile('In warehouse', c.inWarehouse, `sent to ${WAREHOUSE_NAME}`, 'bg-indigo-50 border-indigo-100 text-indigo-800', Warehouse)}
+        {tile('Received today', receivedToday, 'entered in the warehouse today', 'bg-emerald-50 border-emerald-100 text-emerald-800', PackagePlus)}
         {tile('Delivered', c.delivered, 'already handed over', 'bg-violet-50 border-violet-100 text-violet-800', Truck)}
       </div>
     </div>
@@ -294,21 +294,17 @@ export const WarehouseRegister: React.FC<Props> = ({ pools, currentUserName, onR
 
   return (
     <div className="space-y-6 animate-fadeIn" data-testid="warehouse-register">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
-          <Warehouse className="h-6 w-6 text-indigo-600" /> {WAREHOUSE_NAME} — Pool Receiving
-        </h2>
-        <p className="text-xs text-slate-500 mt-1 max-w-3xl">
-          When pools arrive from the factory, choose the project, tick the pool numbers and confirm. Each entry is saved with the date, the project, the pool numbers and your name — and shows up in the Management portal and Live Analytics straight away.
-        </p>
+      {/* Title */}
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 py-4">
+        <h2 className="text-lg font-bold text-slate-900">{WAREHOUSE_NAME}</h2>
+        <p className="text-sm text-slate-500">When pools arrive from the factory, choose the project, tick the pool numbers and confirm.</p>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {statCard('In Factory', counts.inFactory, 'not delivered, still at the factory', 'bg-amber-50 border-amber-100 text-amber-800', Factory)}
-        {statCard('In Warehouse', counts.inWarehouse, `received in ${WAREHOUSE_NAME}`, 'bg-indigo-50 border-indigo-100 text-indigo-800', Warehouse)}
-        {statCard('Received Today', receivedToday, 'entered today', 'bg-emerald-50 border-emerald-100 text-emerald-800', PackagePlus)}
+        {statCard('In factory', counts.inFactory, 'not delivered, still at the factory', 'bg-amber-50 border-amber-100 text-amber-800', Factory)}
+        {statCard('In warehouse', counts.inWarehouse, `received in ${WAREHOUSE_NAME}`, 'bg-indigo-50 border-indigo-100 text-indigo-800', Warehouse)}
+        {statCard('Received today', receivedToday, 'entered today', 'bg-emerald-50 border-emerald-100 text-emerald-800', PackagePlus)}
         {statCard('Delivered', counts.delivered, 'already handed over', 'bg-violet-50 border-violet-100 text-violet-800', Truck)}
       </div>
 
@@ -328,13 +324,13 @@ export const WarehouseRegister: React.FC<Props> = ({ pools, currentUserName, onR
           <label className="text-[11px] font-bold text-slate-500">
             Project
             <select value={project} onChange={e => changeProject(e.target.value)} className={`${inputCls} w-full mt-1`} data-testid="warehouse-project">
-              <option value="">— choose project —</option>
+              <option value="">Choose a project</option>
               {projectsInFactory.map(([name, n]) => <option key={name} value={name}>{name} ({n} in factory)</option>)}
             </select>
           </label>
           <label className="text-[11px] font-bold text-slate-500">
             Remark (optional)
-            <input value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. truck number, driver, damage…" className={`${inputCls} w-full mt-1`} />
+            <input value={note} onChange={e => setNote(e.target.value)} placeholder="Truck number, driver or damage" className={`${inputCls} w-full mt-1`} />
           </label>
         </div>
 
@@ -346,7 +342,7 @@ export const WarehouseRegister: React.FC<Props> = ({ pools, currentUserName, onR
           <>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <div>
-                <p className="text-[11px] font-bold text-slate-500 mb-1">Quick entry — type the pool numbers</p>
+                <p className="text-[11px] font-bold text-slate-500 mb-1">Type the pool numbers</p>
                 <div className="flex gap-2">
                   <input
                     value={typed}
@@ -361,10 +357,10 @@ export const WarehouseRegister: React.FC<Props> = ({ pools, currentUserName, onR
                 {typedFeedback && <p className="text-[11px] text-slate-500 mt-1">{typedFeedback}</p>}
               </div>
               <div>
-                <p className="text-[11px] font-bold text-slate-500 mb-1">Or search and tick below</p>
+                <p className="text-[11px] font-bold text-slate-500 mb-1">Or search and tick them below</p>
                 <div className="relative">
                   <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input value={poolSearch} onChange={e => setPoolSearch(e.target.value)} placeholder="Search pool number…" className={`${inputCls} w-full pl-8`} />
+                  <input value={poolSearch} onChange={e => setPoolSearch(e.target.value)} placeholder="Search pool number" className={`${inputCls} w-full pl-8`} />
                 </div>
               </div>
             </div>
@@ -434,8 +430,8 @@ export const WarehouseRegister: React.FC<Props> = ({ pools, currentUserName, onR
       <div className="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2"><CalendarDays className="h-4 w-4 text-indigo-600" /> Date-wise receiving register</h3>
-            <p className="text-xs text-slate-400 mt-0.5">Every day's receipts shown separately, by project, with the pool numbers.</p>
+            <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2"><CalendarDays className="h-4 w-4 text-indigo-600" /> Received day by day</h3>
+            <p className="text-xs text-slate-400 mt-0.5">The pools received each day, by project.</p>
           </div>
           <button onClick={exportRegister} className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer">
             <Download className="h-3 w-3" /> Excel
@@ -514,8 +510,8 @@ export const WarehouseRegister: React.FC<Props> = ({ pools, currentUserName, onR
 
       {/* Stock by project */}
       <div className="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
-        <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2 mb-1"><Boxes className="h-4 w-4 text-indigo-600" /> In the warehouse now — by project</h3>
-        <p className="text-xs text-slate-400 mb-4">Pools currently stored in {WAREHOUSE_NAME} (not yet delivered). Click a project to see the pool numbers.</p>
+        <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2 mb-1"><Boxes className="h-4 w-4 text-indigo-600" /> In the warehouse now</h3>
+        <p className="text-xs text-slate-400 mb-4">Pools currently stored in {WAREHOUSE_NAME} and not delivered yet. Click a project to see the pool numbers.</p>
         {stock.length === 0 ? (
           <div className="text-center text-xs text-slate-400 py-8 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">No pools are in the warehouse right now.</div>
         ) : (

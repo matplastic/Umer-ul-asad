@@ -1,3 +1,4 @@
+import { PageTabs } from './ui/PageTabs';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Truck, Plus, Trash2, Printer, CheckCircle2, Clock, PackageCheck, AlertTriangle,
@@ -40,6 +41,7 @@ function isoWeekKey(dateStr: string): string {
   return `${d.getUTCFullYear()}-W${String(weekNum).padStart(2, '0')}`;
 }
 
+const STATUS_WORDS: Record<string, string> = { DISPATCHED: 'On the way', RECEIVED: 'Received', PARTIAL: 'Part received', DISPUTED: 'Problem reported' };
 const STATUS_STYLES: Record<SiteDelivery['status'], string> = {
   DISPATCHED: 'bg-amber-50 text-amber-700 border-amber-200',
   RECEIVED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -396,34 +398,30 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
         </div>
       )}
 
-      <div className="flex items-center justify-between mb-5 print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-primary-600 text-white flex items-center justify-center"><Truck className="h-5 w-5" /></div>
+      <div className="bg-white rounded-xl border border-slate-200 px-4 sm:px-5 pt-4 mb-5 print:hidden">
+        <div className="flex items-start justify-between gap-3 mb-3">
           <div>
-            <h2 className="text-lg font-black text-slate-800">Site Deliveries</h2>
-            <p className="text-xs text-slate-400">{syncing ? 'Syncing…' : `${deliveries.length} total deliveries`}</p>
+            <h2 className="text-lg font-bold text-slate-900">Site Deliveries</h2>
+            <p className="text-sm text-slate-500">
+              {mode === 'site_team' ? 'Confirm what arrived at the site.' : 'Send pools and materials to site.'} {syncing ? 'Refreshing...' : `${deliveries.length} deliveries.`}
+            </p>
           </div>
-        </div>
-        <button onClick={() => load()} className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
-        </button>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-1 mb-5 border-b border-slate-200 print:hidden">
-        {mode === 'management' && (
-          <button onClick={() => selectTab('dispatch')} className={`px-4 py-2 text-xs font-bold border-b-2 cursor-pointer ${tab === 'dispatch' ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-400 hover:text-slate-600'}`}>
-            Send to Site
+          <button onClick={() => load()} className="flex items-center gap-1.5 text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg cursor-pointer">
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </button>
-        )}
-        {mode === 'site_team' && (
-        <button onClick={() => selectTab('receive')} className={`px-4 py-2 text-xs font-bold border-b-2 cursor-pointer ${tab === 'receive' ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-400 hover:text-slate-600'}`}>
-          Receive at Site {pendingReceipt.length > 0 && <span className="ml-1 inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-amber-500 text-white text-[10px]">{pendingReceipt.length}</span>}
-        </button>
-        )}
-        <button onClick={() => selectTab('reports')} className={`px-4 py-2 text-xs font-bold border-b-2 cursor-pointer ${tab === 'reports' ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-400 hover:text-slate-600'}`}>
-          Reports
-        </button>
+        </div>
+        <PageTabs
+          label="Site delivery pages"
+          idPrefix="site-tab"
+          active={tab}
+          onChange={id => selectTab(id as typeof tab)}
+          tabs={[
+            mode === 'management'
+              ? { id: 'dispatch', label: 'Send to site' }
+              : { id: 'receive', label: 'Receive at site', count: pendingReceipt.length },
+            { id: 'reports', label: 'Reports' },
+          ]}
+        />
       </div>
 
       <React.Fragment key={tabResetKey}>
@@ -475,7 +473,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
                     )}
                   </div>
                 )}
-                <p className="text-[10px] text-slate-400 mt-1">New site names are remembered automatically for next time.</p>
+                <p className="text-[10px] text-slate-400 mt-1">The new name is saved for next time.</p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -539,18 +537,18 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
               <div>
                 <label className="text-[11px] font-bold text-slate-500">Notes</label>
                 <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2}
-                  className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="Any special instructions…" />
+                  className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="Anything the driver or site should know" />
               </div>
 
               <button onClick={submitDispatch} disabled={!canSubmitDispatch}
                 className="w-full mt-2 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl cursor-pointer flex items-center justify-center gap-2">
-                <Send className="h-4 w-4" /> Dispatch & Print Slip
+                <Send className="h-4 w-4" /> Send and print slip
               </button>
             </div>
           </div>
 
           <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-slate-800 mb-4">Recent Dispatches</h3>
+            <h3 className="text-sm font-black text-slate-800 mb-4">Recent deliveries</h3>
             <div className="space-y-2 max-h-[720px] overflow-y-auto">
               {deliveries.length === 0 && <p className="text-xs text-slate-400 text-center py-10">No deliveries yet.</p>}
               {deliveries.slice(0, 40).map(d => (
@@ -558,7 +556,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-black text-slate-800">{d.deliveryNo}</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLES[d.status]}`}>{d.status}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLES[d.status]}`}>{STATUS_WORDS[d.status] || d.status}</span>
                     </div>
                     <div className="text-xs font-semibold text-slate-700 mt-0.5">{d.siteName}</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">{fmtDate(d.dispatchDate)} · {d.items.length} item{d.items.length !== 1 ? 's' : ''} · {d.truckNumber || 'no truck #'}</div>
@@ -578,14 +576,14 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
       {tab === 'receive' && mode === 'site_team' && (
         <div className="space-y-6 print:hidden">
           <div>
-            <h3 className="text-sm font-black text-slate-800 mb-3 flex items-center gap-2"><Clock className="h-4 w-4 text-amber-500" /> Awaiting Confirmation ({pendingReceipt.length})</h3>
-            {pendingReceipt.length === 0 && <p className="text-xs text-slate-400 bg-white rounded-xl border border-slate-100 p-6 text-center">Nothing pending — all clear.</p>}
+            <h3 className="text-sm font-black text-slate-800 mb-3 flex items-center gap-2"><Clock className="h-4 w-4 text-amber-500" /> To confirm ({pendingReceipt.length})</h3>
+            {pendingReceipt.length === 0 && <p className="text-xs text-slate-400 bg-white rounded-xl border border-slate-100 p-6 text-center">Nothing to confirm.</p>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {pendingReceipt.map(d => (
                 <div key={d.id} className="bg-white rounded-2xl border border-amber-100 shadow-sm p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-slate-800">{d.deliveryNo}</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLES[d.status]}`}>{d.status}</span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLES[d.status]}`}>{STATUS_WORDS[d.status] || d.status}</span>
                   </div>
                   <div className="text-sm font-bold text-slate-800 mt-1">{d.siteName}</div>
                   <div className="text-[11px] text-slate-400 mt-0.5 mb-2">{fmtDate(d.dispatchDate)} {d.dispatchTime || ''} · Truck {d.truckNumber || '—'}</div>
@@ -594,7 +592,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
                   </ul>
                   <div className="flex gap-2">
                     <button onClick={() => openReceive(d)} className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg cursor-pointer flex items-center justify-center gap-1.5">
-                      <PackageCheck className="h-3.5 w-3.5" /> Confirm Received
+                      <PackageCheck className="h-3.5 w-3.5" /> Confirm received
                     </button>
                     <button onClick={() => setPrintDelivery(d)} title="Print challan" className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 cursor-pointer">
                       <Printer className="h-3.5 w-3.5" />
@@ -606,15 +604,15 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
           </div>
 
           <div>
-            <h3 className="text-sm font-black text-slate-800 mb-3 flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> Confirmed / Resolved</h3>
+            <h3 className="text-sm font-black text-slate-800 mb-3 flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> Already received</h3>
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm divide-y divide-slate-50">
-              {resolvedReceipt.length === 0 && <p className="text-xs text-slate-400 text-center py-8">No confirmed deliveries yet.</p>}
+              {resolvedReceipt.length === 0 && <p className="text-xs text-slate-400 text-center py-8">Nothing received yet.</p>}
               {resolvedReceipt.slice(0, 30).map(d => (
                 <div key={d.id} className="p-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black text-slate-800">{d.deliveryNo}</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLES[d.status]}`}>{d.status}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLES[d.status]}`}>{STATUS_WORDS[d.status] || d.status}</span>
                     </div>
                     <div className="text-xs font-semibold text-slate-700">{d.siteName} · {d.items.length} item{d.items.length !== 1 ? 's' : ''}</div>
                     <div className="text-[11px] text-slate-400">Received by {d.receivedByName} — {fmtDateTime(d.receivedAt)}</div>
@@ -641,7 +639,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
             </div>
             {rangeMode !== 'custom' ? (
               <div>
-                <label className="text-[11px] font-bold text-slate-500">Anchor date</label>
+                <label className="text-[11px] font-bold text-slate-500">Date</label>
                 <input type="date" value={rangeAnchor} onChange={e => setRangeAnchor(e.target.value)} className="block mt-1 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400" />
               </div>
             ) : (
@@ -678,7 +676,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">On-Time Rate</p>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">On time</p>
               <p className="text-2xl font-black text-slate-800 mt-1">
                 {deliveryPerformance.onTimePct !== null ? `${deliveryPerformance.onTimePct.toFixed(0)}%` : '—'}
               </p>
@@ -698,7 +696,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-1 bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-              <h4 className="text-xs font-black text-slate-800 mb-1">Product Summary</h4>
+              <h4 className="text-xs font-black text-slate-800 mb-1">By product</h4>
               <p className="text-[11px] text-slate-400 mb-3">{rangeLabel}{filterSite !== 'ALL' ? ` · ${filterSite}` : ''}</p>
               <div className="space-y-2 max-h-[420px] overflow-y-auto">
                 {productSummary.length === 0 && <p className="text-xs text-slate-400 text-center py-6">No deliveries in this range.</p>}
@@ -731,7 +729,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
                       <td className="py-1.5 pr-2">{r.dispatchDate}</td>
                       <td className="py-1.5 pr-2">{r.product}</td>
                       <td className="py-1.5 pr-2 font-bold">{r.qty} {r.unit}</td>
-                      <td className="py-1.5 pr-2"><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${STATUS_STYLES[r.status as SiteDelivery['status']]}`}>{r.status}</span></td>
+                      <td className="py-1.5 pr-2"><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${STATUS_STYLES[r.status as SiteDelivery['status']]}`}>{STATUS_WORDS[r.status as string] || r.status}</span></td>
                       <td className="py-1.5 pr-2 text-slate-400">{r.receivedByName}</td>
                     </tr>
                   ))}
@@ -752,12 +750,12 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 print:hidden" onClick={() => setReceiveTarget(null)}>
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-black text-slate-800">Confirm Receipt — {receiveTarget.deliveryNo}</h3>
+              <h3 className="text-sm font-black text-slate-800">Confirm delivery {receiveTarget.deliveryNo}</h3>
               <button onClick={() => setReceiveTarget(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] font-bold text-slate-500">Received By *</label>
+                <label className="text-[11px] font-bold text-slate-500">Received by *</label>
                 <input value={receiveForm.receivedByName} onChange={e => setReceiveForm(f => ({ ...f, receivedByName: e.target.value }))} autoFocus
                   className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="Your name" />
               </div>
@@ -765,26 +763,26 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
                 <label className="text-[11px] font-bold text-slate-500">Status</label>
                 <div className="flex gap-1.5 mt-1">
                   {(['RECEIVED', 'PARTIAL', 'DISPUTED'] as const).map(s => (
-                    <button key={s} onClick={() => setReceiveForm(f => ({ ...f, status: s }))} className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${receiveForm.status === s ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{s}</button>
+                    <button key={s} onClick={() => setReceiveForm(f => ({ ...f, status: s }))} className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${receiveForm.status === s ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{STATUS_WORDS[s]}</button>
                   ))}
                 </div>
               </div>
               {receiveForm.status !== 'RECEIVED' && (
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500">What's missing / damaged?</label>
+                  <label className="text-[11px] font-bold text-slate-500">What is missing or damaged?</label>
                   <textarea value={receiveForm.shortageNotes} onChange={e => setReceiveForm(f => ({ ...f, shortageNotes: e.target.value }))} rows={2}
                     className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-rose-300" />
                 </div>
               )}
               <div className="flex gap-2">
                 <div className="flex-1">
-                  <label className="text-[11px] font-bold text-slate-500">Delay (hours)</label>
+                  <label className="text-[11px] font-bold text-slate-500">Hours late</label>
                   <input type="number" min="0" step="0.5" value={receiveForm.delayHours}
                     onChange={e => setReceiveForm(f => ({ ...f, delayHours: e.target.value }))}
                     placeholder="0" className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-slate-400" />
                 </div>
                 <div className="flex-[2]">
-                  <label className="text-[11px] font-bold text-slate-500">Delay reason</label>
+                  <label className="text-[11px] font-bold text-slate-500">Why late</label>
                   <input value={receiveForm.delayReason} onChange={e => setReceiveForm(f => ({ ...f, delayReason: e.target.value }))}
                     placeholder="e.g. traffic, gate access" className="w-full mt-1 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-slate-400" />
                 </div>
@@ -792,7 +790,7 @@ export const SiteDeliveryTracker: React.FC<SiteDeliveryTrackerProps> = ({ mode, 
               <div>
                 <label className="text-[11px] font-bold text-slate-500">Proof of delivery (optional)</label>
                 <label className="mt-1 flex items-center justify-center gap-2 border border-dashed border-slate-300 rounded-lg py-2.5 text-xs font-bold text-slate-500 cursor-pointer hover:border-slate-400">
-                  {receiveForm.podPhotoUrl ? 'Photo attached — tap to replace' : 'Attach photo (optional)'}
+                  {receiveForm.podPhotoUrl ? 'Photo added. Tap to change it' : 'Add a photo (optional)'}
                   <input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => handlePodPhoto(e.target.files?.[0])} />
                 </label>
                 {receiveForm.podPhotoUrl && (

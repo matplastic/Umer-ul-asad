@@ -110,7 +110,7 @@ const inRange = (day: string, start: string, end: string) => !!day && day >= sta
 const approvalDay = (h?: StageHistory | null) => toDay(h?.inspectionTime || h?.endTime || null);
 
 const STATUS_LABEL: Record<string, string> = {
-  NOT_STARTED: 'Waiting', IN_PROGRESS: 'In progress', PENDING_INSPECTION: 'Awaiting QC',
+  NOT_STARTED: 'Waiting', IN_PROGRESS: 'In progress', PENDING_INSPECTION: 'With Quality',
   REJECTED: 'Rework', APPROVED: 'Approved', SKIPPED: 'Skipped', CARRIED_ON_SITE: 'On site',
 };
 
@@ -893,7 +893,7 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
     exportToExcel(rows, `Warehouse_Receipts_${range.start}_to_${range.end}`, 'Warehouse');
   };
 
-  const wipChartData = stageStats.map(s => ({ name: s.short, Waiting: s.waiting, 'In Progress': s.inProgress, 'Awaiting QC': s.awaitingQc, Rework: s.rework }));
+  const wipChartData = stageStats.map(s => ({ name: s.short, Waiting: s.waiting, 'In Progress': s.inProgress, 'With Quality': s.awaitingQc, Rework: s.rework }));
 
   return (
     <div className="space-y-6 animate-fadeIn" data-testid="live-analytics">
@@ -905,7 +905,7 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
           </span>
           <div>
-            <p className="text-sm font-extrabold text-slate-800 leading-tight">Factory Performance Overview</p>
+            <p className="text-sm font-extrabold text-slate-800 leading-tight">Factory overview</p>
             <p className="text-[11px] text-slate-400">
               Live data · {periodLabel}{period !== 'all' ? ` (${range.start} → ${range.end})` : ''}
               {period !== 'all' ? ' · pool counts cover pools released in this period' : ' · all pools'}
@@ -951,8 +951,8 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
           <Kpi label="Delivered" value={fmtInt(periodNums.delivered)} sub="pools handed over" icon={Truck} color="violet" onClick={() => openDeliveredList('Pools delivered in period', pools.filter(p => p.isDelivered && inRange(toDay(p.deliveredAt), range.start, range.end)), `delivered ${periodText}`)} />
           <Kpi label="QC Approvals" value={fmtInt(totals.approvedPeriod)} sub="stage sign-offs" icon={CheckCircle2} color="emerald" onClick={() => openApprovals()} />
           <Kpi label="Rejections" value={fmtInt(periodNums.rejectionsPeriod)} sub={`${fmtInt(totals.rejections)} all time`} icon={XCircle} color="rose" testid="kpi-rejections" onClick={openRejections} />
-          <Kpi label="First-Pass Yield" value={totals.approvedAll ? `${totals.firstPassYield}%` : '—'} sub="stages approved with no rework" icon={ShieldCheck} color="teal" onClick={openFirstPass} />
-          <Kpi label="Avg Lead Time" value={periodNums.avgLeadDays ? `${periodNums.avgLeadDays.toFixed(1)} d` : '—'} sub="release → delivery" icon={Gauge} color="slate" onClick={() => openDeliveredList('Delivered pools — lead time', pools.filter(p => p.isDelivered && inRange(toDay(p.deliveredAt), range.start, range.end)), `delivered ${periodText}`)} />
+          <Kpi label="Right first time" value={totals.approvedAll ? `${totals.firstPassYield}%` : '—'} sub="stages approved with no rework" icon={ShieldCheck} color="teal" onClick={openFirstPass} />
+          <Kpi label="Average days to finish" value={periodNums.avgLeadDays ? `${periodNums.avgLeadDays.toFixed(1)} d` : '—'} sub="release → delivery" icon={Gauge} color="slate" onClick={() => openDeliveredList('Delivered pools — lead time', pools.filter(p => p.isDelivered && inRange(toDay(p.deliveredAt), range.start, range.end)), `delivered ${periodText}`)} />
         </div>
       </div>
 
@@ -1022,7 +1022,7 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
         </div>
 
         <div className="mt-5">
-          <p className="text-[11px] font-bold text-slate-500 mb-2">Date-wise receipts — each day separately</p>
+          <p className="text-[11px] font-bold text-slate-500 mb-2">Received day by day</p>
           {wh.dayRows.length === 0 ? (
             <EmptyNote text="No pools were received in the warehouse in this period." />
           ) : (
@@ -1101,7 +1101,7 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
 
       {/* ── Production trend ── */}
       <Card
-        title={<><TrendingUp className="h-4 w-4 text-indigo-600" /> Production Trend</>}
+        title={<><TrendingUp className="h-4 w-4 text-indigo-600" /> Production by day</>}
         subtitle={`Released, QC-approved and delivered pools plus rejections — ${periodLabel.toLowerCase()}.`}
       >
         <ResponsiveContainer width="100%" height={280}>
@@ -1129,8 +1129,8 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <Card
           className="xl:col-span-2"
-          title={<><Layers className="h-4 w-4 text-indigo-600" /> Pipeline — Pools at Each Stage Right Now</>}
-          subtitle={`Waiting to be claimed, being worked, awaiting QC sign-off, or sent back for rework — ${scopeText}.`}
+          title={<><Layers className="h-4 w-4 text-indigo-600" /> Pools in each stage now</>}
+          subtitle={`Waiting, in work, with Quality, or in rework: ${scopeText}.`}
         >
           <ResponsiveContainer width="100%" height={Math.max(320, STAGES.length * 30)}>
             <BarChart data={wipChartData} layout="vertical" margin={{ left: 10 }}>
@@ -1141,7 +1141,7 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Bar dataKey="Waiting" stackId="w" fill="#94a3b8" />
               <Bar dataKey="In Progress" stackId="w" fill="#3b82f6" />
-              <Bar dataKey="Awaiting QC" stackId="w" fill="#f59e0b" />
+              <Bar dataKey="With Quality" stackId="w" fill="#f59e0b" />
               <Bar dataKey="Rework" stackId="w" fill="#ef4444" radius={[0, 6, 6, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -1186,15 +1186,15 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
 
       {/* ── Stage performance table ── */}
       <Card
-        title={<><Clock className="h-4 w-4 text-indigo-600" /> Stage Performance</>}
-        subtitle={`Queue counts cover ${scopeText}; approvals, times and team output follow the period (${periodLabel.toLowerCase()}). Click any number to see the pools. Rejection rate = rejections ÷ (approvals + rejections), all time.`}
+        title={<><Clock className="h-4 w-4 text-indigo-600" /> Stages</>}
+        subtitle={`Counts cover ${scopeText}; approvals, times and team output follow the period (${periodLabel.toLowerCase()}). Click any number to see the pools. Rejection rate = rejections ÷ (approvals + rejections), all time.`}
         right={<ExportBtn onClick={exportStages} />}
       >
         <div className="overflow-x-auto -mx-1">
           <table className="min-w-full text-xs">
             <thead>
               <tr className="border-b border-slate-100">
-                <Th align="left">Stage</Th><Th>Waiting</Th><Th>In Progress</Th><Th>Awaiting QC</Th><Th>Rework</Th>
+                <Th align="left">Stage</Th><Th>Waiting</Th><Th>In Progress</Th><Th>With Quality</Th><Th>Rework</Th>
                 <Th>Approved (period)</Th><Th>Approved (all)</Th><Th>Avg Time</Th><Th>Slowest</Th><Th>Rejections</Th><Th>Reject Rate</Th><Th>First-Pass</Th>
               </tr>
             </thead>
@@ -1309,7 +1309,7 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
       {/* ── Team performance ── */}
       <Card
         title={<><Users className="h-4 w-4 text-indigo-600" /> Team Performance</>}
-        subtitle={`Stage sign-offs per team — ${periodLabel.toLowerCase()}. First-pass = approved without rework.`}
+        subtitle={`Approved stages for each team, ${periodLabel.toLowerCase()}. Right first time means approved without rework.`}
         right={<ExportBtn onClick={exportTeams} />}
       >
         {teamRows.length === 0 ? (
@@ -1391,7 +1391,7 @@ export const LiveAnalyticsTab: React.FC<Props> = ({ pools, logs, monthlyTargets,
 
       {/* ── Delivery outlook ── */}
       <Card
-        title={<><Truck className="h-4 w-4 text-indigo-600" /> Delivery Outlook</>}
+        title={<><Truck className="h-4 w-4 text-indigo-600" /> Coming deliveries</>}
         subtitle={`Pools (${scopeText}) with a scheduled delivery date that have not gone out yet. ${delivery.unscheduled} pool(s) have no date set.`}
         right={<ExportBtn onClick={exportDelivery} />}
       >

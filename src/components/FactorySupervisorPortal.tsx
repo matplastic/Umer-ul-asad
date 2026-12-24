@@ -118,6 +118,7 @@ export const FactorySupervisorPortal: React.FC<FactorySupervisorPortalProps> = (
         </div>
         <PageTabs
           label="Factory Supervisor pages"
+          idPrefix="factory-tab"
           active={activeTab}
           onChange={id => selectTab(id as FactorySupervisorTab)}
           tabs={[
